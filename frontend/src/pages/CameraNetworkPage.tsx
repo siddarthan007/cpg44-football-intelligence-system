@@ -33,12 +33,6 @@ function PhoneCard({ cam, pairing, ground, busy, onRun, onStop, onNew, onForget,
 }) {
   const live = cam.status === 'online';
   const st = linkState(cam);
-  const [tick, setTick] = useState(0);
-  useEffect(() => {                                  // a light preview: one small still a second
-    if (!live) return;
-    const t = window.setInterval(() => setTick(n => n + 1), 1000);
-    return () => window.clearInterval(t);
-  }, [live]);
   const showQr = !live && pairing && !cam.link?.ended;
   return <section className="panel phone-card" aria-label="Phone camera">
     <div className="panel-head">
@@ -47,7 +41,7 @@ function PhoneCard({ cam, pairing, ground, busy, onRun, onStop, onNew, onForget,
     </div>
     <div className="phone-body">
       <div className="phone-view">
-        {live ? <img src={apiUrl(`/api/v1/cameras/${cam.id}/frame?w=640&t=${tick}`)} alt="What the phone sees" />
+        {live ? <img src={apiUrl(`/api/v1/cameras/${cam.id}/mjpeg?w=960`)} alt="What the phone sees, live" />
           : showQr ? <div className="qr" dangerouslySetInnerHTML={{ __html: pairing.qr_svg }} role="img" aria-label="Pairing code for the phone" />
           : <div className="phone-wait">
             <Glyph g={cam.link?.ended ? 'warn' : 'camera'} size={28} />
