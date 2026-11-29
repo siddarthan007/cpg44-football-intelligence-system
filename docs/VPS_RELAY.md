@@ -27,29 +27,36 @@ Set SSL/TLS mode to `Full (strict)`. Bypass cache for `/api/*`, `/ws/*` and
 Place this project at `/opt/cpg44` on the VPS. Create a private environment
 file:
 
+One command deploys and updates everything: the relay, and a TURN server that
+carries phone video when the phone cannot reach the laptop directly.
+
 ```bash
 cd /opt/cpg44
-umask 077
-TOKEN="$(openssl rand -hex 32)"
-printf 'CPG44_RELAY_TOKEN=%s\nCPG44_RELAY_PORT=18081\nCPG44_RELAY_CACHE_BYTES=4194304\n' "$TOKEN" > .env
-unset TOKEN
+git pull
+CPG44_RELAY_TOKEN=<the token from the laptop's .env> scripts/deploy_hostinger_relay.sh
 ```
 
-Keep `.env` outside version control. Load it and start the relay:
+The first run saves its settings in `/opt/cpg44/.relay.env` (private,
+git-ignored): the token, a generated TURN secret and the detected public IP.
+An existing `/opt/cpg44/.env` with the token is read too. After that, an update
+is just:
 
 ```bash
-set -a
-. ./.env
-set +a
-scripts/deploy_hostinger_relay.sh
+git pull && scripts/deploy_hostinger_relay.sh
 ```
 
-Check the loopback service:
+TURN opens UDP and TCP 3478 and UDP 49160 to 49200 (ufw is updated when it
+is active; open the same ports in the hosting panel's firewall if there is
+one). It refuses private, loopback and link-local peers, so it cannot reach
+the server's own network, and hands out passwords that expire after 12 hours.
+To run the relay without it: `CPG44_TURN=off scripts/deploy_hostinger_relay.sh`.
+
+Check it:
 
 ```bash
-docker compose -p cpg44-telemetry -f docker-compose.server.yml ps
+docker compose -p cpg44-telemetry -f docker-compose.server.yml --profile turn ps
 curl --fail http://127.0.0.1:18081/health
-ss -ltnp | grep 18081
+ss -lunp | grep 3478
 ```
 
 The listening address must be `127.0.0.1:18081`, not `0.0.0.0:18081`.
