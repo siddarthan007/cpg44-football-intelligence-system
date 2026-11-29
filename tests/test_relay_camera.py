@@ -138,3 +138,20 @@ def test_answer_keeps_the_offer_id_and_ping_gets_pong(client):
             assert json.loads(phone.receive_text()) == {"type": "control", "offer": True}
             base.send_text(json.dumps({"type": "answer", "id": 3, "sdp": "v=0"}))
             assert json.loads(phone.receive_text())["id"] == 3
+
+
+def test_ice_servers_need_the_room_key_and_add_turn_when_configured(client, monkeypatch):
+    import base64, hashlib, hmac as _hmac
+    room = _room(client)
+    url = f"/api/v1/cam/rooms/{room['room']}/ice?key={room['key']}&exp={room['expires_at']}"
+    assert client.get(f"/api/v1/cam/rooms/{room['room']}/ice?key=wrong").status_code == 404
+    plain = client.get(url).json()["iceServers"]
+    assert len(plain) == 1 and all(u.startswith("stun:") for u in plain[0]["urls"])
+    monkeypatch.setenv("CPG44_TURN_URLS", "turn:turn.example:3478?transport=udp")
+    monkeypatch.setenv("CPG44_TURN_SECRET", "s3cret")
+    servers = client.get(url).json()["iceServers"]
+    turn = servers[1]
+    assert turn["urls"] == ["turn:turn.example:3478?transport=udp"] and turn["username"].endswith(":" + room["room"])
+    want = base64.b64encode(_hmac.new(b"s3cret", turn["username"].encode(), hashlib.sha1).digest()).decode()
+    assert turn["credential"] == want                       # coturn use-auth-secret
+    assert "s3cret" not in str(servers)
