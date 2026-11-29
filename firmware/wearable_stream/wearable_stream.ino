@@ -101,6 +101,7 @@ struct SampleRecord {
 
 Adafruit_MPU6050 mpu;
 TinyGPSPlus gps;
+bool ecgLineOpen = false;           // GPIO 2 follows the chip's own pulls: nothing drives it
 HardwareSerial &gpsSerial = Serial1;   // the core's own UART1 object, not a second one
 int8_t txPowerNow = 78;            // quarter-dBm units, as the Wi-Fi driver uses
 uint8_t txStrongCount = 0;
@@ -796,6 +797,22 @@ bool readMagnetometer(float out[3]) {
 }
 
 // ---- AD8232 ECG: its own task so Wi-Fi and I2C never delay a sample ----
+// Is the AD8232 OUTPUT really driving GPIO 2? Its op-amp output holds its level
+// against the chip's ~45 kOhm pull-up and pull-down; a loose wire, or a board
+// without power, just follows them. (The lead-off pins cannot tell: they read
+// "electrodes on" when the ECG board has no power.)
+bool probeEcgLine() {
+  int up = 0, down = 0;
+  pinMode(ECG_OUT, INPUT_PULLUP);
+  delay(3);
+  for (int i = 0; i < 5; ++i) up += digitalRead(ECG_OUT);
+  pinMode(ECG_OUT, INPUT_PULLDOWN);
+  delay(3);
+  for (int i = 0; i < 5; ++i) down += digitalRead(ECG_OUT);
+  pinMode(ECG_OUT, INPUT);
+  return up == 5 && down == 0;
+}
+
 void ecgTask(void *) {
   SampleRecord block{};
   TickType_t wake = xTaskGetTickCount();
@@ -885,8 +902,9 @@ uint8_t gpsNotes = 0;
 // and pull-up, plus counting edges for 1.1 s, can:
 //   edges                 -> the module is sending (a baud or pin question)
 //   high with pull-down   -> something holds the line high: module powered, silent
-//   low with pull-up      -> something holds it low: module has GND but no power
-//   follows the pull      -> nothing connected on this pin
+//   low with pull-up      -> something holds it low (often a module with GND but no power)
+//   follows the pull      -> nothing drives this pin: TX wire or joint open, a module
+//                            with no power, or a dead TX output (all three float)
 GpsLine gpsLine16 = LINE_UNKNOWN, gpsLine17 = LINE_UNKNOWN;
 volatile uint32_t gpsProbeEdges = 0, gpsProbeLastUS = 0, gpsProbeMinUS = UINT32_MAX;
 void IRAM_ATTR gpsProbeEdge() {
@@ -1147,7 +1165,7 @@ void printSelfTest(const SampleRecord &status) {
                                                     + (pauseMS > 15 ? ", loop paused " + String(pauseMS) + " ms" : "")).c_str() : "missing",
                 magChip == MagChip::None ? "none" : (lastMagValid ? (String(magChip == MagChip::HMC5883L ? "HMC5883L " : magChip == MagChip::QMC5883L ? "QMC5883L " : "QMC5883P ")
                                  + String(lastMagUT, 0) + " uT").c_str() : "no data"),
-                gpsText, lo, hi, ecgLeadOffNow ? "off" : "on", battText,
+                gpsText, lo, hi, ecgLineOpen ? "on, line open" : ecgLeadOffNow ? "off" : "on", battText,
                 WiFi.status() == WL_CONNECTED ? (String(WIFI_SSID) + " " + String(WiFi.RSSI()) + " dBm").c_str() : "not connected",
                 static_cast<unsigned long>(relayAcceptedTotal), temperatureRead(), txPowerNow / 4.0f,
                 static_cast<unsigned long>(getCpuFrequencyMhz()));
@@ -1257,7 +1275,7 @@ void setup() {
       gpsPinKnown = true;
       Serial.printf("GPS: its TX wire is on GPIO%d, not GPIO16; reading it there (move the wire when convenient)\n", pin);
     } else {
-      Serial.println("GPS: no signal on any free pin: the module has no power, or its TX is not connected");
+      Serial.println("GPS: no signal on any free pin: the module is not running, its TX is dead, or its TX is not connected");
     }
   }
   if (gpsMeasuredBaud >= 0) {
@@ -1277,6 +1295,9 @@ void setup() {
   WiFi.setAutoReconnect(true);
   WiFi.begin(WIFI_SSID, WIFI_PASS);
 
+  ecgLineOpen = probeEcgLine();
+  Serial.println(ecgLineOpen ? "ECG: GPIO2 follows its pull-up and pull-down: the AD8232 OUTPUT is not connected or the board has no power"
+                             : "ECG: GPIO2 is driven by the AD8232 OUTPUT");
   analogReadResolution(12);
   analogSetPinAttenuation(BATTERY_ADC, ADC_11db);
   analogSetPinAttenuation(ECG_OUT, ADC_11db);

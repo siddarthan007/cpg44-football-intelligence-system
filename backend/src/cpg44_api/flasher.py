@@ -562,16 +562,25 @@ def parse_check_line(text: str) -> list:
                          "Wiring and power look right, yet a NEO-6M sends text every second even indoors. "
                          "Measure VCC at the module (needs 3.0 V or more under load); if it is fine the module is faulty"))
     elif gps.startswith("nothing connected"):
-        rows.append(_row("gps", "GPS", "bad", "TX wire open",
-                         "Neither GPIO 16 nor 17 sees the GPS: the TX wire is missing, broken or on another pin"))
+        rows.append(_row("gps", "GPS", "bad", "no signal on GPIO 16",
+                         "Nothing drives GPIO 16 or 17: the GPS is not running, its TX output is dead, or a joint "
+                         "is open. TX voltage proves nothing while the vest runs (the ESP32's own pull-up gives "
+                         "about 3.2 V). Check the GPS draws 35 to 67 mA, then flash the GPS probe and follow its "
+                         "break tracer (build guide, section 7)"))
     else:
         rows.append(_row("gps", "GPS", "bad", "no data",
                          "Check GPS VCC to 3.3 V, GND to GND and GPS TX to GPIO 16 (the vest also tries GPIO 17)"))
 
     ecg = parts.get("ecg", "")
+    if "line open" in ecg:
+        rows.append(_row("ecg", "ECG", "bad", "no signal on GPIO 2",
+                         "GPIO 2 is not driven: reseat the wire from the ECG board's OUTPUT to GPIO 2, "
+                         "check the board's 3.3 V and GND, and use a short direct ground wire"))
+        ecg = ""
     m = re.match(r"(\d+)-(\d+), electrodes (on|off)", ecg)
     if not m:
-        rows.append(_row("ecg", "ECG", "bad", "no data", "AD8232 OUTPUT to GPIO 2, 3.3v through 10 Ω, LO+ to GPIO 11, LO- to GPIO 12"))
+        if not any(r["key"] == "ecg" for r in rows):
+            rows.append(_row("ecg", "ECG", "bad", "no data", "AD8232 OUTPUT to GPIO 2, 3.3v through 10 Ω, LO+ to GPIO 11, LO- to GPIO 12"))
     else:
         lo, hi, on = int(m.group(1)), int(m.group(2)), m.group(3) == "on"
         if not on:

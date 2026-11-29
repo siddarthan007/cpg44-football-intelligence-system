@@ -41,7 +41,7 @@ def _gps_row(text):
 def test_gps_line_probe_states_have_their_own_advice():
     assert _gps_row("TX held low: GPS has GND but no power, check VCC")["value"] == "no power"
     assert _gps_row("GPS powered but silent: module not sending")["value"] == "powered, sends nothing"
-    assert _gps_row("nothing connected on GPIO16 or GPIO17: check TX wire")["value"] == "TX wire open"
+    assert _gps_row("nothing connected on GPIO16 or GPIO17: check TX wire")["value"] == "no signal on GPIO 16"
     assert _gps_row("seen at times: loose TX wire or contact")["value"] == "comes and goes"
     assert _gps_row("found on GPIO43 instead of GPIO16, no valid sentence yet")["state"] == "warn"
 
@@ -51,3 +51,11 @@ def test_usbipd_ignores_the_linux_usbip_daemon(monkeypatch):
     monkeypatch.setattr(usb_bridge.shutil, "which", lambda name: "/usr/bin/usbipd" if name == "usbipd" else None)
     monkeypatch.setattr(usb_bridge, "Path_exists", lambda path: False)
     assert usb_bridge._usbipd_exe() is None
+
+
+def test_ecg_line_open_is_its_own_fault():
+    from cpg44_api.flasher import parse_check_line
+    rows = parse_check_line("[check] i2c 68 | imu 9.8 m/s2 at 50 Hz | mag none | gps nothing on GPIO16 or GPIO17: check VCC, GND, TX "
+                            "| ecg 0-1500, electrodes on, line open | battery 3.90 V 75 % | wifi x -60 dBm | relay sent 1")
+    ecg = [r for r in rows if r["key"] == "ecg"]
+    assert len(ecg) == 1 and ecg[0]["value"] == "no signal on GPIO 2"

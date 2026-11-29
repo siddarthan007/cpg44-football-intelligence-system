@@ -12,14 +12,15 @@ type Status = {
   gps?: { fix?: boolean; sat?: number; hdop?: number; filtered?: { speed_mps: number; distance_m: number; pos_sigma_m: number } };
   imu?: { accel_cal_poses?: number; accel_calibrated?: boolean; player_load?: number; player_load_per_min?: number | null; stationary?: boolean };
   parts?: { imu?: boolean | null; magnetometer?: boolean | null; ecg?: boolean | null; gnss?: boolean | null };
-  heart?: { bpm?: number | null; steady_bpm?: number | null; rmssd_ms?: number | null; quality?: number | null; reason?: string | null; electrodes?: 'on' | 'off' | null };
+  heart?: { bpm?: number | null; steady_bpm?: number | null; rmssd_ms?: number | null; quality?: number | null; reason?: string | null; electrodes?: 'on' | 'off' | null; glitches?: number | null };
 };
-type Trace = { ok: boolean; fs?: number; values?: number[]; range?: [number, number]; beats?: number[]; lead_off?: boolean };
+type Trace = { ok: boolean; fs?: number; values?: number[]; range?: [number, number]; beats?: number[]; lead_off?: boolean; glitches?: number; no_heartbeat?: boolean };
 
 const DESIGN = { imu: 50, ecg: 5, gps: 5 };
 const REASON: Record<string, string> = {
   electrode_off: 'an electrode is off the skin',
   flat_signal: 'no signal: check the cable into the ECG board',
+  no_heartbeat_signal: 'no heartbeat reaches the vest: check the ECG board',
   noisy_ecg: 'too much interference for clean beats',
   too_few_beats: 'finding the first beats',
   ecg_stale: 'the ECG stopped arriving',
@@ -33,6 +34,11 @@ function EcgStrip({ trace }: { trace?: Trace }) {
   // With an electrode off the AD8232 swings between its limits; drawing that is
   // noise, not a heart, so the strip says so instead.
   if (trace.lead_off) return <div className="ecg-strip empty off"><span><strong>Electrodes off</strong>Press the three pads onto the skin; the trace starts by itself.</span></div>;
+  // Electrodes read "on" yet nothing heart-shaped arrives: the ECG board's
+  // output is not reaching the ADC, or the board has lost power (its lead-off
+  // pins then read "on" as well). Drawing the line would only show noise.
+  if (trace.no_heartbeat) return <div className="ecg-strip empty off"><span><strong>No heartbeat on the ECG line</strong>
+    Check the wire from the ECG board's OUTPUT to GPIO 2, and its 3.3 V and GND. The vest's ground to the ECG board should be a short, direct wire.</span></div>;
   const [lo, hi] = trace.range ?? [Math.min(...trace.values), Math.max(...trace.values)];
   const span = Math.max(hi - lo, 1), n = trace.values.length, secs = n / (trace.fs || 125);
   const x = (i: number) => (i / Math.max(n - 1, 1)) * W;
@@ -133,6 +139,9 @@ export const WearablePage = () => {
           <span>{!electrodesOff && h.quality != null ? `${Math.round(h.quality * 100)} % clean beats` : ''}</span></div>
       </div>
       <EcgStrip trace={trace} />
+      {!trace?.no_heartbeat && (trace?.glitches ?? 0) > 0.05 && <p className="muted" style={{ margin: 0, fontSize: 12.5 }}>
+        {Math.round((trace?.glitches ?? 0) * 100)} % of samples were drop-outs on the ECG line and have been filled in. Many drop-outs
+        point to a loose ground or OUTPUT wire between the ECG board and the vest.</p>}
     </section>}
 
     {on && <div className="vgrid">

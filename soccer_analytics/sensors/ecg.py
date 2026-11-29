@@ -74,6 +74,54 @@ def clean_intervals(rr: np.ndarray, window: int = 5) -> np.ndarray:
     return ok
 
 
+GLITCH_COUNTS = 120          # deeper than any S wave at the AD8232's gain of 100 (about 1.2 mV at the skin)
+GLITCH_WIDTH = 11            # samples (44 ms at 250 Hz): narrower than a QRS complex
+MIN_RHYTHM = 0.25            # beat-to-beat regularity below this with leads on: no heartbeat on the line
+
+
+def remove_glitches(v: np.ndarray) -> tuple:
+    """Drop-outs on the ECG line, filled in by interpolation.
+
+    A morphological closing (a running maximum then a running minimum over
+    44 ms) traces the signal with every downward dip narrower than that filled
+    in. Samples more than 120 counts below it fell too far, too fast, to be
+    cardiac: the vest's ADC saw its input pulled towards 0 V for a few
+    milliseconds (radio bursts on a loose ground or signal wire). R waves point
+    up and S waves are wider and shallower, so both are kept. Returns the
+    cleaned signal and the share of samples replaced."""
+    from scipy.ndimage import grey_closing
+    v = np.asarray(v, dtype=np.float64)
+    if len(v) < GLITCH_WIDTH * 2:
+        return v, 0.0
+    out, replaced = v.copy(), np.zeros(len(v), bool)
+    for _ in range(2):                    # dense drop-outs hide each other from a single pass
+        bad = out < grey_closing(out, size=GLITCH_WIDTH) - GLITCH_COUNTS
+        if not bad.any() or bad.all():
+            break
+        out[bad] = np.interp(np.flatnonzero(bad), np.flatnonzero(~bad), out[~bad])
+        replaced |= bad
+    return out, float(replaced.mean())
+
+
+def rhythm(v: np.ndarray, fs: float) -> float:
+    """How strongly the QRS-band energy repeats at a heart-rate lag (40 to 180
+    bpm): the peak normalised autocorrelation, near 0 for noise or a dead line
+    and typically 0.4 to 0.9 for a chest ECG, whatever its amplitude."""
+    from scipy.signal import butter, sosfiltfilt
+    if len(v) < fs * 4:
+        return 0.0
+    sos = butter(2, [5.0, 25.0], btype="band", fs=fs, output="sos")
+    e = sosfiltfilt(sos, v - np.median(v)) ** 2
+    e = np.convolve(e, np.ones(int(0.08 * fs)) / (0.08 * fs), "same")      # 80 ms energy envelope
+    e = e - e.mean()
+    if not np.any(e):
+        return 0.0
+    ac = np.correlate(e, e, "full")[len(e) - 1:]
+    ac = ac / ac[0]
+    lo, hi = int(fs * 60 / 180), min(int(fs * 60 / 40), len(ac) - 1)
+    return float(ac[lo:hi].max()) if hi > lo else 0.0
+
+
 class ECGProcessor:
     """Rolling ECG buffer on the host clock with heart rate and RMSSD."""
 
@@ -83,6 +131,7 @@ class ECGProcessor:
         self.fs = 250.0
         self.lead_off_until = 0.0
         self.last_t = 0.0
+        self.glitch_share = 0.0          # share of recent samples that were line drop-outs
 
     def add_block(self, t0: float, fs: float, values, lead_off: bool) -> None:
         self.fs = float(fs)
@@ -108,8 +157,15 @@ class ECGProcessor:
         v = np.asarray(self.v)
         m = t >= self.last_t - max(window_s, 60.0)
         t, v = t[m], v[m]
+        v, glitches = remove_glitches(v)
+        self.glitch_share = round(glitches, 3)
         if len(v) < self.fs * 4 or np.std(v) < 2.0:  # flat line: board unpowered or cable out
-            return {"valid": False, "reason": "flat_signal"}
+            return {"valid": False, "reason": "flat_signal", "glitches": self.glitch_share}
+        if rhythm(v[-int(self.fs * window_s):], self.fs) < MIN_RHYTHM:
+            # Electrodes read "on" but nothing heart-shaped reaches the ADC: the
+            # OUTPUT wire to GPIO 2 is loose, or the ECG board has lost power
+            # (its lead-off pins then read "on" too).
+            return {"valid": False, "reason": "no_heartbeat_signal", "glitches": self.glitch_share}
         peaks = detect_r_peaks(v, self.fs)
         beat_t = t[peaks]
         rr = np.diff(beat_t)
@@ -120,10 +176,10 @@ class ECGProcessor:
         good = rr[ok & recent]
         quality = float(ok[recent].mean()) if recent.any() else 0.0
         if len(good) < 3 or quality < 0.6:
-            return {"valid": False, "reason": "noisy_ecg", "quality": round(quality, 2)}
+            return {"valid": False, "reason": "noisy_ecg", "quality": round(quality, 2), "glitches": self.glitch_share}
         bpm = 60.0 / float(np.median(good))
         out = {"valid": True, "bpm": round(bpm, 1), "quality": round(quality, 2), "beats": int(len(good)),
-               "source": "ecg"}
+               "source": "ecg", "glitches": self.glitch_share}
         # RMSSD on successive clean pairs over the last 30 s, still periods only
         span = beat_t[-1] - beat_t[0]
         if still and span >= 30 and ok.mean() >= 0.9:
@@ -142,6 +198,7 @@ class ECGProcessor:
         v = np.asarray(self.v)
         ctx = t >= self.last_t - max(seconds, 10.0)          # beat detection needs a little context
         t, v = t[ctx], v[ctx]
+        v, glitches = remove_glitches(v)                     # the strip shows the cleaned signal
         peaks = detect_r_peaks(v, self.fs) if len(v) >= self.fs * 2 else np.zeros(0, int)
         show = t >= self.last_t - seconds
         step = max(1, int(round(self.fs / 125)))
@@ -150,4 +207,5 @@ class ECGProcessor:
         lo, hi = (float(np.percentile(vs, 1)), float(np.percentile(vs, 99))) if len(vs) else (0.0, 1.0)
         return {"ok": True, "fs": self.fs / step, "t0": t0, "values": [round(float(x), 1) for x in vs],
                 "range": [lo, hi], "beats": [round(float(t[p] - t0), 3) for p in peaks if t[p] >= t0],
-                "lead_off": self.lead_off_until > self.last_t - 0.5}
+                "lead_off": self.lead_off_until > self.last_t - 0.5, "glitches": round(glitches, 3),
+                "no_heartbeat": bool(len(v) >= self.fs * 4 and rhythm(v[-int(self.fs * 8):], self.fs) < MIN_RHYTHM)}
