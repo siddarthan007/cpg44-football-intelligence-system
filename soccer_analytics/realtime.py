@@ -62,7 +62,7 @@ class LatestFrameCapture:
         self.source = source
         self.reconnect = isinstance(source, str) and "://" in source
         self.stalled = False
-        self.cap = cv2.VideoCapture(source)
+        self.cap = self._open(source)
         if not self.cap.isOpened():
             raise FileNotFoundError(f"cannot open camera or stream source {source!r}")
         self.buffer_request_applied = bool(self.cap.set(cv2.CAP_PROP_BUFFERSIZE, 1))
@@ -83,6 +83,20 @@ class LatestFrameCapture:
         self._thread = threading.Thread(target=self._capture_loop, daemon=True)
         self._thread.start()
 
+    @staticmethod
+    def _open(source):
+        """A USB camera (a number) is asked for MJPEG: uncompressed frames are
+        too much for WSL's USB link and arrive part-filled, mostly green.
+        Size comes from CPG44_USB_WIDTH/HEIGHT (default 1280 x 720)."""
+        if not isinstance(source, int):
+            return cv2.VideoCapture(source)
+        cap = cv2.VideoCapture(source, cv2.CAP_V4L2) if os.name == "posix" else cv2.VideoCapture(source)
+        cap.set(cv2.CAP_PROP_FOURCC, cv2.VideoWriter_fourcc(*"MJPG"))
+        cap.set(cv2.CAP_PROP_FRAME_WIDTH, int(os.environ.get("CPG44_USB_WIDTH", "1280")))
+        cap.set(cv2.CAP_PROP_FRAME_HEIGHT, int(os.environ.get("CPG44_USB_HEIGHT", "720")))
+        cap.set(cv2.CAP_PROP_FPS, 30)
+        return cap
+
     def _capture_loop(self) -> None:
         while self._running:
             ok, frame = self.cap.read()
@@ -92,7 +106,7 @@ class LatestFrameCapture:
                     self.cap.release()
                     time.sleep(1.0)
                     if self._running:
-                        self.cap = cv2.VideoCapture(self.source)
+                        self.cap = self._open(self.source)
                     continue
                 with self._condition:
                     self._running = False
@@ -402,6 +416,7 @@ class RealtimePipeline:
         t_prev = time.time()
         last_capture_time = None
         fps_disp = 0.0
+        frame_time = None
         injuries, recs = [], []
         paused = False
         while True:
@@ -665,7 +680,11 @@ class RealtimePipeline:
 
                 fi += 1
                 now = time.time()
-                fps_disp = 0.9 * fps_disp + 0.1 * (1.0 / max(now - t_prev, 1e-6))
+                # average the time per frame, then invert: averaging 1/dt lets one
+                # near-zero gap (two camera frames back to back) read as 16000 fps
+                step = min(max(now - t_prev, 1e-3), 5.0)
+                frame_time = step if frame_time is None else 0.9 * frame_time + 0.1 * step
+                fps_disp = 1.0 / frame_time
                 t_prev = now
                 if fi % 100 == 0:
                     print(f"[realtime] {fi} frames, {fps_disp:.1f} FPS")
