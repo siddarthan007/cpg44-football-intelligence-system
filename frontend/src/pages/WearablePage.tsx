@@ -19,7 +19,7 @@ type Trace = { ok: boolean; fs?: number; values?: number[]; range?: [number, num
 const DESIGN = { imu: 50, ecg: 5, gps: 5 };
 const REASON: Record<string, string> = {
   electrode_off: 'an electrode is off the skin',
-  flat_signal: 'no signal: check the cable into the ECG board',
+  flat_signal: 'no signal from the heart sensor',
   no_heartbeat_signal: 'no heartbeat reaches the vest: check the ECG board',
   ecg_supply_low: 'the ECG board gets too little power',
   noisy_ecg: 'too much interference for clean beats',
@@ -40,11 +40,10 @@ function EcgStrip({ trace }: { trace?: Trace }) {
   // pins then read "on" as well). Drawing the line would only show noise.
   // No heartbeat and the AD8232 output resting under ~1.2 V (half its
   // supply): the board gets well under 3 V and cannot amplify.
-  if (trace.no_heartbeat && trace.rest_v != null && trace.rest_v < 1.2) return <div className="ecg-strip empty off"><span><strong>ECG board under-powered</strong>
-    Its output rests at {trace.rest_v.toFixed(2)} V instead of about 1.65 V, so it gets roughly {(2 * trace.rest_v).toFixed(1)} V.
-    Its 3.3v pin should read 3.25 to 3.35 V: check the supply resistor is 10 Ω (brown, black, black) and its joints.</span></div>;
-  if (trace.no_heartbeat) return <div className="ecg-strip empty off"><span><strong>No heartbeat on the ECG line</strong>
-    Check the wire from the ECG board's OUTPUT to GPIO 2, and its 3.3 V and GND. The vest's ground to the ECG board should be a short, direct wire.</span></div>;
+  if (trace.no_heartbeat && trace.rest_v != null && trace.rest_v < 1.2) return <div className="ecg-strip empty off"><span><strong>Heart sensor needs attention</strong>
+    It is not getting enough power, so no heartbeat can be read. The Flash a vest page has the bench check.</span></div>;
+  if (trace.no_heartbeat) return <div className="ecg-strip empty off"><span><strong>No heartbeat found</strong>
+    Check the three chest pads are on firmly and the ECG cable is pushed fully in.</span></div>;
   const [lo, hi] = trace.range ?? [Math.min(...trace.values), Math.max(...trace.values)];
   const span = Math.max(hi - lo, 1), n = trace.values.length, secs = n / (trace.fs || 125);
   const x = (i: number) => (i / Math.max(n - 1, 1)) * W;
@@ -61,8 +60,8 @@ function EcgStrip({ trace }: { trace?: Trace }) {
 
 // a few seconds or more means the relay is handing over samples it queued
 // while this laptop was away; it settles once they are through
-const delayText = (ms: number) => ms < 1000 ? `${Math.round(ms)} ms from vest to here`
-  : `${(ms / 1000).toFixed(ms < 10000 ? 1 : 0)} s behind, catching up`;
+const delayText = (ms: number) => ms < 1500 ? 'receiving live' : `catching up, ${(ms / 1000).toFixed(ms < 10000 ? 1 : 0)} s behind`;
+const signal = (dbm?: number | null) => dbm == null ? '' : dbm >= -60 ? 'strong Wi-Fi' : dbm >= -72 ? 'good Wi-Fi' : 'weak Wi-Fi';
 
 const hoursMinutes = (m: number) => {
   const r = Math.round(m / 5) * 5;                     // battery estimates are not minute-precise
@@ -72,7 +71,7 @@ const hoursMinutes = (m: number) => {
 function Tile({ label, value, unit, why, accent }: { label: string; value?: string | null; unit?: string; why?: string; accent?: boolean }) {
   return <div className={`vtile ${value ? '' : 'missing'}`}>
     <small>{label}</small>
-    {value ? <b className={`num ${accent ? 'pulse' : ''}`}>{value}<i>{unit}</i></b> : <b className="num none">no value</b>}
+    {value ? <b className={`num ${accent ? 'pulse' : ''}`}>{value}<i>{unit}</i></b> : <b className="none">not available</b>}
     {why && <span>{why}</span>}
   </div>;
 }
@@ -110,7 +109,6 @@ export const WearablePage = () => {
   }, [on]);
 
   const want = { imu: s.expected_hz?.imu || DESIGN.imu, ecg: s.expected_hz?.ecg || DESIGN.ecg, gps: s.expected_hz?.gps || DESIGN.gps };
-  const off = s.clock_offset;
   const poses = s.imu?.accel_cal_poses ?? 0;
   const h = s.heart ?? {};
   const electrodesOff = h.electrodes === 'off' || trace?.lead_off;
@@ -122,15 +120,12 @@ export const WearablePage = () => {
       <div className="chain">
         <div className={`node ${on ? 'ok' : 'off'}`}><Glyph g="vest" size={22} /><b>Vest</b>
           <small>{on ? (s.battery ? `${Math.round(s.battery.pct)} % battery${s.battery.minutes_left != null ? `, about ${hoursMinutes(s.battery.minutes_left)} left` : ''}` : 'battery not measured') : 'not heard from'}</small></div>
-        <div className="link"><span>{s.rssi_dbm != null && on ? `Wi-Fi ${s.rssi_dbm} dBm` : ''}</span></div>
-        <div className={`node ${on ? 'ok' : 'off'}`}><Glyph g="sources" size={22} /><b>Relay</b>
-          <small>{s.transport_delay_ms != null && on ? delayText(s.transport_delay_ms) : 'no samples passing'}</small></div>
-        <div className="link"><span>{off ? `clock ${off.offset_ms > 0 ? '+' : ''}${off.offset_ms} ms, ±${off.uncertainty_ms}` : ''}</span></div>
-        <div className={`node ${down ? 'off' : 'ok'}`}><Glyph g="runtime" size={22} /><b>This laptop</b>
-          <small>{down ? 'API not running' : off ? 'clock aligned to the relay' : 'measuring clock offset'}</small></div>
+        <div className="link"><span>{on ? signal(s.rssi_dbm) : ''}</span></div>
+        <div className={`node ${on && !down ? 'ok' : 'off'}`}><Glyph g="runtime" size={22} /><b>This laptop</b>
+          <small>{down ? 'not connected' : on && s.transport_delay_ms != null ? delayText(s.transport_delay_ms) : 'waiting for the vest'}</small></div>
       </div>
       {!on && <div className="notice" style={{ marginTop: 14 }}>
-        {down ? 'Start the system with scripts/start_system.sh.' : <>No vest data yet. Switch the vest on near Wi-Fi; it sends through the relay within a few seconds. A new vest needs <Link to="/vest/setup">flashing</Link> first.</>}
+        {down ? 'The app is not running on this laptop.' : <>No vest data yet. Switch the vest on near Wi-Fi; readings appear within a few seconds. A new vest needs <Link to="/vest/setup">setting up</Link> first.</>}
       </div>}
     </section>
 
@@ -145,32 +140,30 @@ export const WearablePage = () => {
           <span>{!electrodesOff && h.quality != null ? `${Math.round(h.quality * 100)} % clean beats` : ''}</span></div>
       </div>
       <EcgStrip trace={trace} />
-      {!trace?.no_heartbeat && (trace?.glitches ?? 0) > 0.05 && <p className="muted" style={{ margin: 0, fontSize: 12.5 }}>
-        {Math.round((trace?.glitches ?? 0) * 100)} % of samples were drop-outs on the ECG line and have been filled in. Many drop-outs
-        point to a loose ground or OUTPUT wire between the ECG board and the vest.</p>}
+
     </section>}
 
     {on && <div className="vgrid">
       <Tile label="PlayerLoad per minute" value={s.imu?.player_load_per_min != null ? s.imu.player_load_per_min.toFixed(1) : null}
         why={s.imu?.player_load != null ? `${s.imu.player_load.toFixed(1)} this session` : undefined} />
       {s.parts?.gnss === false
-        ? <Tile label="Speed and distance" why="The GPS module sends nothing: check its VCC, GND and TX wires. The camera still measures speed." />
+        ? <Tile label="Speed and distance" why="GPS not available on this vest; the camera still measures speed and distance." />
         : <>
           <Tile label="Speed" value={s.gps?.filtered ? (s.gps.filtered.speed_mps * 3.6).toFixed(1) : null} unit=" km/h"
-            why={s.gps?.fix ? `${s.gps.sat ?? 0} satellites, HDOP ${s.gps.hdop ?? '?'}` : 'no GPS fix yet; the camera still measures speed'} />
+            why={s.gps?.fix ? `${s.gps.sat ?? 0} satellites` : 'no GPS fix yet; the camera still measures speed'} />
           <Tile label="Distance" value={s.gps?.filtered ? s.gps.filtered.distance_m.toFixed(0) : null} unit=" m"
             why={s.gps?.filtered ? `position within ${s.gps.filtered.pos_sigma_m.toFixed(1)} m` : undefined} />
         </>}
     </div>}
 
     {on && <section className="panel" aria-label="Samples arriving">
-      <div className="panel-head"><h2>Samples arriving</h2></div>
+      <div className="panel-head"><h2>Data arriving</h2></div>
       <div className="rates">
         <Rate kind="Movement" got={s.rates_hz?.imu} want={want.imu} />
         <Rate kind="ECG" got={s.rates_hz?.ecg} want={want.ecg} />
         {s.parts?.gnss === false ? <div className="rate"><span>GPS</span><div className="rate-bar"><i className="bad" style={{ width: '0%' }} /></div><b className="num">no data</b></div>
           : <Rate kind="GPS fixes" got={s.gps?.fix ? s.rates_hz?.gps : 0} want={want.gps} />}
-        {(s.dropped_samples ?? 0) > 0 && <p className="muted" style={{ fontSize: 12.5 }}>The vest reports {s.dropped_samples} samples dropped since it started.</p>}
+        {(s.dropped_samples ?? 0) > 0 && <p className="muted" style={{ fontSize: 12.5 }}>{s.dropped_samples} {s.dropped_samples === 1 ? 'reading was' : 'readings were'} lost since the vest started.</p>}
       </div>
     </section>}
 

@@ -136,7 +136,7 @@ export const LivePage = () => {
         <time className="num" aria-label="Elapsed">{clock(elapsed)}</time></div>
       <div className="health" aria-label="Feed quality">
         <span title="Frames processed per second" className={(data?.processing_fps ?? 0) >= 10 ? 'state-ok' : 'state-warn'}><Glyph g="camera" size={16} />{fmt(data?.processing_fps, 0)} fps</span>
-        <span title={metric ? 'Pitch calibrated' : 'Pitch not calibrated: no metres'} className={metric ? 'state-ok' : 'state-warn'}><Glyph g="pitch" size={16} />{metric ? 'metres' : 'pixels'}</span>
+        <span title={metric ? 'Pitch calibrated' : 'Pitch not calibrated: no metres'} className={metric ? 'state-ok' : 'state-warn'}><Glyph g="pitch" size={16} />{metric ? 'calibrated' : 'not calibrated'}</span>
         <span title="Players wearing a linked vest"><Glyph g="vest" size={16} />{vests}</span>
         <button className="btn ghost small" disabled={busy} onClick={() => void stop()}><Glyph g="pause" size={14} />Stop</button>
       </div>

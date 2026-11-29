@@ -156,7 +156,7 @@ export const HardwareFlasherPage = () => {
 
   return <div className="page">
     <div className="top"><h1>Flash a vest</h1>
-      <span className={`port-chip ${port ? 'on' : ''}`}><Glyph g="chip" size={15} />{port ? `${espressif ? 'ESP32-S3' : 'Board'} on ${port}` : 'No vest connected'}</span>
+      <span className={`port-chip ${port ? 'on' : ''}`}><Glyph g="chip" size={15} />{port ? 'Vest connected by USB' : 'No vest connected'}</span>
     </div>
     {error && <div className="notice bad">{error}</div>}
     {missing.map(m => <div key={m} className="notice bad">{m}</div>)}
@@ -171,7 +171,7 @@ export const HardwareFlasherPage = () => {
             <div style={{ marginTop: 8 }}><button className="btn small" disabled={busy} onClick={() => void attachUsb()}>Attach USB</button></div>
           </div> : realPorts.length > 1 ? <div className="row-fields">
             <label>Port<select value={port} onChange={e => setPort(e.target.value)}>{realPorts.map(p => <option key={p.device} value={p.device}>{p.device}, {p.description ?? p.name}</option>)}</select></label>
-          </div> : <p className="muted step-note">Found {espressif ? 'an ESP32-S3' : current?.description} on {port}. Switch the vest's battery off while it is on USB.</p>}
+          </div> : <p className="muted step-note" title={port}>Vest found on USB{espressif ? '' : ` (${current?.description})`}. Switch its battery off while it is plugged in.</p>}
         </section>
 
         <section className="panel step-panel">

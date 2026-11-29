@@ -476,7 +476,7 @@ a { color: inherit; }
 @media (max-width: 620px) { .board-tabs .lbl { display: none; } .board-tabs button { padding: 6px 10px; } }
 
 /* Vest readings */
-.chain { display: grid; grid-template-columns: 1fr minmax(60px, .7fr) 1fr minmax(60px, .7fr) 1fr; align-items: center; gap: 6px; }
+.chain { display: grid; grid-template-columns: 1fr minmax(80px, .6fr) 1fr; align-items: center; gap: 6px; max-width: 720px; }
 .chain .node { display: grid; justify-items: center; text-align: center; gap: 3px; padding: 12px 8px; border: 1px solid var(--rule); border-radius: 10px; background: #fff; }
 .chain .node.ok { border-color: var(--ok); }
 .chain .node.ok svg { color: var(--ok); }
@@ -821,7 +821,7 @@ progress.spinner.light:indeterminate { --spinner-color: #f3efe5; --track-color: 
 .feed-notes:not(:has(li)) summary { cursor: default; }
 .heart-figures b.word { font-family: var(--display); }
 @media (max-width: 640px) {
-  .chain { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px; }
+  .chain { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 6px; }
   .chain .link { display: none; }
   .chain .node { padding: 10px 6px; }
   .chain .node small { font-size: 11px; }

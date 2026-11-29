@@ -982,8 +982,8 @@ class RealtimePipeline:
         stats["players"] = pixel_players
         if not self.metric:
             stats["note"] = (
-                "pixel mode (no calibration): distances are pixels, not metres. "
-                "Load indicators and pitch geometry need a calibration YAML."
+                "The pitch is not calibrated, so distances are in pixels, not metres, "
+                "and load and pitch positions are not available."
             )
         if self.metric:
             im = self.injury_model
