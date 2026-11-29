@@ -42,6 +42,7 @@ def test_gps_line_probe_states_have_their_own_advice():
     assert _gps_row("TX held low: GPS has GND but no power, check VCC")["value"] == "no power"
     assert _gps_row("GPS powered but silent: module not sending")["value"] == "powered, sends nothing"
     assert _gps_row("nothing connected on GPIO16 or GPIO17: check TX wire")["value"] == "no signal on GPIO 16"
+    assert _gps_row("TX not driven: wire off, or module not running")["value"] == "no signal on GPIO 16"
     assert _gps_row("seen at times: loose TX wire or contact")["value"] == "comes and goes"
     assert _gps_row("found on GPIO43 instead of GPIO16, no valid sentence yet")["state"] == "warn"
 

@@ -561,12 +561,14 @@ def parse_check_line(text: str) -> list:
         rows.append(_row("gps", "GPS", "bad", "powered, sends nothing",
                          "Wiring and power look right, yet a NEO-6M sends text every second even indoors. "
                          "Measure VCC at the module (needs 3.0 V or more under load); if it is fine the module is faulty"))
-    elif gps.startswith("nothing connected"):
+    elif gps.startswith("nothing connected") or gps.startswith("TX not driven"):
         rows.append(_row("gps", "GPS", "bad", "no signal on GPIO 16",
                          "Nothing drives GPIO 16 or 17: the GPS is not running, its TX output is dead, or a joint "
                          "is open. TX voltage proves nothing while the vest runs (the ESP32's own pull-up gives "
-                         "about 3.2 V). Check the GPS draws 35 to 67 mA, then flash the GPS probe and follow its "
-                         "break tracer (build guide, section 7)"))
+                         "about 3.2 V). Flash the GPS probe and meter the GPS TX pin during its break tracer: no "
+                         "change means a broken joint; flipping between about 3.2 V and 1.5 V means the module has "
+                         "power but is not running (its TX is a weak pull-up), so replace it. A running GPS draws "
+                         "35 to 67 mA (build guide, section 7)"))
     else:
         rows.append(_row("gps", "GPS", "bad", "no data",
                          "Check GPS VCC to 3.3 V, GND to GND and GPS TX to GPIO 16 (the vest also tries GPIO 17)"))

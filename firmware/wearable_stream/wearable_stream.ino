@@ -990,7 +990,11 @@ const char *gpsLineDiagnosis() {
   if (gpsLine16 == LINE_SENDING || gpsLine17 == LINE_SENDING) return "signal present but no valid sentence: odd baud rate";
   if (gpsLine16 == LINE_HELD_LOW || gpsLine17 == LINE_HELD_LOW) return "TX held low: GPS has GND but no power, check VCC";
   if (gpsLine16 == LINE_POWERED_SILENT || gpsLine17 == LINE_POWERED_SILENT) return "GPS powered but silent: module not sending";
-  if (gpsLine16 == LINE_OPEN && gpsLine17 == LINE_OPEN) return "nothing connected on GPIO16 or GPIO17: check TX wire";
+  // Not driven by anything strong. Either the TX wire is off, or the module has
+  // power but is not running: its TX pin is then an input with a weak internal
+  // pull-up (about 48 kOhm on the vest), which sits near 1.5 V against our
+  // pull-down and reads 0. A meter on the GPS TX pin tells the two apart.
+  if (gpsLine16 == LINE_OPEN && gpsLine17 == LINE_OPEN) return "TX not driven: wire off, or module not running";
   return "nothing on GPIO16 or GPIO17: check VCC, GND, TX";
 }
 
