@@ -509,104 +509,90 @@ def parse_check_line(text: str) -> list:
             parts[name] = rest.strip()
     rows = []
 
+    # Plain words for the bench check: what works, and one thing to do when it
+    # does not. Pin-level detail lives in the build guide, not on screen.
+    guide = "see the build guide"
     found = [a for a in parts.get("i2c", "").split() if re.fullmatch(r"[0-9A-F]{2}", a)]
     if "68" in found or "69" in found:
-        rows.append(_row("bus", "Sensor bus", "ok", ", ".join(I2C_NAMES.get(a, "0x" + a) for a in found)))
+        rows.append(_row("bus", "Sensors", "ok", "found"))
     else:
-        rows.append(_row("bus", "Sensor bus", "bad", "no MPU6050" if found else "nothing found",
-                         "GY-87 SDA to GPIO 4, SCL to GPIO 5, VCC_IN to 3.3 V, GND to GND"))
+        rows.append(_row("bus", "Sensors", "bad", "not found", f"Check the motion sensor board's connection ({guide})"))
 
     imu = parts.get("imu", "missing")
     m = re.match(r"([\d.]+) m/s2(?: at ([\d.]+) Hz)?(?:, loop paused (\d+) ms)?", imu)
     if not m:
-        rows.append(_row("imu", "Motion", "bad", "no data", "Check the GY-87 wiring (sensor bus above)"))
+        rows.append(_row("imu", "Motion", "bad", "no readings", f"Check the motion sensor board's connection ({guide})"))
     else:
         g, hz = float(m.group(1)), float(m.group(2) or 0)
-        state = "ok" if 7.5 <= g <= 12.0 and (hz == 0 or hz >= 45) else "warn"
-        hint = "" if state == "ok" else ("Fewer than 50 samples a second: the vest is overloaded" if hz and hz < 45
-                                        else "Should read about 9.8 at rest; calibrate on the Vest readings page")
-        rows.append(_row("imu", "Motion", state, f"{g:.1f} m/s² at {hz:.0f} Hz" if hz else f"{g:.1f} m/s²", hint))
+        if not 7.5 <= g <= 12.0:
+            rows.append(_row("imu", "Motion", "warn", "needs calibrating", "Calibrate it on the Vest readings page"))
+        elif hz and hz < 45:
+            rows.append(_row("imu", "Motion", "warn", "running slow", "Restart the vest"))
+        else:
+            rows.append(_row("imu", "Motion", "ok", "working"))
 
     mag = parts.get("mag", "none")
     m = re.match(r"(\S+)\s+([\d.]+) uT", mag)
-    if mag == "none":
-        rows.append(_row("mag", "Heading", "warn", "no magnetometer", "Heading is unavailable; everything else works"))
+    if m and 15 <= float(m.group(2)) <= 100:
+        rows.append(_row("mag", "Heading", "ok", "working"))
     elif m:
-        ut = float(m.group(2))
-        rows.append(_row("mag", "Heading", "ok" if 15 <= ut <= 100 else "warn", f"{m.group(1)}, {ut:.0f} µT",
-                         "" if 15 <= ut <= 100 else "Unusual field strength: keep the pod away from metal and magnets"))
+        rows.append(_row("mag", "Heading", "warn", "disturbed", "Keep the vest away from metal and magnets"))
     else:
-        rows.append(_row("mag", "Heading", "warn", mag))
+        rows.append(_row("mag", "Heading", "warn", "not available", "Everything else still works"))
 
     gps = parts.get("gps", "")
     m = re.match(r"(\d+) chars, (\d+) sats, (fix|no fix)", gps)
     if m and m.group(3) == "fix":
         rows.append(_row("gps", "GPS", "ok", f"fix, {m.group(2)} satellites"))
     elif m:
-        rows.append(_row("gps", "GPS", "warn", f"receiving, {m.group(2)} satellites",
-                         "Waiting for a fix: outdoors, antenna facing the sky, up to a few minutes"))
-    elif gps.startswith("bytes") or gps.startswith("signal present"):
-        rows.append(_row("gps", "GPS", "warn", "data at an unknown speed", "Still trying 9600, 4800, 38400, 57600 and 115200 baud"))
+        rows.append(_row("gps", "GPS", "warn", "searching for satellites",
+                         "Go outdoors with the antenna facing the sky; the first fix can take a few minutes"))
+    elif gps.startswith(("bytes", "signal present", "found on GPIO")):
+        rows.append(_row("gps", "GPS", "warn", "connecting", "The vest is still setting the GPS up"))
     elif gps.startswith("seen at times"):
-        rows.append(_row("gps", "GPS", "bad", "comes and goes",
-                         "The vest sees the GPS on some checks and not others: reseat or solder the GPS TX wire "
-                         "and its ground; a breadboard contact is the usual cause"))
-    elif gps.startswith("found on GPIO"):
-        rows.append(_row("gps", "GPS", "warn", gps.split(",")[0],
-                         "The GPS TX wire is on another pin; the vest reads it there, but move it to GPIO 16 to match the build guide"))
-    elif gps.startswith("TX held low"):
-        rows.append(_row("gps", "GPS", "bad", "no power",
-                         "The GPS ground is connected but its VCC is not: check the VCC wire to 3.3 V and its solder joint"))
-    elif gps.startswith("GPS powered but silent"):
-        rows.append(_row("gps", "GPS", "bad", "powered, sends nothing",
-                         "Wiring and power look right, yet a NEO-6M sends text every second even indoors. "
-                         "Measure VCC at the module (needs 3.0 V or more under load); if it is fine the module is faulty"))
-    elif gps.startswith("nothing connected"):
-        rows.append(_row("gps", "GPS", "bad", "TX wire open",
-                         "Neither GPIO 16 nor 17 sees the GPS: the TX wire is missing, broken or on another pin"))
+        rows.append(_row("gps", "GPS", "bad", "comes and goes", f"A loose GPS connection ({guide})"))
     else:
-        rows.append(_row("gps", "GPS", "bad", "no data",
-                         "Check GPS VCC to 3.3 V, GND to GND and GPS TX to GPIO 16 (the vest also tries GPIO 17)"))
+        rows.append(_row("gps", "GPS", "bad", "not responding",
+                         f"Check the GPS antenna is a passive one and seated firmly ({guide})"))
 
-    ecg = parts.get("ecg", "")
+    ecg = parts.get("ecg", "").replace(", line open", "")
     m = re.match(r"(\d+)-(\d+), electrodes (on|off)", ecg)
     if not m:
-        rows.append(_row("ecg", "ECG", "bad", "no data", "AD8232 OUTPUT to GPIO 2, 3.3v through 10 Ω, LO+ to GPIO 11, LO- to GPIO 12"))
+        rows.append(_row("ecg", "Heart", "bad", "no readings", f"Check the heart sensor's connection ({guide})"))
     else:
         lo, hi, on = int(m.group(1)), int(m.group(2)), m.group(3) == "on"
         if not on:
-            rows.append(_row("ecg", "ECG", "warn", "electrodes off", "Put on three gel electrodes and plug the cable fully into the jack"))
+            rows.append(_row("ecg", "Heart", "warn", "electrodes off", "Put on the three chest pads and push the cable fully in"))
         elif hi - lo < 20:
-            rows.append(_row("ecg", "ECG", "bad", "flat signal", "AD8232 OUTPUT to GPIO 2 and its 3.3 V supply"))
+            rows.append(_row("ecg", "Heart", "bad", "no signal", f"Check the heart sensor's connection ({guide})"))
         elif hi >= 4000 or lo <= 5:
-            rows.append(_row("ecg", "ECG", "warn", f"signal {lo} to {hi}", "Signal hits the limit: press the electrodes on and keep still"))
+            rows.append(_row("ecg", "Heart", "warn", "unsteady", "Press the pads on firmly and keep still for a moment"))
         else:
-            rows.append(_row("ecg", "ECG", "ok", f"signal {lo} to {hi}"))
+            rows.append(_row("ecg", "Heart", "ok", "working"))
 
     batt = parts.get("battery", "")
     m = re.match(r"([\d.]+) V ([\d.]+) %", batt)
     if m:
         pct = float(m.group(2))
-        rows.append(_row("battery", "Battery", "ok" if pct >= 15 else "warn", f"{float(m.group(1)):.2f} V, {pct:.0f} %",
-                         "" if pct >= 15 else "Charge soon"))
+        rows.append(_row("battery", "Battery", "ok" if pct >= 15 else "warn", f"{pct:.0f} %", "" if pct >= 15 else "Charge soon"))
     else:
-        rows.append(_row("battery", "Battery", "warn", "not measured",
-                         "0 V on GPIO 1: the battery switch is off (normal on USB power) or the divider is not wired"))
+        rows.append(_row("battery", "Battery", "warn", "not measured", "Normal while the vest runs on USB"))
 
     wifi = parts.get("wifi", "not connected")
     m = re.match(r"(.+) (-\d+) dBm$", wifi)
     if m:
         rssi = int(m.group(2))
-        rows.append(_row("wifi", "Wi-Fi", "ok" if rssi >= -80 else "warn", f"{m.group(1)}, {rssi} dBm",
-                         "" if rssi >= -80 else "Weak signal: move closer to the access point"))
+        quality = "strong" if rssi >= -60 else "good" if rssi >= -72 else "weak"
+        rows.append(_row("wifi", "Wi-Fi", "ok" if rssi >= -80 else "warn", f"{m.group(1)}, {quality}",
+                         "" if rssi >= -80 else "Move closer to the access point"))
     else:
         rows.append(_row("wifi", "Wi-Fi", "bad", "not connected",
-                         "Needs a 2.4 GHz network or hotspot; flash again with its name and password"))
+                         "Needs a 2.4 GHz network or hotspot; set its name and password above and flash again"))
 
     sent = parts.get("relay", "")
     m = re.match(r"sent (\d+)", sent)
     n = int(m.group(1)) if m else 0
     wifi_ok = rows[-1]["state"] != "bad"
-    rows.append(_row("relay", "Relay", "ok" if n else ("warn" if wifi_ok else "bad"), f"{n} samples sent" if n else "nothing sent yet",
-                     "" if n else ("Connected but nothing accepted: check the relay token and certificates" if wifi_ok else "Waiting for Wi-Fi")))
+    rows.append(_row("relay", "Sending", "ok" if n else ("warn" if wifi_ok else "bad"), "readings reaching the app" if n else "nothing sent yet",
+                     "" if n else ("Connected, but the app has not accepted data yet" if wifi_ok else "Waiting for Wi-Fi")))
     return rows

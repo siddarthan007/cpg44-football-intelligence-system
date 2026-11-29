@@ -739,6 +739,7 @@ class TelemetryEngine:
                 "reason": "ok" if result.get("valid") else result.get("reason"),
                 "stale": not bool(result.get("valid")),
                 "source": "ecg",
+                "glitches": result.get("glitches"),       # share of samples that were line drop-outs
             }
             if len(self.stable_vitals) >= 4:
                 bpm = np.asarray([x["bpm"] for x in self.stable_vitals])

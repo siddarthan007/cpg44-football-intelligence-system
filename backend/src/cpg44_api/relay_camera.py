@@ -51,7 +51,7 @@ CLOSE_ENDED, CLOSE_REPLACED = 4404, 4409
 MAX_ROOMS = 8
 MAX_TEXT = 64 * 1024
 MAX_FRAME = 600 * 1024
-MAX_FALLBACK_FPS = 15.0
+MAX_FALLBACK_FPS = 24.0
 
 
 @dataclass
@@ -136,6 +136,28 @@ class CameraRooms:
 
 
 ROOMS = CameraRooms()
+
+
+STUN_URLS = ["stun:stun.cloudflare.com:3478", "stun:stun.l.google.com:19302"]
+
+
+def ice_servers(room_id: str) -> list:
+    """STUN always; TURN when CPG44_TURN_URLS and CPG44_TURN_SECRET are set.
+    TURN carries the real compressed video when the phone and the laptop
+    cannot reach each other (campus Wi-Fi that isolates clients, WSL's NAT,
+    mobile data). Credentials follow coturn's use-auth-secret scheme: a user
+    name of expiry:room and an HMAC-SHA1 password, valid for 12 hours, so the
+    shared secret never leaves the server."""
+    import base64
+    import os
+    servers = [{"urls": STUN_URLS}]
+    urls = [u.strip() for u in os.environ.get("CPG44_TURN_URLS", "").split(",") if u.strip()]
+    secret = os.environ.get("CPG44_TURN_SECRET", "")
+    if urls and secret:
+        user = f"{int(time.time()) + 12 * 3600}:{room_id}"
+        cred = base64.b64encode(hmac.new(secret.encode(), user.encode(), hashlib.sha1).digest()).decode()
+        servers.append({"urls": urls, "username": user, "credential": cred})
+    return servers
 
 
 def make_router(authorized: Callable[[Optional[str]], bool], secret: Callable[[], str] = lambda: "") -> APIRouter:
@@ -243,6 +265,13 @@ def make_router(authorized: Callable[[Optional[str]], bool], secret: Callable[[]
                 sender.cancel()
             await _notify_presence(room)
 
+    @router.get("/api/v1/cam/rooms/{room_id}/ice")
+    async def room_ice(room_id: str, key: Optional[str] = Query(None), exp: Optional[int] = Query(None)):
+        """ICE servers for one room, for whoever holds its key (phone or laptop)."""
+        if ROOMS.check(room_id, key, exp) is None:
+            raise HTTPException(status_code=404, detail="this code has ended")
+        return {"iceServers": ice_servers(room_id)}
+
     @router.get("/cam", response_class=HTMLResponse, include_in_schema=False)
     async def phone_page():
         return PHONE_PAGE
@@ -300,7 +329,8 @@ button.ghost{background:#ffffff1f;color:var(--paper)}button.stop{background:var(
 </main><script>
 const q=new URLSearchParams(location.hash.slice(1)),room=q.get('r'),key=q.get('k'),exp=q.get('e');
 const $=id=>document.getElementById(id),v=$('v'),stateEl=$('state'),statsEl=$('stats'),noteEl=$('note'),go=$('go');
-const ICE=[{urls:'stun:stun.cloudflare.com:3478'},{urls:'stun:stun.l.google.com:19302'}];
+let ICE=[{urls:['stun:stun.cloudflare.com:3478','stun:stun.l.google.com:19302']}];
+async function loadIce(){try{const u=new URL('/api/v1/cam/rooms/'+encodeURIComponent(room)+'/ice',location.href);u.searchParams.set('key',key);if(exp)u.searchParams.set('exp',exp);const r=await fetch(u);if(r.ok){const j=await r.json();if(j.iceServers&&j.iceServers.length)ICE=j.iceServers}}catch{}}
 let ws,pc,stream,facing='environment',mode='',lock,running=false,sending=false,retry=0,retryTimer,reportTimer,fallbackTimer,offerId=0,offerAt=0,lastBytes=0,lastT=0;
 function state(t,c){stateEl.textContent=t;stateEl.className='pill '+(c||'')}
 function note(t,tip){noteEl.textContent=t||'';noteEl.className='note'+(tip?' tip':'')}
@@ -362,13 +392,19 @@ async function offer(force){
 }
 const cv=document.createElement('canvas');
 function startFallback(){if(mode==='relay'||!running)return;mode='relay';state('Live, through the relay','warn');note('No direct link on this network, so video goes through the relay at a lower rate.');tick()}
+// Fallback frames go as fast as the link takes them (the next is drawn once the
+// last has left the socket), up to 24 a second, at most 1280 x 720 whichever
+// way the phone is held: an upright phone at 960 wide was 1.6 megapixels.
+let lastSent=0;
 function tick(){
   if(mode!=='relay'||!running)return;
-  if(ws&&ws.readyState===1&&!sending&&ws.bufferedAmount<200000&&v.videoWidth){sending=true;
-    const w=Math.min(960,v.videoWidth),h=Math.round(w*v.videoHeight/v.videoWidth);cv.width=w;cv.height=h;
+  const now=performance.now();
+  if(ws&&ws.readyState===1&&!sending&&ws.bufferedAmount===0&&v.videoWidth&&now-lastSent>=40){sending=true;lastSent=now;
+    const vw=v.videoWidth,vh=v.videoHeight,k=Math.min(1,1280/Math.max(vw,vh),720/Math.min(vw,vh));
+    const w=Math.round(vw*k),h=Math.round(vh*k);cv.width=w;cv.height=h;
     cv.getContext('2d').drawImage(v,0,0,w,h);
-    cv.toBlob(b=>{const s=ws;if(b&&s&&s.readyState===1)b.arrayBuffer().then(a=>{s.send(a);sending=false});else sending=false},'image/jpeg',.72)}
-  setTimeout(tick,80);
+    cv.toBlob(b=>{const s=ws;if(b&&s&&s.readyState===1)b.arrayBuffer().then(a=>{s.send(a);sending=false});else sending=false},'image/jpeg',.65)}
+  setTimeout(tick,10);
 }
 async function report(){
   if(!running)return;let fps=0,kbps=0,rtt=null,w=v.videoWidth,h=v.videoHeight;
@@ -385,7 +421,7 @@ go.onclick=async()=>{
   if(running){stop('Stopped','', 'Press Start to send video again.');return}
   try{await camera()}catch(e){state('Camera blocked','bad');note('Allow camera access for this page in the browser settings, then press Start. ('+e.message+')');return}
   running=true;retry=0;go.textContent='Stop';go.className='stop';note('Turn the phone sideways and keep the whole pitch in view.',true);
-  wake();connect();report()};
+  wake();await loadIce();connect();report()};
 $('flip').onclick=()=>{facing=facing==='environment'?'user':'environment';if(stream)camera().catch(()=>{})};
 document.addEventListener('visibilitychange',()=>{if(document.visibilityState!=='visible'||!running)return;wake();
   const tr=stream&&stream.getVideoTracks()[0];if(!tr||tr.readyState==='ended')camera().catch(()=>{});

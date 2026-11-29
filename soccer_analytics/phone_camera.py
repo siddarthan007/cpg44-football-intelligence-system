@@ -157,6 +157,28 @@ class PhoneCamera:
             self.frames_received += 1
             self._cond.notify_all()
 
+    async def _ice_servers(self):
+        """The room's ICE servers from the relay (TURN when it is configured
+        there), else public STUN. Fetched for each offer: TURN credentials
+        expire."""
+        from aiortc import RTCIceServer
+        try:
+            import httpx
+            base = self._url.replace("wss://", "https://", 1).replace("ws://", "http://", 1).split("/ws/cam/")[0]
+            q = parse_qs(urlparse(self._url).query)
+            params = {"key": self._key, **({"exp": q["exp"][0]} if q.get("exp") else {})}
+            async with httpx.AsyncClient(timeout=5.0) as client:
+                r = await client.get(f"{base}/api/v1/cam/rooms/{self.room}/ice", params=params)
+            if r.status_code == 200:
+                out = []
+                for s in r.json().get("iceServers", []):
+                    out.append(RTCIceServer(s["urls"], username=s.get("username"), credential=s.get("credential")))
+                if out:
+                    return out
+        except Exception:
+            pass
+        return [RTCIceServer(u) for u in ICE_SERVERS]
+
     def _needs_offer(self, since_offer_s: float) -> bool:
         """Ask the phone for a new offer only when the current link is not going
         to deliver: none yet, failed, or connected with no video. A link that is
@@ -272,7 +294,7 @@ class PhoneCamera:
             elif kind == "offer":
                 offered_at = time.monotonic()
                 await self._close_peer()
-                pc = RTCPeerConnection(RTCConfiguration([RTCIceServer(u) for u in ICE_SERVERS]))
+                pc = RTCPeerConnection(RTCConfiguration(await self._ice_servers()))
                 self._pc = pc
 
                 @pc.on("track")

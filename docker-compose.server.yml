@@ -15,6 +15,10 @@ services:
       CPG44_RELAY_CACHE_BYTES: "${CPG44_RELAY_CACHE_BYTES:-4194304}"
       CPG44_RELAY_MAX_BODY_BYTES: "262144"
       CPG44_CORS_ORIGINS: "${CPG44_CORS_ORIGINS:-}"
+      # TURN for phone video when phone and laptop cannot connect directly
+      # (set by scripts/deploy_hostinger_relay.sh; empty means STUN only)
+      CPG44_TURN_URLS: "${CPG44_TURN_URLS:-}"
+      CPG44_TURN_SECRET: "${CPG44_TURN_SECRET:-}"
     read_only: true
     tmpfs:
       - /tmp:size=8m,mode=1777,noexec,nosuid,nodev
@@ -38,6 +42,53 @@ services:
       start_period: 10s
     networks:
       - relay_only
+
+  # Relays the phone's WebRTC video when it cannot reach the laptop directly.
+  # Credentials are short-lived (use-auth-secret); peers on private, loopback
+  # and link-local addresses are refused, so it cannot be used to reach the
+  # server's own network.
+  turn:
+    image: coturn/coturn:4.6.3
+    profiles: ["turn"]
+    restart: unless-stopped
+    network_mode: host
+    command:
+      - -n
+      - --log-file=stdout
+      - --listening-port=${CPG44_TURN_PORT:-3478}
+      - --min-port=${CPG44_TURN_MIN_PORT:-49160}
+      - --max-port=${CPG44_TURN_MAX_PORT:-49200}
+      - --external-ip=${CPG44_TURN_IP:?Set the server public IP}
+      - --realm=cpg44
+      - --use-auth-secret
+      - --static-auth-secret=${CPG44_TURN_SECRET:?Set a TURN secret}
+      - --fingerprint
+      - --no-tls
+      - --no-dtls
+      - --no-cli
+      - --no-multicast-peers
+      - --no-loopback-peers
+      - --stale-nonce=600
+      - --user-quota=12
+      - --total-quota=60
+      - --max-bps=12000000
+      - --denied-peer-ip=0.0.0.0-0.255.255.255
+      - --denied-peer-ip=10.0.0.0-10.255.255.255
+      - --denied-peer-ip=100.64.0.0-100.127.255.255
+      - --denied-peer-ip=127.0.0.0-127.255.255.255
+      - --denied-peer-ip=169.254.0.0-169.254.255.255
+      - --denied-peer-ip=172.16.0.0-172.31.255.255
+      - --denied-peer-ip=192.168.0.0-192.168.255.255
+      - --denied-peer-ip=::1
+      - --denied-peer-ip=fc00::-fdff:ffff:ffff:ffff:ffff:ffff:ffff:ffff
+      - --denied-peer-ip=fe80::-febf:ffff:ffff:ffff:ffff:ffff:ffff:ffff
+    mem_limit: 128m
+    cpus: 0.50
+    logging:
+      driver: json-file
+      options:
+        max-size: "2m"
+        max-file: "2"
 
 networks:
   relay_only:

@@ -63,3 +63,4 @@ demo/analysis/*/thumb.jpg
 demo/analysis/*/clips/
 data/adapt/
 data/cache/
+.relay.env

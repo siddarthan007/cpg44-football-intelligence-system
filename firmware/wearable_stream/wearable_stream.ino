@@ -885,8 +885,9 @@ uint8_t gpsNotes = 0;
 // and pull-up, plus counting edges for 1.1 s, can:
 //   edges                 -> the module is sending (a baud or pin question)
 //   high with pull-down   -> something holds the line high: module powered, silent
-//   low with pull-up      -> something holds it low: module has GND but no power
-//   follows the pull      -> nothing connected on this pin
+//   low with pull-up      -> something holds it low (often a module with GND but no power)
+//   follows the pull      -> nothing drives this pin: TX wire or joint open, a module
+//                            with no power, or a dead TX output (all three float)
 GpsLine gpsLine16 = LINE_UNKNOWN, gpsLine17 = LINE_UNKNOWN;
 volatile uint32_t gpsProbeEdges = 0, gpsProbeLastUS = 0, gpsProbeMinUS = UINT32_MAX;
 void IRAM_ATTR gpsProbeEdge() {
@@ -972,7 +973,11 @@ const char *gpsLineDiagnosis() {
   if (gpsLine16 == LINE_SENDING || gpsLine17 == LINE_SENDING) return "signal present but no valid sentence: odd baud rate";
   if (gpsLine16 == LINE_HELD_LOW || gpsLine17 == LINE_HELD_LOW) return "TX held low: GPS has GND but no power, check VCC";
   if (gpsLine16 == LINE_POWERED_SILENT || gpsLine17 == LINE_POWERED_SILENT) return "GPS powered but silent: module not sending";
-  if (gpsLine16 == LINE_OPEN && gpsLine17 == LINE_OPEN) return "nothing connected on GPIO16 or GPIO17: check TX wire";
+  // Not driven by anything strong. Either the TX wire is off, or the module has
+  // power but is not running: its TX pin is then an input with a weak internal
+  // pull-up (about 48 kOhm on the vest), which sits near 1.5 V against our
+  // pull-down and reads 0. A meter on the GPS TX pin tells the two apart.
+  if (gpsLine16 == LINE_OPEN && gpsLine17 == LINE_OPEN) return "TX not driven: wire off, or module not running";
   return "nothing on GPIO16 or GPIO17: check VCC, GND, TX";
 }
 
@@ -1257,7 +1262,7 @@ void setup() {
       gpsPinKnown = true;
       Serial.printf("GPS: its TX wire is on GPIO%d, not GPIO16; reading it there (move the wire when convenient)\n", pin);
     } else {
-      Serial.println("GPS: no signal on any free pin: the module has no power, or its TX is not connected");
+      Serial.println("GPS: no signal on any free pin: the module is not running, its TX is dead, or its TX is not connected");
     }
   }
   if (gpsMeasuredBaud >= 0) {

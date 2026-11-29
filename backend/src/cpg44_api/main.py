@@ -1202,7 +1202,9 @@ def create_app() -> FastAPI:
             "heart": {"bpm": live_v.get("bpm") if live_v.get("valid") else None,
                       "steady_bpm": stable.get("bpm") if stable.get("valid") else None,
                       "rmssd_ms": rolling.get("rmssd_ms"), "quality": rolling.get("quality"),
-                      "reason": rolling.get("reason") if not rolling.get("valid") else None,
+                      "reason": (live_v.get("reason") if live_v.get("reason") not in (None, "ok", "collecting")
+                                 else rolling.get("reason")) if not live_v.get("valid") else None,
+                      "glitches": live_v.get("glitches"),
                       "electrodes": None if ecg_state.get("lead_off") is None else ("off" if ecg_state["lead_off"] else "on")},
         }
 

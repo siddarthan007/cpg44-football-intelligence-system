@@ -128,6 +128,26 @@ How it holds together:
 * Opening the same code on a second phone moves the video to that phone; the
   first one says so and stops.
 
+**If the phone video is slow** (the status pill says "Live, through the relay"),
+the phone could not reach the laptop directly. Common reasons: campus Wi-Fi
+that keeps devices apart, the phone on mobile data, or WSL's private network.
+It then sends JPEG pictures through the relay at about 10 to 15 per second.
+Two ways to get full video (20 to 30 per second at 1080p):
+
+* **A TURN server on the relay host** carries the real compressed video when
+  no direct path exists. Run coturn next to the relay with a shared secret,
+  and give the relay `CPG44_TURN_URLS` (for example
+  `turn:<server IP>:3478?transport=udp,turn:<server IP>:3478?transport=tcp`)
+  and `CPG44_TURN_SECRET`. Use the server's IP or a DNS name that is not
+  behind Cloudflare's proxy. The phone and the laptop fetch short-lived
+  credentials for their room from the relay; the secret never leaves it.
+* **A direct link:** put the laptop on the phone's hotspot (no client
+  isolation there) and switch WSL to mirrored networking (`networkingMode=mirrored`
+  under `[wsl2]` in `%UserProfile%\.wslconfig`, then `wsl --shutdown`).
+
+Hold the phone sideways: an upright phone sends taller pictures that cost
+more to send and show less of the pitch.
+
 Tested with a simulated camera in Chromium against a local relay: 1080p at
 20 frames per second over the direct link for 3 minutes, unbroken through a
 relay restart, a second phone taking over and handing back, and the laptop

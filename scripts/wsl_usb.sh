@@ -80,8 +80,12 @@ attach() {       # $1 = esp32|phone, $2 = optional bus id
   if [[ "$kind" == esp32 ]]; then
     wait_for "/dev/ttyACM*" 10 || wait_for "/dev/ttyUSB*" 5 || { echo "Attached, but no serial port appeared yet." >&2; exit 1; }
   else
-    # the webcam driver ships with the WSL kernel as a module
-    lsmod | grep -q '^uvcvideo' || sudo modprobe uvcvideo
+    # the webcam driver ships with the WSL kernel as a module; udev loads it when
+    # the camera appears, so sudo is only a fallback
+    if ! wait_for "/dev/video*" 8 >/dev/null; then
+      lsmod | grep -q '^uvcvideo' || sudo -n modprobe uvcvideo 2>/dev/null \
+        || { echo "Load the webcam driver once: sudo modprobe uvcvideo" >&2; }
+    fi
     if wait_for "/dev/video*" 10; then
       echo "In the app: Cameras > Other sources > USB camera, source 0."
     else
