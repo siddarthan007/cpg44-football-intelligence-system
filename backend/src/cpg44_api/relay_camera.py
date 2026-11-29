@@ -337,7 +337,10 @@ function note(t,tip){noteEl.textContent=t||'';noteEl.className='note'+(tip?' tip
 if(!room||!key){state('Code missing','bad');note('Open this page by scanning the code on the laptop.');go.disabled=true}
 async function camera(){
   if(stream)stream.getTracks().forEach(t=>t.stop());
-  stream=await navigator.mediaDevices.getUserMedia({audio:false,video:{facingMode:{ideal:facing},width:{ideal:1920},height:{ideal:1080},frameRate:{ideal:30,max:30}}});
+  if(!navigator.mediaDevices)throw Object.assign(new Error('no camera API'),{name:'SecurityError'});
+  try{stream=await navigator.mediaDevices.getUserMedia({audio:false,video:{facingMode:{ideal:facing},width:{ideal:1920},height:{ideal:1080},frameRate:{ideal:30}}})}
+  catch(e){if(e.name!=='OverconstrainedError'&&e.name!=='NotReadableError')throw e;
+    stream=await navigator.mediaDevices.getUserMedia({audio:false,video:{facingMode:facing}})}   // simpler request
   const tr=stream.getVideoTracks()[0];if('contentHint' in tr)tr.contentHint='motion';
   tr.onended=()=>{if(running)camera().catch(e=>stop('Camera stopped: '+e.message,'bad'))};
   v.srcObject=stream;
@@ -352,11 +355,22 @@ function stop(msg,cls,why){
   if(lock){lock.release().catch(()=>{});lock=null}
   go.textContent='Start';go.className='';statsEl.textContent='';state(msg||'Stopped',cls);note(why||'')
 }
+function wsUrl(){
+  const u=new URL('/ws/cam/'+encodeURIComponent(room),location.href);u.protocol=u.protocol.replace('http','ws');
+  u.searchParams.set('role','phone');u.searchParams.set('key',key);if(exp)u.searchParams.set('exp',exp);return u}
+// Joining as the phone tells any older tab with this code to stop, and that tab
+// then releases the camera (Android lets one page use it at a time).
+function claim(){return new Promise(r=>{try{const s=new WebSocket(wsUrl());
+  s.onopen=()=>setTimeout(()=>{s.onclose=null;try{s.close()}catch{}r()},800);s.onerror=()=>r()}catch{r()}setTimeout(r,3000)})}
+function cameraHelp(e){const n=e&&e.name||'';
+  if(/NotAllowed|PermissionDenied/.test(n))return 'Camera access is off for this page. Tap the icon left of the address, open Permissions, set Camera to Allow, then press Start. If a scanner app opened this page, open the link in Chrome instead.';
+  if(/NotReadable|Abort|TrackStart/.test(n))return 'Another app or tab is using the camera. Close other tabs with this page and the Camera app, then press Start.';
+  if(/NotFound|DevicesNotFound/.test(n))return 'No camera was found on this phone.';
+  if(n==='SecurityError'||n==='NotSupportedError')return 'This browser cannot open the camera here. Open the link in Chrome (scan the code again), allow the camera, then press Start.';
+  return 'The camera did not start ('+(e&&e.message||n)+'). Press Start to try again.'}
 function connect(){
   clearTimeout(retryTimer);
-  const u=new URL('/ws/cam/'+encodeURIComponent(room),location.href);u.protocol=u.protocol.replace('http','ws');
-  u.searchParams.set('role','phone');u.searchParams.set('key',key);if(exp)u.searchParams.set('exp',exp);
-  const sock=new WebSocket(u);ws=sock;sock.binaryType='arraybuffer';
+  const sock=new WebSocket(wsUrl());ws=sock;sock.binaryType='arraybuffer';
   sock.onopen=()=>{retry=0;if(mode!=='direct')state('Waiting for the laptop','warn')};
   sock.onclose=e=>{if(ws!==sock||!running)return;ws=null;
     if(e.code===4404){stop('Code ended','bad','This code has ended. Show a new code on the laptop and scan it again.');return}
@@ -411,7 +425,8 @@ async function report(){
   if(pc&&mode==='direct'){try{const r=await pc.getStats();r.forEach(s=>{
     if(s.type==='outbound-rtp'&&s.kind==='video'){fps=s.framesPerSecond||0;w=s.frameWidth||w;h=s.frameHeight||h;
       const now=s.timestamp;if(lastT&&now>lastT)kbps=Math.round(8*(s.bytesSent-lastBytes)/(now-lastT));lastBytes=s.bytesSent;lastT=now}
-    if(s.type==='candidate-pair'&&s.nominated&&s.currentRoundTripTime!=null)rtt=Math.round(1000*s.currentRoundTripTime)})}catch{}}
+    if(s.type==='candidate-pair'&&s.nominated&&s.currentRoundTripTime!=null){rtt=Math.round(1000*s.currentRoundTripTime);
+      const lc=r.get(s.localCandidateId);if(lc)state(lc.candidateType==='relay'?'Live, via video server':'Live, direct','ok')}})}catch{}}
   statsEl.textContent=mode?`${w}x${h}${fps?'  '+fps.toFixed(0)+' fps':''}${kbps?'  '+(kbps/1000).toFixed(1)+' Mbps':''}`:'';
   send({type:'stats',mode,width:w,height:h,fps,kbps,rtt_ms:rtt});
   reportTimer=setTimeout(report,2000);
@@ -419,7 +434,11 @@ async function report(){
 async function wake(){if('wakeLock' in navigator&&!lock){try{lock=await navigator.wakeLock.request('screen');lock.onrelease=()=>{lock=null}}catch{}}}
 go.onclick=async()=>{
   if(running){stop('Stopped','', 'Press Start to send video again.');return}
-  try{await camera()}catch(e){state('Camera blocked','bad');note('Allow camera access for this page in the browser settings, then press Start. ('+e.message+')');return}
+  let err=null;
+  for(let i=0;i<4;i++){try{await camera();err=null;break}catch(e){err=e;
+    if(!/NotReadable|Abort|TrackStart/.test(e.name))break;      // busy: free it and try again
+    state('Freeing the camera','warn');if(i===0)await claim();await new Promise(r=>setTimeout(r,1200))}}
+  if(err){state('Camera blocked','bad');note(cameraHelp(err));return}
   running=true;retry=0;go.textContent='Stop';go.className='stop';note('Turn the phone sideways and keep the whole pitch in view.',true);
   wake();await loadIce();connect();report()};
 $('flip').onclick=()=>{facing=facing==='environment'?'user':'environment';if(stream)camera().catch(()=>{})};
