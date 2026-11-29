@@ -129,11 +129,45 @@ def test_clean_ecg_is_not_touched_and_a_dead_line_says_so():
 def test_under_powered_ecg_board_is_named():
     """Measured on the vest: the board's 3.3v pin at 1.72 V, its output resting near 0.9 to 1.2 V."""
     from soccer_analytics.sensors.ecg import ECGProcessor
-    _, x, _ = synth_ecg(80, secs=20, seed=4)
-    low = 1480 + (x - 2048) * 0.05                       # browned out: no gain, resting low
+    rng = np.random.default_rng(4)
+    low = _dropouts(1480 + rng.normal(0, 8, int(FS * 20)), 0.4)   # browned out: no gain, resting low
     e = ECGProcessor()
     for k in range(0, len(low), 50):
         e.add_block(k / FS, FS, low[k:k + 50], False)
     r = e.estimate()
     assert r["reason"] == "ecg_supply_low" and r["supply_v_est"] < 2.5
-    assert e.trace()["rest_v"] < 1.4
+    tr = e.trace()
+    assert tr["rest_v"] < 1.2 and tr["no_heartbeat"]
+
+
+def test_strong_ecg_with_a_low_resting_level_is_still_read():
+    """After the resistor fix the board rested near 1835 counts (about 1.39 V by
+    the linear estimate) with a clear heartbeat: that must give a heart rate."""
+    from soccer_analytics.sensors.ecg import ECGProcessor
+    t, x, _ = synth_ecg(82, secs=20, seed=5)
+    big = 1835 + (x - 2048) * 9.0                          # gain about 1100, as on the vest
+    e = ECGProcessor()
+    for k in range(0, len(big), 50):
+        e.add_block(t[k], FS, np.clip(big[k:k + 50], 0, 4095), False)
+    r = e.estimate(window_s=10)
+    assert r["valid"] and abs(r["bpm"] - 82) <= 2.0
+    assert r["glitches"] == 0.0                            # deep Q and S waves are not drop-outs
+
+
+def test_display_trace_removes_mains_hum():
+    from soccer_analytics.sensors.ecg import display_filter
+    t, x, _ = synth_ecg(70, secs=10, seed=6, noise=0.0, wander=0.0)
+    hum = x + 60 * np.sin(2 * np.pi * 50 * t)
+    out = display_filter(hum, FS)
+    ref = display_filter(x, FS)
+    assert np.std(out[500:-500] - ref[500:-500]) < 6        # 60-count hum down to a few counts
+
+
+def test_display_trace_has_no_edge_transient():
+    """The newest second of the strip must look like the rest, not bend away."""
+    from soccer_analytics.sensors.ecg import display_filter
+    t, x, _ = synth_ecg(75, secs=10, seed=7, noise=0.0)
+    out = display_filter(x, FS)
+    base_mid = np.median(out[int(4 * FS):int(8 * FS)])
+    base_end = np.median(out[-int(FS):])
+    assert abs(base_end - base_mid) < 25

@@ -74,10 +74,11 @@ def clean_intervals(rr: np.ndarray, window: int = 5) -> np.ndarray:
     return ok
 
 
-GLITCH_COUNTS = 120          # deeper than any S wave at the AD8232's gain of 100 (about 1.2 mV at the skin)
+GLITCH_COUNTS = 120          # below the 44 ms closing by at least this much...
+FLOOR_MARGIN = 400           # ...and this far below the signal's own floor (deep S waves at a gain of 1100 stay above it)
 GLITCH_WIDTH = 11            # samples (44 ms at 250 Hz): narrower than a QRS complex
 ADC_FULL_SCALE_V = 3.1      # ESP32-S3 12-bit ADC at 11 dB attenuation, approximately
-MIN_REST_V = 1.4            # the AD8232 output rests at half its supply: 1.65 V on a healthy 3.3 V
+MIN_REST_V = 1.2            # the AD8232 output rests at half its supply: about 1.65 V when healthy
 MIN_RHYTHM = 0.25            # beat-to-beat regularity below this with leads on: no heartbeat on the line
 
 
@@ -88,8 +89,9 @@ def remove_glitches(v: np.ndarray) -> tuple:
     44 ms) traces the signal with every downward dip narrower than that filled
     in. Samples more than 120 counts below it fell too far, too fast, to be
     cardiac: the vest's ADC saw its input pulled towards 0 V for a few
-    milliseconds (radio bursts on a loose ground or signal wire). R waves point
-    up and S waves are wider and shallower, so both are kept. Returns the
+    milliseconds (radio bursts sagging a weak ECG supply). A sample must also
+    sit 400 counts under the lowest level of the filled-in signal: Q and S
+    waves, however sharp at the board's gain of about 1100, stay above that. Returns the
     cleaned signal and the share of samples replaced."""
     from scipy.ndimage import grey_closing
     v = np.asarray(v, dtype=np.float64)
@@ -97,7 +99,9 @@ def remove_glitches(v: np.ndarray) -> tuple:
         return v, 0.0
     out, replaced = v.copy(), np.zeros(len(v), bool)
     for _ in range(2):                    # dense drop-outs hide each other from a single pass
-        bad = out < grey_closing(out, size=GLITCH_WIDTH) - GLITCH_COUNTS
+        closed = grey_closing(out, size=GLITCH_WIDTH)
+        floor = np.percentile(closed, 1) - FLOOR_MARGIN       # the lowest the heart itself takes the line
+        bad = (out < closed - GLITCH_COUNTS) & (out < floor)
         if not bad.any() or bad.all():
             break
         out[bad] = np.interp(np.flatnonzero(bad), np.flatnonzero(~bad), out[~bad])
@@ -122,6 +126,30 @@ def rhythm(v: np.ndarray, fs: float) -> float:
     ac = ac / ac[0]
     lo, hi = int(fs * 60 / 180), min(int(fs * 60 / 40), len(ac) - 1)
     return float(ac[lo:hi].max()) if hi > lo else 0.0
+
+
+MAINS_HZ = float(__import__("os").environ.get("CPG44_MAINS_HZ", "50"))   # 50 Hz in India and Europe
+
+
+def display_filter(v: np.ndarray, fs: float) -> np.ndarray:
+    """What a bedside monitor shows. Baseline wander is removed with the usual
+    two-stage median (200 ms, then 600 ms), which has no start-up transient at
+    the newest samples the way a 0.5 Hz high-pass has; then a 40 Hz low-pass
+    and a notch at the mains frequency, run forwards and backwards so waves
+    keep their shape and timing. Beat detection uses its own band."""
+    from scipy.ndimage import median_filter
+    from scipy.signal import butter, iirnotch, sosfiltfilt, filtfilt
+    if len(v) < fs * 2:
+        return v
+    v = np.asarray(v, dtype=np.float64)
+    base = median_filter(median_filter(v, size=int(0.2 * fs) | 1, mode="nearest"), size=int(0.6 * fs) | 1, mode="nearest")
+    out = v - base
+    pad = min(len(out) - 1, int(fs))
+    out = sosfiltfilt(butter(2, 40.0, btype="low", fs=fs, output="sos"), out, padtype="odd", padlen=pad)
+    if MAINS_HZ < fs / 2:
+        b, a = iirnotch(MAINS_HZ, 30.0, fs)
+        out = filtfilt(b, a, out, padtype="odd", padlen=pad)
+    return out + float(np.median(v))
 
 
 def rest_volts(v: np.ndarray) -> float:
@@ -169,13 +197,14 @@ class ECGProcessor:
         self.glitch_share = round(glitches, 3)
         if len(v) < self.fs * 4 or np.std(v) < 2.0:  # flat line: board unpowered or cable out
             return {"valid": False, "reason": "flat_signal", "glitches": self.glitch_share}
-        rest = rest_volts(v[-int(self.fs * window_s):])
-        if rest < MIN_REST_V:
-            # Resting below 1.4 V means the board gets under 2.8 V: a wrong or
-            # badly joined resistor in its supply (seen: 1.72 V, browned out).
-            return {"valid": False, "reason": "ecg_supply_low", "supply_v_est": round(2 * rest, 2),
-                    "glitches": self.glitch_share}
-        if rhythm(v[-int(self.fs * window_s):], self.fs) < MIN_RHYTHM:
+        recent_v = v[-int(self.fs * window_s):]
+        if rhythm(recent_v, self.fs) < MIN_RHYTHM:
+            rest = rest_volts(recent_v)
+            if rest < MIN_REST_V:
+                # No heartbeat and a resting level under ~1.2 V: the board gets
+                # well under 3 V (seen: 1.72 V from a wrong supply resistor).
+                return {"valid": False, "reason": "ecg_supply_low", "supply_v_est": round(2 * rest, 2),
+                        "glitches": self.glitch_share}
             # Electrodes read "on" but nothing heart-shaped reaches the ADC: the
             # OUTPUT wire to GPIO 2 is loose, or the ECG board has lost power
             # (its lead-off pins then read "on" too).
@@ -214,6 +243,9 @@ class ECGProcessor:
         t, v = t[ctx], v[ctx]
         v, glitches = remove_glitches(v)                     # the strip shows the cleaned signal
         peaks = detect_r_peaks(v, self.fs) if len(v) >= self.fs * 2 else np.zeros(0, int)
+        raw_rest = rest_volts(v[-int(self.fs * 8):]) if len(v) else None
+        no_heartbeat = bool(len(v) >= self.fs * 4 and rhythm(v[-int(self.fs * 8):], self.fs) < MIN_RHYTHM)
+        v = display_filter(v, self.fs)
         show = t >= self.last_t - seconds
         step = max(1, int(round(self.fs / 125)))
         t0 = float(t[show][0]) if show.any() else float(t[0])
@@ -222,5 +254,5 @@ class ECGProcessor:
         return {"ok": True, "fs": self.fs / step, "t0": t0, "values": [round(float(x), 1) for x in vs],
                 "range": [lo, hi], "beats": [round(float(t[p] - t0), 3) for p in peaks if t[p] >= t0],
                 "lead_off": self.lead_off_until > self.last_t - 0.5, "glitches": round(glitches, 3),
-                "rest_v": round(rest_volts(v[-int(self.fs * 8):]), 2) if len(v) else None,
-                "no_heartbeat": bool(len(v) >= self.fs * 4 and rhythm(v[-int(self.fs * 8):], self.fs) < MIN_RHYTHM)}
+                "rest_v": round(raw_rest, 2) if raw_rest is not None else None,
+                "no_heartbeat": no_heartbeat}

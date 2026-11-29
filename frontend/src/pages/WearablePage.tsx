@@ -38,9 +38,9 @@ function EcgStrip({ trace }: { trace?: Trace }) {
   // Electrodes read "on" yet nothing heart-shaped arrives: the ECG board's
   // output is not reaching the ADC, or the board has lost power (its lead-off
   // pins then read "on" as well). Drawing the line would only show noise.
-  // The AD8232 output rests at half its supply: under 1.4 V the board gets
-  // less than 2.8 V and cannot amplify (it needs 2.0 V minimum, 3.3 V here).
-  if (trace.rest_v != null && trace.rest_v < 1.4) return <div className="ecg-strip empty off"><span><strong>ECG board under-powered</strong>
+  // No heartbeat and the AD8232 output resting under ~1.2 V (half its
+  // supply): the board gets well under 3 V and cannot amplify.
+  if (trace.no_heartbeat && trace.rest_v != null && trace.rest_v < 1.2) return <div className="ecg-strip empty off"><span><strong>ECG board under-powered</strong>
     Its output rests at {trace.rest_v.toFixed(2)} V instead of about 1.65 V, so it gets roughly {(2 * trace.rest_v).toFixed(1)} V.
     Its 3.3v pin should read 3.25 to 3.35 V: check the supply resistor is 10 Ω (brown, black, black) and its joints.</span></div>;
   if (trace.no_heartbeat) return <div className="ecg-strip empty off"><span><strong>No heartbeat on the ECG line</strong>
