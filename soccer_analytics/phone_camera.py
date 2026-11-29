@@ -34,6 +34,31 @@ PING_EVERY_S = 15.0            # the relay drops a socket that says nothing for 
 CLOSE_ENDED, CLOSE_REPLACED = 4404, 4409
 
 
+# The phone's browser starts a new video stream at a few hundred kbit/s and
+# climbs only as fast as the receiver's bandwidth reports allow, which aiortc
+# sends conservatively; with the phone told to keep its resolution, that meant
+# a blurry, stuttering first minute. These hints in the answer let Chrome start
+# near 2.5 Mbit/s and never fall under 0.8 Mbit/s (6 Mbit/s cap, as the page sets).
+BITRATE_HINTS = "x-google-start-bitrate=2500;x-google-min-bitrate=800;x-google-max-bitrate=6000"
+
+
+def bitrate_hints(sdp: str) -> str:
+    """Add Chrome's bitrate hints to every H.264 and VP8 format in an SDP."""
+    import re
+    lines = sdp.split("\r\n")
+    pts = {m.group(1) for line in lines for m in [re.match(r"a=rtpmap:(\d+) (H264|VP8)/90000", line)] if m}
+    out = []
+    for line in lines:
+        m = re.match(r"a=fmtp:(\d+) (.*)", line)
+        if m and m.group(1) in pts and "x-google-" not in line:
+            line = f"{line};{BITRATE_HINTS}"
+        out.append(line)
+        r = re.match(r"a=rtpmap:(\d+) (H264|VP8)/90000", line)
+        if r and not any(x.startswith(f"a=fmtp:{r.group(1)} ") for x in lines):
+            out.append(f"a=fmtp:{r.group(1)} {BITRATE_HINTS}")
+    return "\r\n".join(out)
+
+
 class PairingEnded(RuntimeError):
     """The relay refused the code for good: ended, expired or taken over."""
 
@@ -304,4 +329,5 @@ class PhoneCamera:
 
                 await pc.setRemoteDescription(RTCSessionDescription(body["sdp"], "offer"))
                 await pc.setLocalDescription(await pc.createAnswer())
-                await ws.send(json.dumps({"type": "answer", "id": body.get("id"), "sdp": pc.localDescription.sdp}))
+                await ws.send(json.dumps({"type": "answer", "id": body.get("id"),
+                                          "sdp": bitrate_hints(pc.localDescription.sdp)}))
