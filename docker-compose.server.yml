@@ -46,7 +46,8 @@ services:
   # Relays the phone's WebRTC video when it cannot reach the laptop directly.
   # Credentials are short-lived (use-auth-secret); peers on private, loopback
   # and link-local addresses are refused, so it cannot be used to reach the
-  # server's own network.
+  # server's own network. Loopback peers are refused by default since coturn
+  # 4.5.2 (the old --no-loopback-peers flag is rejected there).
   turn:
     image: coturn/coturn:4.6.3
     profiles: ["turn"]
@@ -67,7 +68,8 @@ services:
       - --no-dtls
       - --no-cli
       - --no-multicast-peers
-      - --no-loopback-peers
+      - --no-rfc5780
+      - --no-stun-backward-compatibility
       - --stale-nonce=600
       - --user-quota=12
       - --total-quota=60

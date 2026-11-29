@@ -123,8 +123,10 @@ if [[ "$CPG44_TURN" == "on" ]]; then
   if command -v ss >/dev/null 2>&1 && ss -H -lun "sport = :$CPG44_TURN_PORT" | grep -q .; then
     echo "TURN listening on $CPG44_TURN_IP:$CPG44_TURN_PORT."
   else
-    docker compose -p "$PROJECT_NAME" -f "$COMPOSE_FILE" --profile turn logs --tail=40 turn
-    fail "The TURN server is not listening on port $CPG44_TURN_PORT."
+    # coturn prints its whole help on a bad option; show the line that matters
+    docker compose -p "$PROJECT_NAME" -f "$COMPOSE_FILE" --profile turn logs --tail=400 turn 2>&1 \
+      | grep -iE "bad configuration|error|cannot|unknown|invalid" | tail -5 || true
+    fail "The TURN server is not listening on port $CPG44_TURN_PORT (full log: docker compose -p $PROJECT_NAME --profile turn logs turn)."
   fi
   echo "Also open these in the hosting provider's firewall panel if it has one:"
   echo "  UDP and TCP $CPG44_TURN_PORT, UDP $CPG44_TURN_MIN_PORT-$CPG44_TURN_MAX_PORT"
