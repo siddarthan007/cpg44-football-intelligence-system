@@ -118,9 +118,22 @@ def test_clean_ecg_is_not_touched_and_a_dead_line_says_so():
     cleaned, share = remove_glitches(x)
     assert share == 0.0 and np.array_equal(cleaned, x)
     rng = np.random.default_rng(0)
-    dead = _dropouts(1480 + rng.normal(0, 8, int(FS * 20)), 0.4)       # what the vest sent with OUTPUT loose
+    dead = _dropouts(2100 + rng.normal(0, 8, int(FS * 20)), 0.4)       # a healthy resting level, but no heartbeat
     e = ECGProcessor()
     for k in range(0, len(dead), 50):
         e.add_block(k / FS, FS, dead[k:k + 50], False)
     assert e.estimate()["reason"] == "no_heartbeat_signal"
     assert e.trace()["no_heartbeat"] is True
+
+
+def test_under_powered_ecg_board_is_named():
+    """Measured on the vest: the board's 3.3v pin at 1.72 V, its output resting near 0.9 to 1.2 V."""
+    from soccer_analytics.sensors.ecg import ECGProcessor
+    _, x, _ = synth_ecg(80, secs=20, seed=4)
+    low = 1480 + (x - 2048) * 0.05                       # browned out: no gain, resting low
+    e = ECGProcessor()
+    for k in range(0, len(low), 50):
+        e.add_block(k / FS, FS, low[k:k + 50], False)
+    r = e.estimate()
+    assert r["reason"] == "ecg_supply_low" and r["supply_v_est"] < 2.5
+    assert e.trace()["rest_v"] < 1.4

@@ -14,13 +14,14 @@ type Status = {
   parts?: { imu?: boolean | null; magnetometer?: boolean | null; ecg?: boolean | null; gnss?: boolean | null };
   heart?: { bpm?: number | null; steady_bpm?: number | null; rmssd_ms?: number | null; quality?: number | null; reason?: string | null; electrodes?: 'on' | 'off' | null; glitches?: number | null };
 };
-type Trace = { ok: boolean; fs?: number; values?: number[]; range?: [number, number]; beats?: number[]; lead_off?: boolean; glitches?: number; no_heartbeat?: boolean };
+type Trace = { ok: boolean; fs?: number; values?: number[]; range?: [number, number]; beats?: number[]; lead_off?: boolean; glitches?: number; no_heartbeat?: boolean; rest_v?: number | null };
 
 const DESIGN = { imu: 50, ecg: 5, gps: 5 };
 const REASON: Record<string, string> = {
   electrode_off: 'an electrode is off the skin',
   flat_signal: 'no signal: check the cable into the ECG board',
   no_heartbeat_signal: 'no heartbeat reaches the vest: check the ECG board',
+  ecg_supply_low: 'the ECG board gets too little power',
   noisy_ecg: 'too much interference for clean beats',
   too_few_beats: 'finding the first beats',
   ecg_stale: 'the ECG stopped arriving',
@@ -37,6 +38,11 @@ function EcgStrip({ trace }: { trace?: Trace }) {
   // Electrodes read "on" yet nothing heart-shaped arrives: the ECG board's
   // output is not reaching the ADC, or the board has lost power (its lead-off
   // pins then read "on" as well). Drawing the line would only show noise.
+  // The AD8232 output rests at half its supply: under 1.4 V the board gets
+  // less than 2.8 V and cannot amplify (it needs 2.0 V minimum, 3.3 V here).
+  if (trace.rest_v != null && trace.rest_v < 1.4) return <div className="ecg-strip empty off"><span><strong>ECG board under-powered</strong>
+    Its output rests at {trace.rest_v.toFixed(2)} V instead of about 1.65 V, so it gets roughly {(2 * trace.rest_v).toFixed(1)} V.
+    Its 3.3v pin should read 3.25 to 3.35 V: check the supply resistor is 10 Ω (brown, black, black) and its joints.</span></div>;
   if (trace.no_heartbeat) return <div className="ecg-strip empty off"><span><strong>No heartbeat on the ECG line</strong>
     Check the wire from the ECG board's OUTPUT to GPIO 2, and its 3.3 V and GND. The vest's ground to the ECG board should be a short, direct wire.</span></div>;
   const [lo, hi] = trace.range ?? [Math.min(...trace.values), Math.max(...trace.values)];
