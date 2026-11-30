@@ -852,7 +852,9 @@ progress.spinner.light:indeterminate { --spinner-color: #f3efe5; --track-color: 
 .squad-table th button:focus-visible { outline: 2px solid var(--ball); outline-offset: 2px; }
 .squad-table th[aria-sort="descending"] { color: var(--ink); }
 .squad-table td { padding: 7px 8px; border-bottom: 1px solid var(--rule); white-space: nowrap; }
-.squad-table td:first-child { display: flex; align-items: center; gap: 8px; font-weight: 600; }
+.squad-table td:first-child { font-weight: 600; }
+.squad-table td:first-child .dot { margin-right: 8px; vertical-align: 1px; }
+.squad-table td:first-child svg { margin-left: 6px; vertical-align: -2px; color: var(--ink-3); }
 .squad-table td small { color: var(--ink-3); font-weight: 500; }
 .squad-table td.num { text-align: right; font-family: var(--mono); font-variant-numeric: tabular-nums; }
 .squad-table tbody tr { cursor: pointer; }
@@ -898,3 +900,7 @@ progress.spinner.light:indeterminate { --spinner-color: #f3efe5; --track-color: 
 .stand-out .link-btn { font: inherit; color: inherit; text-decoration: none; padding: 0; text-align: left; }
 .stand-out .link-btn:hover { text-decoration: underline; }
 .stand-out b { color: var(--ink); font-weight: 650; }
+.live-squad .now { display: inline-flex; align-items: center; gap: 8px; justify-content: flex-end; }
+.live-squad .now-bar { width: 64px; height: 6px; border-radius: 3px; background: var(--paper-2); overflow: hidden; }
+.live-squad .now-bar i { display: block; height: 100%; transition: width .4s ease; }
+@media (prefers-reduced-motion: reduce) { .live-squad .now-bar i { transition: none; } }

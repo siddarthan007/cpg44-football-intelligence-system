@@ -519,6 +519,8 @@ class RealtimePipeline:
             self.reid = ReIDManager()
             self.reid.frame_rate = fps
             self.subs = SubstitutionAdvisor()
+            if hasattr(getattr(self, "fusion", None), "load"):
+                self.fusion.load.reset()        # live load starts again with each pass
             self._vest_rows.clear()
             self._traj_hist.clear()
             self._coach_samples.clear()

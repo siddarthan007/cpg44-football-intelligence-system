@@ -494,3 +494,37 @@ if __name__ == "__main__":
             failed += 1; print("FAIL", fn.__name__, e)
     print(f"\n{len(fns)-failed}/{len(fns)} passed")
     raise SystemExit(1 if failed else 0)
+
+
+def test_live_load_counts_held_efforts_not_noise_and_resets():
+    from soccer_analytics.catapult import LoadEngine
+    eng = LoadEngine()
+    dt = 0.04
+    # jogging at 4 m/s with one-frame tracking spikes to 9 m/s and 8 m/s² jolts
+    for k in range(250):
+        spike = k % 25 == 0
+        eng.update(1, dt, (9.0 if spike else 4.0, 0.0), (8.0 if spike else 0.0, 0.0))
+    f = eng.features(1)
+    assert f.sprint_count == 0 and f.accel_efforts == 0
+    # a real sprint: 7.5 m/s held for 1.2 s counts once
+    for _ in range(30):
+        eng.update(1, dt, (7.5, 0.0), (0.0, 0.0))
+    assert eng.features(1).sprint_count == 1
+    # an impossible 14 m/s reading adds no distance
+    before = eng.features(1).total_distance
+    eng.update(1, dt, (14.0, 0.0), (0.0, 0.0))
+    assert eng.features(1).total_distance == before
+    eng.reset()
+    assert eng.features(1).total_distance == 0
+
+
+def test_live_load_brakes_as_well_as_accelerates():
+    """Speed up 3 -> 7 m/s over 1.5 s, hold, slow back down: one effort each way."""
+    from soccer_analytics.catapult import LoadEngine
+    eng, dt, v = LoadEngine(), 0.04, 3.0
+    profile = [3.0] * 25 + [3.0 + 4.0 * k / 37 for k in range(38)] + [7.0] * 25 + [7.0 - 4.0 * k / 37 for k in range(38)] + [3.0] * 25
+    for v in profile:
+        eng.update(1, dt, (v, 0.0), (0.0, 0.0))
+    f = eng.features(1)
+    assert f.accel_efforts == 1 and f.decel_efforts == 1
+    assert 15 < f.metabolic_power_avg < 45         # W/kg: about 14 jogging, 32 at 7 m/s, more while accelerating
