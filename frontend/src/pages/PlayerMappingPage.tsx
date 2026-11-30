@@ -2,7 +2,7 @@ import { useEffect, useMemo, useState } from 'react';
 import { Glyph } from '../components/Glyph';
 import { apiUrl } from '../lib/api';
 
-type Row = { name: string; number: number | null; position: string | null; vest: number | null };
+type Row = { name: string; number: number | null; position: string | null; vest: number | null; mass_kg?: number | null; age?: number | null; hr_max?: number | null };
 type Squad = { team_name: string; players: Row[] };
 
 const POSITIONS = ['GK', 'DF', 'MF', 'FW'];
@@ -28,6 +28,8 @@ export const PlayerMappingPage = () => {
   }, [rows]);
   const set = (i: number, patch: Partial<Row>) => setSquad({ ...squad, players: rows.map((r, k) => k === i ? { ...r, ...patch } : r) });
   const num = (v: string) => v === '' ? null : Math.max(0, Math.min(9999, Math.round(Number(v))));
+  // the server checks human limits and says which row is off
+  const body = (v: string) => v === '' || !Number.isFinite(Number(v)) ? null : Number(v);
   const cleaned = { ...squad, players: rows.filter(r => r.name.trim()) };
   const dirty = JSON.stringify(cleaned) !== saved;
   const vests = rows.filter(r => r.vest != null).length;
@@ -41,7 +43,7 @@ export const PlayerMappingPage = () => {
 
   return <div className="page">
     <header className="page-header"><h1>Squad and vests</h1>
-      <p>Shirt numbers let the camera name players; a vest number links each vest to its wearer.</p></header>
+      <p>Shirt numbers let the camera name players; a vest number links each vest to its wearer. Weight gives energy in kcal, and age (or a tested maximum heart rate) sets heart-rate zones.</p></header>
 
     <section className="panel">
       <div className="panel-head">
@@ -50,7 +52,8 @@ export const PlayerMappingPage = () => {
         <span className="num muted">{cleaned.players.length} players, {vests} with a vest</span>
       </div>
       <div className="squad-grid" role="table" aria-label="Squad">
-        <div className="squad-row head" role="row"><span>No.</span><span>Name</span><span>Position</span><span>Vest</span><span /></div>
+        <div className="squad-row head" role="row"><span>No.</span><span>Name</span><span>Position</span><span>Vest</span>
+          <span className="body-head">Weight, kg</span><span className="body-head">Age</span><span className="body-head">Max HR</span><span /></div>
         {rows.map((r, i) => <div key={i} className="squad-row" role="row">
           <input aria-label="Shirt number" inputMode="numeric" className={`num ${r.number != null && (dupes.get(`n${r.number}`) ?? 0) > 1 ? 'bad' : ''}`}
             value={r.number ?? ''} onChange={e => set(i, { number: num(e.target.value) })} placeholder="7" />
@@ -59,6 +62,14 @@ export const PlayerMappingPage = () => {
             <button key={p} aria-pressed={r.position === p} onClick={() => set(i, { position: r.position === p ? null : p })}>{p}</button>)}</div>
           <input aria-label="Vest number" inputMode="numeric" className={`num vest ${r.vest != null && (dupes.get(`v${r.vest}`) ?? 0) > 1 ? 'bad' : ''}`}
             value={r.vest ?? ''} onChange={e => set(i, { vest: num(e.target.value) })} placeholder="none" />
+          <div className="body-fields">
+            <input aria-label="Weight in kg" type="number" min={30} max={150} step={0.5} inputMode="decimal" className="num" value={r.mass_kg ?? ''} placeholder="kg"
+              onChange={e => set(i, { mass_kg: body(e.target.value) })} />
+            <input aria-label="Age" type="number" min={10} max={80} inputMode="numeric" className="num" value={r.age ?? ''} placeholder="age"
+              onChange={e => set(i, { age: body(e.target.value) })} />
+            <input aria-label="Tested maximum heart rate" type="number" min={120} max={230} inputMode="numeric" className="num" value={r.hr_max ?? ''} placeholder="bpm"
+              title="Only if measured in a test; otherwise it comes from age" onChange={e => set(i, { hr_max: body(e.target.value) })} />
+          </div>
           <button className="icon-btn" aria-label={`Remove ${r.name || 'row'}`} onClick={() => setSquad({ ...squad, players: rows.filter((_, k) => k !== i) })}><Glyph g="x" size={14} /></button>
         </div>)}
       </div>

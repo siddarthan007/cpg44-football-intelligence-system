@@ -195,3 +195,23 @@ def test_partial_accelerometer_poses_survive_a_restart(tmp_path):
     second = TelemetryEngine(calibration_path=str(path))
     assert len(second.accel_cal.poses) == 2 and not second.accel_scale_calibrated
     assert TelemetryEngine(calibration_path=str(tmp_path / "missing.json")).accel_cal.poses == []
+
+
+def test_vest_counts_impacts_once_per_jolt():
+    import numpy as np
+    from soccer_analytics.sensors.hub import TelemetryEngine
+    engine = TelemetryEngine()
+    t0 = 10_000_000_000
+
+    def feed(k, g):
+        engine._process_imu({"a": [0.0, 0.0, 9.81 * g], "g": [0.0, 0.0, 0.0], "m": [20.0, 0.0, -30.0],
+                             "device_us": 1_000_000 + k * 20_000, "host_mono_ns": t0 + k * 20_000_000,
+                             "host_unix_ns": 1_800_000_000_000_000_000 + k * 20_000_000, "clock_synced": True,
+                             "transport_delay_ms": 100.0, "temp_c": 30.0})
+    for k in range(100):
+        g = 2.5 if k % 25 == 0 else 1.0           # running footstrikes: not impacts
+        g = 6.0 if k in (50, 52) else g           # one tackle, ringing for two samples
+        g = 7.5 if k == 80 else g                 # a second, harder jolt later
+        feed(k, g)
+    imu = engine.state["imu"]
+    assert imu["impacts"] == 2 and imu["peak_g"] == 7.5

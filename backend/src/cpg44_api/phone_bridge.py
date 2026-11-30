@@ -26,7 +26,7 @@ class PhoneBridge:
     def __init__(self) -> None:
         self._lock = threading.Lock()
         self._links: Dict[str, PhoneCamera] = {}
-        self._jpeg: Dict[Tuple[str, int], Tuple[int, bytes]] = {}
+        self._jpeg: Dict[Tuple[str, int], Tuple[int, bytes, float]] = {}
 
     def ensure(self, camera_id: str, source: str) -> None:
         with self._lock:
@@ -55,8 +55,8 @@ class PhoneBridge:
         link = self._links.get(camera_id)
         return link.latest()[0] if link is not None else 0
 
-    def jpeg(self, camera_id: str, max_width: int = 0, quality: int = 85) -> Optional[Tuple[int, bytes]]:
-        """Newest frame as JPEG, with its sequence number. Blocking (encodes)."""
+    def jpeg(self, camera_id: str, max_width: int = 0, quality: int = 85) -> Optional[Tuple[int, bytes, float]]:
+        """Newest frame as JPEG: (sequence number, bytes, capture time). Blocking (encodes)."""
         link = self._links.get(camera_id)
         if link is None:
             return None
@@ -73,6 +73,6 @@ class PhoneBridge:
         ok, buf = cv2.imencode(".jpg", frame, [cv2.IMWRITE_JPEG_QUALITY, quality])
         if not ok:
             return None
-        out = (seq, buf.tobytes())
+        out = (seq, buf.tobytes(), at)
         self._jpeg[cache_key] = out
         return out

@@ -37,6 +37,8 @@ import uvicorn
 from websockets.asyncio.client import connect
 
 from soccer_analytics.sensors.ecg import ECGProcessor
+from soccer_analytics.sensors.wearer import WearerFile, hr_max as wearer_hr_max
+from soccer_analytics.catapult import TERRAIN_KT, energy_cost
 from soccer_analytics.sensors.calibration import AccelAutoCal, GpsKalman, GyroBias, battery_state
 
 G = 9.80665
@@ -62,6 +64,74 @@ def mono_to_unix_ns(mono_ns: int) -> int:
 # ============================================================================
 # Clock synchronization
 # ============================================================================
+
+HR_LOW, HR_BINS = 30, 201         # one bin per beat a minute, 30 to 230
+
+
+def heart_zones(seconds: np.ndarray, profile: dict) -> dict:
+    """Time in the five Edwards zones and the training load (TRIMP) from the
+    seconds spent at each heart rate, using the wearer's own maximum."""
+    hr_max, source = wearer_hr_max(profile)
+    out = {"hr_max": hr_max, "hr_max_from": source, "recorded_s": round(float(seconds.sum()), 1),
+           "seconds": None, "trimp": None}
+    if hr_max is None:
+        return out
+    pct = (np.arange(HR_BINS) + HR_LOW) / hr_max
+    zone = np.clip(np.floor((pct - 0.5) * 10), -1, 4).astype(int)   # below half of max is no zone
+    zs = [float(seconds[zone == k].sum()) for k in range(5)]
+    out["seconds"] = [round(x, 1) for x in zs]
+    out["trimp"] = round(sum(z / 60.0 * (k + 1) for k, z in enumerate(zs)), 1)
+    return out
+
+
+class GpsLoad:
+    """Running load from the vest's own GPS (Kalman-filtered speed, 5 a second):
+    distance above 19.8 km/h, sprints above 25.2 km/h held a second, top speed,
+    hardest braking over a second, and metabolic energy per kg (di Prampero's
+    equivalent slope on grass). Energy in kcal needs the wearer's body mass."""
+
+    HIGH, SPRINT, HOLD_S, MAX_GAP_S, MAX_DECEL = 5.5, 7.0, 1.0, 1.5, 9.0
+
+    def __init__(self):
+        self.reset()
+
+    def reset(self):
+        self.t = None
+        self.v = 0.0
+        self.high_m = self.energy_jkg = self.top = self.max_decel = 0.0
+        self.sprints = 0
+        self._sprint_from = None
+        self._counted = False
+        self._hist = deque(maxlen=12)                 # (t, v) for one-second changes
+
+    def update(self, t: float, v: float) -> None:
+        if self.t is not None:
+            dt = t - self.t
+            if 0 < dt <= self.MAX_GAP_S:
+                mid = 0.5 * (v + self.v)
+                old = [(tt, vv) for tt, vv in self._hist if t - tt >= 0.9]
+                acc = (v - old[-1][1]) / (t - old[-1][0]) if old else 0.0
+                if -self.MAX_DECEL <= acc < 0:
+                    self.max_decel = max(self.max_decel, -acc)
+                self.energy_jkg += energy_cost(max(-self.MAX_DECEL, acc), TERRAIN_KT["grass"]) * mid * dt
+                if mid >= self.HIGH:
+                    self.high_m += mid * dt
+        if v >= self.SPRINT:
+            if self._sprint_from is None:
+                self._sprint_from, self._counted = t, False
+            if not self._counted and t - self._sprint_from >= self.HOLD_S:
+                self.sprints, self._counted = self.sprints + 1, True
+        else:
+            self._sprint_from = None
+        self.top = max(self.top, v)
+        self.t, self.v = t, v
+        self._hist.append((t, v))
+
+    def summary(self, mass_kg) -> dict:
+        return {"high_speed_m": round(self.high_m), "sprints": self.sprints, "top_kmh": round(self.top * 3.6, 1),
+                "max_decel": round(self.max_decel, 1), "energy_jkg": round(self.energy_jkg),
+                "energy_kcal": round(self.energy_jkg * mass_kg / 4184.0) if mass_kg else None}
+
 
 @dataclass
 class SyncPoint:
@@ -343,8 +413,20 @@ class TelemetryEngine:
         self.gyro_cal = GyroBias(fs=50.0)
         self.accel_cal = AccelAutoCal()
         self.gps_kf = GpsKalman()
+        self.gps_load = GpsLoad()
         self.battery_hist = deque(maxlen=1000)          # 30 min of 2 s status packets
         self.player_load_total = 0.0
+        # Session measures from the vest itself: impacts (jolts of 5 g or more,
+        # one per 0.3 s), the hardest jolt, and seconds at each heart rate. Zones
+        # (Edwards: 50-60 ... 90-100 % of maximum, weighted 1 to 5 for TRIMP) are
+        # worked out from those seconds with the wearer's own maximum, so setting
+        # the wearer's age later still gives the right zones for the whole session.
+        self.impacts = 0
+        self.peak_g = 0.0
+        self._last_impact = -1e9
+        self.hr_seconds = np.zeros(HR_BINS)
+        self._last_hr_t: Optional[float] = None
+        self.wearer = WearerFile(1)
         self.player_load_window = deque(maxlen=3000)          # (host_s, cumulative PL)
         self._last_accel_g = None
         self._still_accel = deque(maxlen=50)
@@ -587,6 +669,12 @@ class TelemetryEngine:
         self.accel_scale_calibrated = self.accel_cal.calibrated
         gyro = g_raw - self.gyro_bias
         accel_g = accel / G
+        g_now = float(np.linalg.norm(accel_g))
+        t_now = device_us / 1e6
+        self.peak_g = max(self.peak_g, g_now)
+        if g_now >= 5.0 and t_now - self._last_impact >= 0.3:
+            self.impacts += 1
+            self._last_impact = t_now
         if self._last_accel_g is not None:
             self.player_load_total += float(np.linalg.norm(accel_g - self._last_accel_g)) / 100.0
         self._last_accel_g = accel_g
@@ -641,6 +729,8 @@ class TelemetryEngine:
             "linear_accel_world_mps2": [float(x) for x in self.linear_lp],
             "linear_accel_magnitude_mps2": linear_mag,
             "player_load": round(self.player_load_total, 2),
+            "impacts": self.impacts,
+            "peak_g": round(self.peak_g, 1),
             "player_load_per_min": self._player_load_rate(),
             "accel_calibrated": bool(self.accel_cal.calibrated),
             "accel_cal_poses": len(self.accel_cal.poses),
@@ -669,6 +759,8 @@ class TelemetryEngine:
         if kf is not None:
             self.distance_total_m = kf["distance_m"]
             out["filtered"] = kf
+            self.gps_load.update(now_ns / 1e9, float(kf["speed_mps"]))
+        out["load"] = self.gps_load.summary(self.wearer.get(self.state.get("player_id") or 1).get("mass_kg"))
         if fix and speed is not None:
             speed = float(speed)
             if self.prev_gps is not None:
@@ -731,6 +823,14 @@ class TelemetryEngine:
             cutoff = now_ns - int(HR_STABLE_SECONDS * 1e9)
             while self.stable_vitals and self.stable_vitals[0]["t_ns"] < cutoff:
                 self.stable_vitals.popleft()
+            if result.get("valid") and result.get("bpm"):
+                t_hr = now_ns / 1e9
+                if self._last_hr_t is not None and 0 < t_hr - self._last_hr_t <= 5.0:
+                    b = int(round(float(result["bpm"]))) - HR_LOW
+                    if 0 <= b < HR_BINS:
+                        self.hr_seconds[b] += t_hr - self._last_hr_t
+                self._last_hr_t = t_hr
+            self.state["heart_zones"] = heart_zones(self.hr_seconds, self.wearer.get(self.state.get("player_id") or 1))
             self.state["vitals"]["live"] = {
                 "valid": bool(result.get("valid")),
                 "bpm": result.get("bpm") if result.get("valid") else None,
@@ -864,9 +964,27 @@ def _relay_websocket_url(relay_url, after_seq, match_id, player_id):
     return urlunparse((scheme, parsed.netloc, "/ws/sensors", "", query, ""))
 
 
+def _live_start_seq(relay_url, token, keep_s: float) -> int:
+    """Where to join the relay's stream when the hub starts: a few seconds
+    before its newest sample. The relay keeps minutes of samples; replaying all
+    of them made a freshly started hub show the vest as it was up to twenty
+    minutes earlier while it worked through the backlog."""
+    import json as _json
+    import urllib.request
+    try:
+        req = urllib.request.Request(f"{relay_url.rstrip('/')}/api/v1/sensors/history?after_seq=0&limit=1",
+                                     headers={"X-Auth": token, "User-Agent": "cpg44-sensor-hub/1.0"})
+        with urllib.request.urlopen(req, timeout=6) as r:      # same TLS as the clock probe
+            latest = int(_json.loads(r.read()).get("latest_seq") or 0)
+        return max(0, latest - int(keep_s * 65))           # about 65 samples a second from one vest
+    except Exception:
+        return 0                                           # unreachable now: the stream starts from the cache
+
+
 async def relay_reader(engine, relay_url, token, player_id, match_id):
     """Consume replay-safe raw telemetry from the public relay."""
-    after_seq = 0
+    after_seq = await asyncio.to_thread(_live_start_seq, relay_url, token,
+                                        float(os.environ.get("CPG44_HUB_REPLAY_S", "5")))
     relay_instance_id = None
     backoff = 0.5
     cache_gaps = 0

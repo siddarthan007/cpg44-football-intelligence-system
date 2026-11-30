@@ -4,6 +4,7 @@ import { BoardLegend, BoardPitch, type BoardMode } from '../components/BoardPitc
 import { Glyph, type GlyphName } from '../components/Glyph';
 import { MatchStrip } from '../components/MatchStrip';
 import { PlayerCard } from '../components/PlayerCard';
+import { PhysicalView } from '../components/PhysicalView';
 import { LoadView } from '../components/LoadView';
 import { PlanView } from '../components/PlanView';
 import { apiUrl } from '../lib/api';
@@ -19,9 +20,9 @@ const BOARD: { key: BoardTab; label: string; g: GlyphName }[] = [
   { key: 'heat', label: 'Heat', g: 'heat' }, { key: 'links', label: 'Passes', g: 'links' }, { key: '3d', label: '3D', g: 'cube' },
 ];
 type LowerTab = 'findings' | 'plan' | 'load' | 'check' | 'players' | 'teams' | 'shots';
-const KIND_GLYPH: Record<Insight['kind'], GlyphName> = { tactical: 'tactics', physical: 'run', fused: 'pulse', data: 'eye' };
 
-const Conf = ({ c }: { c: Insight['confidence'] }) => <span className={`conf ${c}`} title={`${c} confidence`}><i /><i /><i /></span>;
+const RANK: Record<Insight['confidence'], number> = { high: 3, medium: 2, low: 1 };
+const STRENGTH: Record<Insight['confidence'], string> = { high: 'Strong evidence', medium: 'Fair evidence', low: 'Early sign' };
 
 export const ReviewPage = () => {
   const { id } = useParams();
@@ -47,7 +48,8 @@ export const ReviewPage = () => {
   const setParam = (k: string, v: string) => { const n = new URLSearchParams(params); n.set(k, v); setParams(n, { replace: true }); };
 
   useEffect(() => { listAnalyses().then(setList).catch(e => setError(String(e.message ?? e))); }, []);
-  useEffect(() => { if (!id && list?.length) nav(`/review/${list[0].id}`, { replace: true }); }, [id, list, nav]);
+  // keep ?tab= and the rest when opening the latest match from a bare /review link
+  useEffect(() => { if (!id && list?.length) nav(`/review/${list[0].id}${window.location.search}`, { replace: true }); }, [id, list, nav]);
   const load = useCallback(() => {
     if (!id) return;
     Promise.all([getAnalysis(id), getSquad()]).then(([r, sq]) => { setA(applySquad(r, sq)); setError(undefined); }).catch(e => setError(String(e.message ?? e)));
@@ -106,7 +108,6 @@ export const ReviewPage = () => {
   const player = a.players.find(p => p.id === selected);
   const name = (k: number) => a.teams[String(k) as '1' | '2']?.name ?? 'Unassigned';
   const p1 = a.possession.team1_pct, p2 = a.possession.team2_pct;
-  const maxDist = Math.max(1, ...a.players.map(p => p.distance_m));
   const clip = (s: number | null) => s == null || !a.video_url ? null : apiUrl(`/api/v1/analyses/${a.id}/clip?t=${s.toFixed(1)}`);
 
   return <div className="page review">
@@ -185,22 +186,46 @@ export const ReviewPage = () => {
 
     <section className="panel">
       <div className="tabs" role="tablist" aria-label="Details">
-        {([['findings', 'Findings', a.insights.length], ['plan', 'Plan', 0], ['load', 'Load', a.load?.subs?.length ?? 0], ['check', 'To check', open], ['players', 'Players', 0], ['teams', 'Teams', 0], ['shots', 'Shots', shots.length]] as [LowerTab, string, number][])
+        {([['findings', 'Coaching', a.insights.filter(c => c.kind !== 'data').length], ['plan', 'Plan', 0], ['load', 'Load', a.load?.subs?.length ?? 0], ['check', 'To check', open], ['players', 'Physical', 0], ['teams', 'Teams', 0], ['shots', 'Shots', shots.length]] as [LowerTab, string, number][])
           .map(([k, label, n]) => <button key={k} role="tab" aria-selected={lower === k} onClick={() => setParam('tab', k)}>{label}{n ? <span className="count">{n}</span> : null}</button>)}
       </div>
 
-      {lower === 'findings' && (!a.insights.length ? <div className="empty"><Glyph g="tactics" size={32} />Nothing crossed the evidence bar yet</div>
-        : <div>{a.insights.map(c => <div key={c.id} className={`finding ${c.kind}`}>
-          <span className="kind" title={c.kind}><Glyph g={KIND_GLYPH[c.kind]} size={16} /></span>
-          <div>
-            {c.team ? <span className="team-tag"><i className="dot" style={{ background: TEAM_HEX[c.team] }} />{name(c.team)}</span> : null}
-            <h3>{c.team && c.title.startsWith(name(c.team)) ? c.title.slice(name(c.team).length).replace(/^[:\s]+/, '').replace(/^./, m => m.toUpperCase()) : c.title}</h3>
-            <p>{c.finding}</p>
-            <p className="act"><Glyph g="fwd" size={14} />{c.action}</p>
-            {c.evidence.length > 0 && <div className="nums">{c.evidence.slice(0, 3).map(ev => <div key={ev.label}><b>{ev.value}</b><small>{ev.label}</small></div>)}</div>}
-          </div>
-          <div className="jumps"><Conf c={c.confidence} />{c.moments.slice(0, 3).map(m => <button key={m} className="btn ghost small" onClick={() => seek(m)}>{clock(m)}</button>)}</div>
-        </div>)}</div>)}
+      {lower === 'findings' && (() => {
+        // coaching calls first, strongest evidence first; notes about the footage itself apart
+        const headline = (c: Insight) => c.team && c.title.startsWith(name(c.team))
+          ? c.title.slice(name(c.team).length).replace(/^[:\s]+/, '').replace(/^./, m => m.toUpperCase()) : c.title;
+        // the same call for both sides reads once, with both teams on it
+        const groups = new Map<string, Insight[]>();
+        for (const c of a.insights.filter(c => c.kind !== 'data')) {
+          const key = `${headline(c)}|${c.action}`;
+          groups.set(key, [...(groups.get(key) ?? []), c]);
+        }
+        const calls = [...groups.values()].map(g => g.sort((x, y) => RANK[y.confidence] - RANK[x.confidence] || y.priority - x.priority))
+          .sort(([x], [y]) => RANK[y.confidence] - RANK[x.confidence] || y.priority - x.priority);
+        const notes = a.insights.filter(c => c.kind === 'data');
+        return <div className="calls">
+          {!calls.length && <div className="empty"><Glyph g="tactics" size={32} />No coaching call has enough evidence yet</div>}
+          {calls.map(g => { const c = g[0], teams = g.map(x => x.team).filter((t): t is 1 | 2 => t === 1 || t === 2);
+            const moments = [...new Set(g.flatMap(x => x.moments))].sort((x, y) => x - y);
+            return <article key={c.id} className="call" style={{ borderLeftColor: teams.length === 1 ? TEAM_HEX[teams[0]] : 'var(--rule-strong)' }}>
+            <div className="call-main">
+              <div className="call-meta">{teams.length ? teams.map(t => <span key={t} className="team-tag"><i className="dot" style={{ background: TEAM_HEX[t] }} />{name(t)}</span>)
+                : <span className="team-tag">Both teams</span>}
+                <span className={`strength ${c.confidence}`}>{STRENGTH[c.confidence]}</span></div>
+              <h3>{headline(c)}</h3>
+              <p className="call-do"><b>Do</b>{c.action}</p>
+              {g.map(x => x.evidence.length > 0 && <ul key={x.id} className="call-ev">
+                {g.length > 1 && x.team ? <li className="ev-team"><i className="dot" style={{ background: TEAM_HEX[x.team] }} /></li> : null}
+                {x.evidence.slice(0, 3).map(ev => <li key={ev.label}><b className="num">{ev.value}</b>{ev.label}</li>)}</ul>)}
+              <details className="call-why"><summary>Why</summary>{g.map(x => <p key={x.id}>{x.finding}</p>)}</details>
+            </div>
+            {moments.length > 0 && <div className="call-moments" aria-label="See it">{moments.slice(0, 3).map(m =>
+              <button key={m} className="btn ghost small" onClick={() => seek(m)}><Glyph g="play" size={11} />{clock(m)}</button>)}</div>}
+          </article>; })}
+          {notes.length > 0 && <details className="call-notes"><summary>About this footage ({notes.length})</summary>
+            <ul>{notes.map(n => <li key={n.id}><b>{n.title}.</b> {n.action}</li>)}</ul></details>}
+        </div>;
+      })()}
 
       {lower === 'plan' && <PlanView a={a} />}
 
@@ -218,17 +243,9 @@ export const ReviewPage = () => {
             <button className="icon-btn" aria-label="Undo" onClick={() => decideOn(e, 'reset')}><Glyph g="undo" size={14} /></button></div>}
         </div>)}</div>)}
 
-      {lower === 'players' && <div className="lower">
-        <div style={{ overflowX: 'auto' }}><table className="players">
-          <thead><tr><th>Player</th><th className="num">Seen</th><th>Distance</th><th className="num">Top km/h</th><th className="num">High speed</th></tr></thead>
-          <tbody>{a.players.map(p => <tr key={p.id} aria-selected={selected === p.id} onClick={() => setSelected(p.id)}>
-            <td><i className="dot" style={{ background: TEAM_HEX[p.team], marginRight: 8 }} />{p.label}{p.role === 'goalkeeper' ? ' GK' : ''}</td>
-            <td className="num">{Math.round(p.observed_s)} s</td>
-            <td><span className="num">{p.distance_m.toFixed(0)} m</span><span className="bar" style={{ width: `${(p.distance_m / maxDist) * 100}%`, background: TEAM_HEX[p.team] }} /></td>
-            <td className="num">{p.top_speed_kmh?.toFixed(1) ?? 'n/a'}</td><td className="num">{p.hsr_m.toFixed(0)} m</td></tr>)}</tbody>
-        </table></div>
-        {player ? <PlayerCard key={player.id} analysis={a} player={player} onChange={load} /> : <div className="empty"><Glyph g="run" size={30} />Pick a player</div>}
-      </div>}
+      {lower === 'players' && <PhysicalView analysis={a} selected={selected ?? null} onSelect={setSelected}>
+        {player && <PlayerCard key={player.id} analysis={a} player={player} onChange={load} compact />}
+      </PhysicalView>}
 
       {lower === 'teams' && counts && <div className="versus" style={{ maxWidth: 620 }}>
         {([['Passes', counts.passes], ['Shots', counts.shots], ['Balls won', counts.won], ['Sprints', counts.sprints],

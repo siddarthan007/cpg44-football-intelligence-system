@@ -74,6 +74,12 @@ def _zone(speed: float) -> str:
     return "sprint"
 
 
+MAX_SPEED = 11.0         # m/s: faster than any footballer, so a tracking jump
+MAX_ACCEL = 6.0          # m/s²: about the most a player can speed up or slow down
+SPRINT_HOLD_S = 1.0      # a sprint is held at least this long
+EFFORT_HOLD_S = 0.4      # an acceleration or deceleration effort likewise
+
+
 class _Acc:
     def __init__(self):
         self.dist = 0.0
@@ -85,6 +91,9 @@ class _Acc:
         self.in_acc = False
         self.decel_efforts = 0
         self.in_dec = False
+        self.sprint_t = self.acc_t = self.dec_t = 0.0   # how long each effort has been held
+        self.s_ema = None                               # smoothed speed
+        self.sp_hist = deque()                          # (time, smoothed speed) over the last second
         self.pl_vision = 0.0
         self.pl_imu = 0.0
         self.top = 0.0
@@ -109,7 +118,6 @@ class _Acc:
 # 80-90 and 90-100 % of maximum heart rate weighted 1 to 5. Without a measured
 # maximum, 200 bpm (a typical value for players around 20) is used, raised to
 # the highest valid ECG reading seen.
-HR_MAX_DEFAULT = 200.0
 
 
 def trimp_weight(hr: float, hr_max: float) -> int:
@@ -126,9 +134,18 @@ class LoadEngine:
         self._acc: Dict[int, _Acc] = defaultdict(_Acc)
         self._history: Dict[int, List[float]] = {}
         self._mass_of: Dict[int, float] = {}
+        self._hr_max_of: Dict[int, float] = {}        # the wearer's tested or age-based maximum
+
+    def reset(self) -> None:
+        """Start a new session (a looping clip's next pass): no carried-over load."""
+        self._acc.clear()
 
     def set_mass(self, player_id: int, kg: float):
         self._mass_of[player_id] = kg
+
+    def set_hr_max(self, player_id: int, bpm: float):
+        """Training load needs the wearer's own maximum; without it none is counted."""
+        self._hr_max_of[player_id] = float(bpm)
 
     def set_history(self, player_id: int, past_session_loads: List[float]):
         self._history[int(player_id)] = list(past_session_loads)
@@ -145,6 +162,11 @@ class LoadEngine:
         vx, vy = vel
         ax, ay = acc
         speed = math.hypot(vx, vy)
+        if speed > MAX_SPEED:            # faster than any footballer: a tracking jump
+            return
+        amag = math.hypot(ax, ay)
+        if amag > MAX_ACCEL:             # no body changes speed this fast: noise
+            ax, ay = ax * MAX_ACCEL / amag, ay * MAX_ACCEL / amag
         a.top = max(a.top, speed)
 
         # distance + speed zones
@@ -155,31 +177,46 @@ class LoadEngine:
             a.hsr += step
         # sprint efforts (rising edge with hysteresis so speed hovering around the
         # 7 m/s threshold doesn't count many spurious sprints)
-        if speed >= SPRINT_SPEED and not a.in_sprint:
-            a.sprints += 1
-            a.in_sprint = True
+        # an effort counts once it has been held (a sprint 1 s, a speed change
+        # 0.4 s), as sports-science software does; a one-frame spike is not one
+        if speed >= SPRINT_SPEED:
+            a.sprint_t += dt
+            if a.sprint_t >= SPRINT_HOLD_S and not a.in_sprint:
+                a.sprints += 1
+                a.in_sprint = True
         elif speed < SPRINT_SPEED - 0.5:
-            a.in_sprint = False
+            a.in_sprint, a.sprint_t = False, 0.0
 
         # forward (along-track) acceleration
-        if speed > 0.3:
-            a_fwd = (vx * ax + vy * ay) / speed
-        else:
-            a_fwd = math.hypot(ax, ay)
+        # Forward acceleration as the change in smoothed speed over one second.
+        # Projecting the tracker's acceleration onto the running direction is
+        # biased: position jitter moves velocity and acceleration together, so
+        # it reads as speeding up and almost never as braking.
+        a.s_ema = speed if a.s_ema is None else a.s_ema + (dt / (0.3 + dt)) * (speed - a.s_ema)
+        a.sp_hist.append((a.t, a.s_ema))
+        while len(a.sp_hist) > 2 and a.t - a.sp_hist[0][0] > 1.0:
+            a.sp_hist.popleft()
+        span = a.t - a.sp_hist[0][0]
+        a_fwd = (a.s_ema - a.sp_hist[0][1]) / span if span >= 0.5 else 0.0
+        a_fwd = max(-MAX_ACCEL, min(MAX_ACCEL, a_fwd))
         # accel / decel efforts (hysteresis)
-        if a_fwd >= ACC_THRESH and not a.in_acc:
-            a.accel_efforts += 1; a.in_acc = True
+        if a_fwd >= ACC_THRESH:
+            a.acc_t += dt
+            if a.acc_t >= EFFORT_HOLD_S and not a.in_acc:
+                a.accel_efforts += 1; a.in_acc = True
         elif a_fwd < ACC_THRESH * 0.5:
-            a.in_acc = False
-        if a_fwd <= -DEC_THRESH and not a.in_dec:
-            a.decel_efforts += 1; a.in_dec = True
+            a.in_acc, a.acc_t = False, 0.0
+        if a_fwd <= -DEC_THRESH:
+            a.dec_t += dt
+            if a.dec_t >= EFFORT_HOLD_S and not a.in_dec:
+                a.decel_efforts += 1; a.in_dec = True
         elif a_fwd > -DEC_THRESH * 0.5:
-            a.in_dec = False
+            a.in_dec, a.dec_t = False, 0.0
 
         # metabolic power (di Prampero), needs smooth accel from Kalman.
         # Clamp to a physiological ceiling so a bad-calibration / tracking spike
         # cannot blow up energy totals (elite peaks are ~50-100 W/kg).
-        p = min(energy_cost(a_fwd, self.kt) * speed, 120.0)    # W/kg
+        p = min(energy_cost(a_fwd, self.kt) * a.s_ema, 120.0)    # W/kg
         a.power_sum += p; a.power_n += 1
         a.power_peak = max(a.power_peak, p)
         a.energy_jkg += p * dt
@@ -205,7 +242,8 @@ class LoadEngine:
             a.hr_sum += hr
             a.hr_count += 1
             a.hr_max = max(a.hr_max, hr)
-            a.trimp += dt / 60.0 * trimp_weight(hr, max(HR_MAX_DEFAULT, a.hr_max))
+            if player_id in self._hr_max_of:
+                a.trimp += dt / 60.0 * trimp_weight(hr, self._hr_max_of[player_id])
             a.hr_time += dt
 
     def features(self, player_id: int) -> WorkloadFeatures:

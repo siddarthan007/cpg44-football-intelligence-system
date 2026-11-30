@@ -138,6 +138,12 @@ def test_squad_round_trip_and_validation(tmp_path, monkeypatch):
             assert ok.status_code == 200
             got = (await client.get("/api/v1/squad")).json()
             assert got["players"][0] == {"name": "Rohan Gill", "number": 7, "vest": 1, "position": "MF"}
+            bad = await client.put("/api/v1/squad", json={"players": [{"name": "A", "mass_kg": 12}]})
+            assert bad.status_code == 422 and "weight" in bad.json()["detail"]
+            ok = await client.put("/api/v1/squad", json={"players": [{"name": "A", "vest": 2, "mass_kg": "71.5", "age": 23}]})
+            assert ok.json()["players"][0]["mass_kg"] == 71.5
+            who = (await client.get("/api/v1/wearables/wearer", params={"player_id": 2})).json()
+            assert who == {"name": "A", "number": None, "mass_kg": 71.5, "age": 23}
     asyncio.run(check())
 
 

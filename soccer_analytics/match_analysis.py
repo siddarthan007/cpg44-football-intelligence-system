@@ -1290,16 +1290,25 @@ def _game_plan(samples, sample_frames, velocity, decisions, attack_dir, cfg, tea
                 routes[c] += 1; safe[c] += p_
         prog = None
         if routes.sum() >= 10:
-            c = int(np.argmax(safe / np.maximum(routes, 1) * (routes > 2)))
+            rate = safe / np.maximum(routes, 1)
+            used = routes >= 3
+            c = int(np.argmax(rate * used))
             prog = {"channel": ["far side", "centre", "near side"][c], "share": round(float(routes[c] / routes.sum()), 2),
-                    "mean_success": round(float(safe[c] / max(routes[c], 1)), 2)}
-            plan["cards"].append({"id": f"plan-route-{team}", "kind": "tactical", "team": team,
-                "title": f"{names}: best route forward is the {prog['channel']}",
-                "finding": f"The best pass available most often went to the {prog['channel']}, arriving {prog['mean_success']:.0%} of the time in the model.",
-                "action": "Build attacks towards that channel and keep a runner there to receive.",
-                "confidence": "medium" if routes.sum() >= 40 else "low",
-                "evidence": [{"label": "Expected arrival", "value": f"{prog['mean_success']:.0%}"}, {"label": "Moments", "value": str(int(routes.sum()))}],
-                "moments": [], "players": [], "objective": "Obj 3", "priority": 0.58})
+                    "mean_success": round(float(rate[c]), 2)}
+            # only a call when one channel is clearly safer than the others that were open
+            others = [rate[k] for k in range(3) if k != c and used[k]]
+            if others and rate[c] - max(others) >= 0.08:
+                prog["elsewhere"] = round(float(max(others)), 2)
+                plan["cards"].append({"id": f"plan-route-{team}", "kind": "tactical", "team": team,
+                    "title": f"{names}: safest way forward is the {prog['channel']}",
+                    "finding": (f"The best pass on offer went to the {prog['channel']} in {int(routes[c])} moments and would have "
+                                f"arrived {prog['mean_success']:.0%} of the time, against {prog['elsewhere']:.0%} through the other channels."),
+                    "action": f"Build towards the {prog['channel']} and keep a runner there to receive.",
+                    "confidence": "medium" if routes.sum() >= 40 else "low",
+                    "evidence": [{"label": "Arrive there", "value": f"{prog['mean_success']:.0%}"},
+                                 {"label": "Elsewhere", "value": f"{prog['elsewhere']:.0%}"},
+                                 {"label": "Moments", "value": str(int(routes.sum()))}],
+                    "moments": [], "players": [], "objective": "Obj 3", "priority": 0.58})
         plan["teams"][str(team)] = {"name": names, "formation": form, "space_conceded": zones, "progression": prog,
                                     "shape_timeline": timeline}
     return plan

@@ -31,6 +31,7 @@ from cpg44_api.analyses import AnalysisLibrary
 from cpg44_api.calibration import CalibrationStudio
 from cpg44_api.usb_bridge import ensure_esp32_usb_attached
 from soccer_analytics.modes import EngineManager
+from soccer_analytics.sensors import wearer
 
 ROOT = Path(__file__).resolve().parents[3]
 SESSION_ID = re.compile(r"^\d{8}T\d{6}Z$")
@@ -989,7 +990,8 @@ def create_app() -> FastAPI:
     @app.put("/api/v1/squad")
     async def put_squad(body: dict):
         """Our squad: shirt number, name, position and vest, the link between
-        what the camera reads, what the vest sends and who the player is."""
+        what the camera reads, what the vest sends and who the player is; and,
+        where known, weight and age for energy and heart-rate zones."""
         rows = body.get("players")
         if not isinstance(rows, list) or len(rows) > 40:
             raise HTTPException(status_code=422, detail="players must be a list of at most 40")
@@ -1010,8 +1012,12 @@ def create_app() -> FastAPI:
                 raise HTTPException(status_code=422, detail=f"vest {vest} is invalid or used twice")
             numbers.add(num) if num is not None else None
             vests.add(vest) if vest is not None else None
+            try:
+                body_ = wearer.clean_body(r)
+            except ValueError as exc:
+                raise HTTPException(status_code=422, detail=f"{name}: {exc}")
             clean.append({"name": name, "number": num, "vest": vest,
-                          "position": (str(r.get("position") or "").strip()[:20] or None)})
+                          "position": (str(r.get("position") or "").strip()[:20] or None), **body_})
         data = {"team_name": str(body.get("team_name") or "").strip()[:40], "players": clean}
         SQUAD_FILE.parent.mkdir(parents=True, exist_ok=True)
         tmp = SQUAD_FILE.with_suffix(".tmp")
@@ -1111,8 +1117,11 @@ def create_app() -> FastAPI:
         path = CAMERA_FRAME_DIR / f"{camera_id}.jpg"
         width = max(0, min(w, 1920))
 
-        def part(image: bytes) -> bytes:
-            return (b"--frame\r\nContent-Type: image/jpeg\r\n"
+        def part(image: bytes, captured: Optional[float] = None) -> bytes:
+            # X-Capture-Time: when the camera took the frame (epoch seconds), so
+            # the tracker can line video up with vest samples by capture time
+            stamp = f"X-Capture-Time: {captured:.4f}\r\n" if captured else ""
+            return (b"--frame\r\nContent-Type: image/jpeg\r\n" + stamp.encode("ascii")
                     + f"Content-Length: {len(image)}\r\n\r\n".encode("ascii") + image + b"\r\n")
 
         async def frames():
@@ -1124,7 +1133,7 @@ def create_app() -> FastAPI:
                         hit = await run_in_threadpool(PHONES.jpeg, camera_id, width)
                         if hit is not None:
                             last = hit[0]
-                            yield part(hit[1])
+                            yield part(hit[1], hit[2])
                 else:
                     try:
                         version = path.stat().st_mtime_ns
@@ -1196,9 +1205,12 @@ def create_app() -> FastAPI:
             "rssi_dbm": device.get("rssi_dbm"),
             "parts": {"imu": device.get("mpu6050"), "magnetometer": device.get("magnetometer"),
                       "ecg": device.get("ecg"), "gnss": device.get("gps_rx")},
-            "gps": {k: (state.get("gps") or {}).get(k) for k in ("fix", "sat", "hdop", "filtered")},
+            "gps": {k: (state.get("gps") or {}).get(k) for k in ("fix", "sat", "hdop", "filtered", "load")},
             "imu": {k: imu.get(k) for k in ("accel_cal_poses", "accel_calibrated", "player_load", "player_load_per_min",
-                                            "stationary", "temperature_c")},
+                                            "stationary", "temperature_c", "impacts", "peak_g")},
+            "heart_zones": state.get("heart_zones"),
+            "player_id": state.get("player_id"),
+            "wearer": wearer.load(int(state.get("player_id") or 1), SQUAD_FILE),
             "heart": {"bpm": live_v.get("bpm") if live_v.get("valid") else None,
                       "steady_bpm": stable.get("bpm") if stable.get("valid") else None,
                       "rmssd_ms": rolling.get("rmssd_ms"), "quality": rolling.get("quality"),
@@ -1207,6 +1219,11 @@ def create_app() -> FastAPI:
                       "glitches": live_v.get("glitches"),
                       "electrodes": None if ecg_state.get("lead_off") is None else ("off" if ecg_state["lead_off"] else "on")},
         }
+
+    @app.get("/api/v1/wearables/wearer")
+    async def get_wearer(player_id: int = 1):
+        """Who wears this vest, from the squad: name, number, weight and age."""
+        return wearer.load(player_id, SQUAD_FILE)
 
     @app.get("/api/v1/wearables/ecg")
     async def wearable_ecg(seconds: float = 4.0):

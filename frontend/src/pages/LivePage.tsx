@@ -4,6 +4,7 @@ import { Glyph, type GlyphName } from '../components/Glyph';
 import { LiveBoard } from '../components/LiveBoard';
 import { api, apiUrl } from '../lib/api';
 import { clock, TEAM_HEX } from '../lib/analysis';
+import { ZONES } from '../lib/physical';
 import type { Insight } from '../lib/analysis';
 import { useLive } from '../lib/useLive';
 import type { LivePlayer } from '../lib/types';
@@ -17,6 +18,7 @@ const KIND_GLYPH: Record<Insight['kind'], GlyphName> = { tactical: 'tactics', ph
 const num = (v: unknown) => (typeof v === 'number' && Number.isFinite(v) ? v : undefined);
 const label = (p: LivePlayer) => p.name || (p.jersey != null ? `#${p.jersey}` : `Player ${p.track_id}`);
 const kmh = (v: number | null | undefined) => (v == null ? undefined : v * 3.6);
+const zoneOf = (v: number) => ZONES.find(z => v >= z.from && v < z.to) ?? ZONES[0];
 const fmt = (v: number | undefined, digits = 0) => (v == null ? 'n/a' : v.toFixed(digits));
 
 /** Start panel shown while nothing is being tracked: everything needed to go live on one card. */
@@ -191,16 +193,21 @@ export const LivePage = () => {
       <section className="panel" aria-label="Players">
         <div className="panel-head"><h2>Players</h2><span className="muted num">{players.length} in view</span></div>
         {!players.length ? <div className="empty"><Glyph g="squad" size={30} />Waiting for players</div>
-          : <div style={{ overflowX: 'auto' }}><table className="players">
-            <thead><tr><th>Player</th><th className="num">km/h</th><th className="num">Distance</th><th className="num">Top</th>{anyVest && <th className="num">bpm</th>}</tr></thead>
-            <tbody>{byPace.map(p => <tr key={p.track_id} aria-selected={player?.track_id === p.track_id} onClick={() => setSelected(p.track_id)}
+          : <div className="table-scroll"><table className="squad-table live-squad">
+            <thead><tr><th>Player</th><th className="num now-col">Speed now</th><th className="num">Distance</th><th className="num" title="Metres above 19.8 km/h">High speed</th>
+              <th className="num" title="Efforts above 25.2 km/h">Sprints</th><th className="num" title="Speed changes faster than 2 m/s²">Acc / Dec</th><th className="num">Top</th>{anyVest && <th className="num">bpm</th>}</tr></thead>
+            <tbody>{byPace.map(p => { const now = kmh(p.speed_mps); const z = now != null ? zoneOf(now) : null; const ld = p.load ?? {};
+              return <tr key={p.track_id} aria-selected={player?.track_id === p.track_id} onClick={() => setSelected(p.track_id)}
               tabIndex={0} onKeyDown={e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); setSelected(p.track_id); } }}>
-              <td><i className="dot" style={{ background: TEAM_HEX[p.team] ?? TEAM_HEX[0], marginRight: 8 }} />{label(p)}{p.wearable && <Glyph g="vest" size={13} />}</td>
-              <td className="num">{fmt(kmh(p.speed_mps))}</td>
-              <td className="num">{p.distance_m != null ? `${p.distance_m.toFixed(0)} m` : 'n/a'}</td>
-              <td className="num">{fmt(kmh(p.top_speed_mps), 1)}</td>
+              <td><i className="dot" style={{ background: TEAM_HEX[p.team] ?? TEAM_HEX[0] }} />{label(p)}{p.wearable && <Glyph g="vest" size={13} />}</td>
+              <td className="num now-col">{now != null && z ? <span className="now"><span className="now-bar" aria-hidden="true"><i style={{ width: `${Math.min(1, now / 32) * 100}%`, background: z.colour }} /></span>{now.toFixed(0)}</span> : ''}</td>
+              <td className="num">{p.distance_m != null ? `${p.distance_m.toFixed(0)} m` : ''}</td>
+              <td className="num">{ld.hsr_m != null ? Math.round(ld.hsr_m) : ''}</td>
+              <td className="num">{ld.sprints ? ld.sprints : ''}</td>
+              <td className="num">{ld.accel_efforts != null || ld.decel_efforts != null ? `${ld.accel_efforts ?? 0} / ${ld.decel_efforts ?? 0}` : ''}</td>
+              <td className="num">{p.top_speed_mps ? (p.top_speed_mps * 3.6).toFixed(1) : ''}</td>
               {anyVest && <td className="num">{p.wearable ? fmt(num(p.wearable_metrics?.hr)) : ''}</td>}
-            </tr>)}</tbody>
+            </tr>; })}</tbody>
           </table></div>}
       </section>
       {player ? <PlayerPanel p={player} team={teamName(player.team)} /> : <aside className="panel"><div className="empty"><Glyph g="run" size={28} />Pick a player for speed, distance and load</div></aside>}

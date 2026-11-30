@@ -305,24 +305,31 @@ async def _frame_pump(room: Room, ws: WebSocket) -> None:
 
 PHONE_PAGE = """<!doctype html><html lang="en"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<meta name="theme-color" content="#14201b"><title>Pitch camera</title>
+<meta name="theme-color" content="#f3efe5"><title>Pitch camera</title>
 <style>
-:root{--ink:#14201b;--paper:#f4f1ea;--ok:#2f7d4f;--warn:#c98a12;--bad:#b4442d}
-*{box-sizing:border-box}html,body{margin:0;height:100%;background:var(--ink);color:var(--paper);font:15px/1.4 system-ui,-apple-system,sans-serif}
-main{position:fixed;inset:0;display:grid;grid-template-rows:auto 1fr auto;padding:env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left)}
-header,footer{display:flex;align-items:center;gap:10px;padding:12px 16px;min-width:0}
-header b{font-weight:650;white-space:nowrap}.pill{margin-left:auto;padding:4px 10px;border-radius:999px;background:#ffffff1a;font-size:13px;max-width:70%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-.pill.ok{background:var(--ok)}.pill.warn{background:var(--warn);color:#1b1305}.pill.bad{background:var(--bad)}
-.stage{position:relative;min-height:0}video{width:100%;height:100%;object-fit:contain;background:#000;display:block}
-.note{position:absolute;inset:auto 16px 16px;margin:0;padding:12px 14px;border-radius:12px;background:#000a;text-align:center;font-size:14px}
+:root{--paper:#f3efe5;--paper-2:#e9e3d4;--sheet:#fbf9f4;--ink:#1b2320;--ink-3:#5f645e;--rule:#ddd5c4;--rule-2:#bdb39e;--ok:#2e7048;--warn:#8f5608;--bad:#b23a2e}
+*{box-sizing:border-box}html,body{margin:0;height:100%;background:var(--paper);color:var(--ink);font:15px/1.4 system-ui,-apple-system,"Segoe UI",sans-serif}
+main{position:fixed;inset:0;display:grid;grid-template-rows:auto 1fr auto;gap:10px;padding:env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left)}
+header,footer{display:flex;align-items:center;gap:10px;padding:10px 14px 0;min-width:0}
+header b{font-weight:700;white-space:nowrap;display:inline-flex;align-items:center;gap:8px}
+header b svg{color:var(--ok)}
+.pill{margin-left:auto;display:inline-flex;align-items:center;gap:7px;padding:5px 11px;border-radius:999px;background:var(--sheet);border:1px solid var(--rule);color:var(--ink-3);font-size:13px;font-weight:600;max-width:70%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.pill::before{content:"";flex:none;width:8px;height:8px;border-radius:50%;background:var(--rule-2)}
+.pill.ok{color:var(--ok);border-color:#b9d6c1;background:#eaf2ea}.pill.ok::before{background:var(--ok)}
+.pill.warn{color:var(--warn);border-color:#e3cfa6;background:#f8f0dd}.pill.warn::before{background:var(--warn)}
+.pill.bad{color:var(--bad);border-color:#e6bdb5;background:#f8e7e3}.pill.bad::before{background:var(--bad)}
+.stage{position:relative;min-height:0;margin:0 14px;border:1px solid var(--rule);border-radius:12px;overflow:hidden;background:var(--paper-2)}
+video{width:100%;height:100%;object-fit:contain;background:var(--paper-2);display:block}
+.note{position:absolute;inset:auto 12px 12px;margin:0;padding:12px 14px;border-radius:10px;background:var(--sheet);border:1px solid var(--rule);color:var(--ink);text-align:center;font-size:14px;box-shadow:0 2px 0 var(--rule)}
 .note:empty{display:none}
-footer{justify-content:space-between;font:13px ui-monospace,SFMono-Regular,Menlo,monospace;color:#cfd6cf}
+footer{justify-content:space-between;padding:0 14px 12px;font:13px ui-monospace,SFMono-Regular,Menlo,monospace;color:var(--ink-3)}
 #stats{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.btns{display:flex;gap:8px;flex:none}
-button{font:600 15px system-ui;border:0;border-radius:10px;padding:12px 18px;background:var(--paper);color:var(--ink);min-height:44px}
-button.ghost{background:#ffffff1f;color:var(--paper)}button.stop{background:var(--bad);color:#fff}
+button{font:600 15px system-ui,-apple-system,sans-serif;border:1px solid var(--ink);border-radius:10px;padding:12px 18px;background:var(--ink);color:var(--sheet);min-height:44px}
+button:disabled{opacity:.45}button:focus-visible{outline:2px solid var(--ok);outline-offset:2px}
+button.ghost{background:var(--sheet);border-color:var(--rule-2);color:var(--ink)}button.stop{background:var(--bad);border-color:var(--bad);color:#fff}
 @media (orientation:landscape){.note.tip{display:none}}
 </style></head><body><main>
-<header><b>Pitch camera</b><span id="state" class="pill" role="status">Ready</span></header>
+<header><b><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 7h3l2-2h8l2 2h3v12H3z"/><circle cx="12" cy="13" r="3.5"/></svg>Pitch camera</b><span id="state" class="pill" role="status">Ready</span></header>
 <div class="stage"><video id="v" autoplay muted playsinline></video>
 <p id="note" class="note tip">Turn the phone sideways and fix it high on a tripod with the whole pitch in view, then press Start.</p></div>
 <footer><span id="stats"></span><span class="btns"><button id="flip" class="ghost" type="button">Flip</button><button id="go" type="button">Start</button></span></footer>

@@ -15,7 +15,13 @@ TOKEN = "k" * 40
 def client(monkeypatch):
     monkeypatch.setattr(relay_module, "RELAY_TOKEN", TOKEN)
     relay_camera.ROOMS.rooms.clear()
-    return TestClient(relay_module.app)
+    # Entered as a context, the test client runs every websocket on one event
+    # loop, as the real server does. Otherwise each connection gets its own
+    # thread and loop, and the relay handing a message from the phone's socket
+    # to the laptop's crosses threads: about one run in fifteen lost the
+    # wake-up and hung until the 75 s idle timeout.
+    with TestClient(relay_module.app) as c:
+        yield c
 
 
 def _room(client):
@@ -155,3 +161,12 @@ def test_ice_servers_need_the_room_key_and_add_turn_when_configured(client, monk
     want = base64.b64encode(_hmac.new(b"s3cret", turn["username"].encode(), hashlib.sha1).digest()).decode()
     assert turn["credential"] == want                       # coturn use-auth-secret
     assert "s3cret" not in str(servers)
+
+
+def test_relay_status_page_is_plain_and_light(client):
+    html = client.get("/").text
+    assert "Match relay" in html and "Vest readings" in html
+    assert "bytes" not in html and "sequence" not in html and "X-Auth" not in html   # nothing technical
+    assert "#f3efe5" in html                                                          # the app's paper, not a dark page
+    phone = client.get("/cam").text
+    assert 'content="#f3efe5"' in phone
