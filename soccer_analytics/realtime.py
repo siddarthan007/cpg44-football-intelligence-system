@@ -52,6 +52,162 @@ from .sensors import FusionEngine, HeuristicInjuryModel, RecommendationEngine, S
 from .sensors.source import SensorSource
 
 
+class TimedFrameQueue:
+    """Frames in capture order, released a fixed delay after capture.
+
+    A playout delay as in live broadcast: holding each frame until ``delay_s``
+    after it was captured lets everything that belongs to that moment arrive
+    first (vest samples reach the laptop about a quarter of a second after
+    they are measured), and frames leave at their natural spacing, so motion
+    stays smooth. When the consumer cannot keep up and the backlog passes
+    ``max_backlog_s``, every second queued frame is dropped: the frame rate
+    halves evenly instead of jumping ahead in uneven steps."""
+
+    def __init__(self, delay_s: float = 0.45, max_backlog_s: float = 0.6, max_frames: int = 240):
+        self.delay_s, self.max_backlog_s, self.max_frames = delay_s, max_backlog_s, max_frames
+        self._q: deque = deque()
+        self._cv = threading.Condition()
+        self.dropped = 0
+        self.stride = 1
+        self.closed = False
+
+    def push(self, frame, captured: float) -> None:
+        with self._cv:
+            if self._q and captured <= self._q[-1][1]:
+                return                                   # out of order or repeated: skip
+            self._q.append((frame, captured))
+            while len(self._q) > self.max_frames:
+                self._q.popleft()
+                self.dropped += 1
+            self._cv.notify_all()
+
+    def pop(self, timeout: float = 2.0):
+        """(frame, capture time) once it is due, or None after ``timeout``.
+
+        When the consumer falls behind, frames are taken at a stride (every
+        2nd, 3rd...) that grows while the backlog exceeds ``max_backlog_s`` and
+        shrinks once it clears: the spacing between frames stays even. Frames
+        more than four backlog windows late are dropped outright (a stall)."""
+        end = time.time() + timeout
+        with self._cv:
+            while not self.closed:
+                now = time.time()
+                while self._q and now - self._q[0][1] - self.delay_s > 4 * self.max_backlog_s:
+                    self._q.popleft()
+                    self.dropped += 1
+                if self._q:
+                    late = now - self._q[0][1] - self.delay_s
+                    if late >= 0:
+                        if late > self.max_backlog_s:
+                            self.stride = min(self.stride + 1, 6)
+                        elif late < self.max_backlog_s / 4 and self.stride > 1:
+                            self.stride -= 1
+                        item = self._q.popleft()
+                        for _ in range(min(self.stride - 1, len(self._q))):
+                            self._q.popleft()
+                            self.dropped += 1
+                        return item
+                    wait = -late
+                else:
+                    wait = end - now
+                wait = min(wait, end - now)
+                if wait <= 0:
+                    return None
+                self._cv.wait(wait)
+            return None
+
+    def close(self) -> None:
+        with self._cv:
+            self.closed = True
+            self._cv.notify_all()
+
+
+class TimedStreamCapture:
+    """MJPEG from the local API (a paired phone), with each frame's capture
+    time read from its X-Capture-Time header, played out through a
+    TimedFrameQueue. ``last_frame_epoch`` is then the moment the frame was
+    taken, the clock vest samples are mapped to."""
+
+    def __init__(self, url: str, delay_s: Optional[float] = None):
+        self.url = url
+        self.queue = TimedFrameQueue(delay_s if delay_s is not None else float(os.environ.get("CPG44_PLAYOUT_DELAY_S", "0.45")))
+        self._shape = None
+        self.last_frame_epoch = 0.0
+        self.last_frame_mono = 0.0
+        self.overwritten_frames = 0
+        self.stalled = False
+        self._running = True
+        self._thread = threading.Thread(target=self._read_loop, daemon=True)
+        self._thread.start()
+        first = self.queue.pop(timeout=30.0)
+        if first is None:
+            self.release()
+            raise RuntimeError(f"no frames from {url} within 30 s")
+        self._pending = first
+
+    def _read_loop(self) -> None:
+        import httpx
+        while self._running:
+            try:
+                with httpx.stream("GET", self.url, timeout=httpx.Timeout(10.0, read=30.0)) as r:
+                    buf = b""
+                    for chunk in r.iter_bytes():
+                        if not self._running:
+                            return
+                        buf += chunk
+                        while True:
+                            head_end = buf.find(b"\r\n\r\n")
+                            if head_end < 0:
+                                break
+                            head = buf[:head_end].decode("latin-1", "replace")
+                            length = captured = None
+                            for line in head.split("\r\n"):
+                                k, _, v = line.partition(":")
+                                if k.strip().lower() == "content-length":
+                                    length = int(v)
+                                elif k.strip().lower() == "x-capture-time":
+                                    captured = float(v)
+                            if length is None:
+                                buf = buf[head_end + 4:]
+                                continue
+                            if len(buf) < head_end + 4 + length:
+                                break
+                            jpeg = buf[head_end + 4:head_end + 4 + length]
+                            buf = buf[head_end + 4 + length:]
+                            frame = cv2.imdecode(np.frombuffer(jpeg, np.uint8), cv2.IMREAD_COLOR)
+                            if frame is not None:
+                                self._shape = frame.shape
+                                self.stalled = False
+                                self.queue.push(frame, captured or time.time())
+            except Exception:
+                self.stalled = True
+                time.sleep(1.0)
+
+    def isOpened(self) -> bool:
+        return self._running
+
+    def get(self, prop: int) -> float:
+        if prop == cv2.CAP_PROP_FRAME_WIDTH:
+            return float(self._shape[1]) if self._shape else 0.0
+        if prop == cv2.CAP_PROP_FRAME_HEIGHT:
+            return float(self._shape[0]) if self._shape else 0.0
+        return 0.0
+
+    def read(self):
+        item, self._pending = (self._pending, None) if self._pending is not None else (self.queue.pop(), None)
+        if item is None:
+            return False, None
+        frame, captured = item
+        self.last_frame_epoch = captured
+        self.last_frame_mono = time.monotonic() - (time.time() - captured)   # same instant, monotonic clock
+        self.overwritten_frames = self.queue.dropped
+        return True, frame
+
+    def release(self) -> None:
+        self._running = False
+        self.queue.close()
+
+
 class LatestFrameCapture:
     """Camera reader that keeps one frame so slow inference cannot build latency.
 
@@ -338,6 +494,9 @@ class RealtimePipeline:
         if isinstance(video, str) and video.startswith("phone://"):
             from .phone_camera import PhoneCamera
             cap = PhoneCamera(video)
+        elif isinstance(video, str) and video.startswith(("http://127.0.0.1:", "http://localhost:")) and "/mjpeg" in video:
+            # a paired phone through the local API: capture-timed and played out evenly
+            cap = TimedStreamCapture(video)
         else:
             cap = cv2.VideoCapture(video) if file_playback else LatestFrameCapture(video)
         self._capture = cap
@@ -417,6 +576,7 @@ class RealtimePipeline:
         last_capture_time = None
         fps_disp = 0.0
         frame_time = None
+        self._timing: deque = deque(maxlen=200)    # (capture-to-processed s, capture time)
         injuries, recs = [], []
         paused = False
         while True:
@@ -686,8 +846,16 @@ class RealtimePipeline:
                 frame_time = step if frame_time is None else 0.9 * frame_time + 0.1 * step
                 fps_disp = 1.0 / frame_time
                 t_prev = now
+                if vt is not None and not file_playback:
+                    self._timing.append((now - vt, capture_time))
                 if fi % 100 == 0:
-                    print(f"[realtime] {fi} frames, {fps_disp:.1f} FPS")
+                    extra = ""
+                    if len(self._timing) > 20:
+                        late = np.array([x[0] for x in self._timing]) * 1000
+                        gaps = np.diff([x[1] for x in self._timing]) * 1000
+                        extra = (f", capture to processed {np.median(late):.0f} ms (p90 {np.percentile(late, 90):.0f}),"
+                                 f" frame spacing {np.median(gaps):.0f} +/- {np.std(gaps):.0f} ms")
+                    print(f"[realtime] {fi} frames, {fps_disp:.1f} FPS{extra}", flush=True)
             else:
                 key = self.dash.wait()
 

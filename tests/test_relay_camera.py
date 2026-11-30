@@ -15,7 +15,13 @@ TOKEN = "k" * 40
 def client(monkeypatch):
     monkeypatch.setattr(relay_module, "RELAY_TOKEN", TOKEN)
     relay_camera.ROOMS.rooms.clear()
-    return TestClient(relay_module.app)
+    # Entered as a context, the test client runs every websocket on one event
+    # loop, as the real server does. Otherwise each connection gets its own
+    # thread and loop, and the relay handing a message from the phone's socket
+    # to the laptop's crosses threads: about one run in fifteen lost the
+    # wake-up and hung until the 75 s idle timeout.
+    with TestClient(relay_module.app) as c:
+        yield c
 
 
 def _room(client):

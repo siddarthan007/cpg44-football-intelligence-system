@@ -164,8 +164,18 @@ class PhoneCamera:
                 "age_s": age, "ended": self.ended, "error": self.error, "phone_stats": self.phone_stats}
 
     # ---------------------------------------------------------------- internals
+    def latency_s(self) -> float:
+        """Capture-to-arrival estimate: half the measured round trip (network),
+        plus about 50 ms for the phone's encoder and our decoder. The relay
+        fallback adds a JPEG encode and two internet hops."""
+        rtt = self.phone_stats.get("rtt_ms")
+        one_way = (rtt / 2000.0) if isinstance(rtt, (int, float)) and 0 < rtt < 2000 else 0.06
+        return one_way + (0.05 if self.mode != "relay" else 0.12)
+
     def _push(self, img: np.ndarray, mode: str) -> None:
-        now = time.time()
+        # stamped with the estimated capture time, the clock the vest samples
+        # are mapped to, so video and vest line up by when things happened
+        now = time.time() - self.latency_s()
         with self._cond:
             if self.last_frame_epoch:
                 gap = now - self.last_frame_epoch

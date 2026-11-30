@@ -1111,8 +1111,11 @@ def create_app() -> FastAPI:
         path = CAMERA_FRAME_DIR / f"{camera_id}.jpg"
         width = max(0, min(w, 1920))
 
-        def part(image: bytes) -> bytes:
-            return (b"--frame\r\nContent-Type: image/jpeg\r\n"
+        def part(image: bytes, captured: Optional[float] = None) -> bytes:
+            # X-Capture-Time: when the camera took the frame (epoch seconds), so
+            # the tracker can line video up with vest samples by capture time
+            stamp = f"X-Capture-Time: {captured:.4f}\r\n" if captured else ""
+            return (b"--frame\r\nContent-Type: image/jpeg\r\n" + stamp.encode("ascii")
                     + f"Content-Length: {len(image)}\r\n\r\n".encode("ascii") + image + b"\r\n")
 
         async def frames():
@@ -1124,7 +1127,7 @@ def create_app() -> FastAPI:
                         hit = await run_in_threadpool(PHONES.jpeg, camera_id, width)
                         if hit is not None:
                             last = hit[0]
-                            yield part(hit[1])
+                            yield part(hit[1], hit[2])
                 else:
                     try:
                         version = path.stat().st_mtime_ns
