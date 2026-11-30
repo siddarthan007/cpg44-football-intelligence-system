@@ -18,7 +18,6 @@ const GAP_S = 0.5;          // longer gaps (player out of view) are not bridged
 
 const G = 9.81;
 const KT = 1.29;                 // terrain constant for grass (di Prampero)
-const MASS = 75;                 // kg, a typical outfield player, for energy
 const HIGH_POWER = 20;           // W/kg: high metabolic power (Osgnach et al. 2010)
 const ACTIVE = 2.0;              // m/s: above walking pace counts as working
 
@@ -47,7 +46,8 @@ export interface Physical {
   trace: [number, number][];     // (time s, km/h), smoothed
   zoneTime: number[];            // s in each zone
   power: number;                 // W/kg, average metabolic power
-  energy: number;                // kcal at 75 kg
+  energyJkg: number;             // J/kg: metabolic energy, independent of body mass
+  energy: number;                // kcal at the player's body mass
   explosive: number;             // efforts at 20 W/kg or more, held a second
   maxAccel: number;              // m/s²
   maxDecel: number;              // m/s², as a positive number
@@ -109,7 +109,12 @@ function efforts(on: boolean[], t: number[], minS: number): number {
   return n;
 }
 
-export function physicalReport(a: Analysis): PhysicalReport {
+/** Body mass used to turn energy per kg into kcal: a vest wearer's own weight
+    where the coach entered it, otherwise the squad figure the coach can change. */
+export const SQUAD_MASS_KG = 75;      // a typical adult outfield player
+export type MassOf = (id: number) => number;
+
+export function physicalReport(a: Analysis, massOf: MassOf = () => SQUAD_MASS_KG): PhysicalReport {
   const frames = a.timeline.frames;
   const byId = new Map<number, { team: number; t: number[]; x: number[]; y: number[] }>();
   for (const f of frames) for (const p of f.p) {
@@ -170,7 +175,7 @@ export function physicalReport(a: Analysis): PhysicalReport {
     players.push({
       zoneTime, blocks,
       power: powerT > 0 ? energyJ / powerT : 0,
-      energy: (energyJ * MASS) / 4184,
+      energyJkg: energyJ, energy: (energyJ * massOf(id)) / 4184,
       explosive: efforts(hot, t, EFFORT_S),
       maxAccel: Math.max(0, ...acc),
       maxDecel: Math.max(0, ...acc.map(x => -x)),

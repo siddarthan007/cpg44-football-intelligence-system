@@ -2,14 +2,15 @@
 
 Pitch control follows the time-to-intercept idea of Spearman (2018, "Beyond
 Expected Goals") and Fernández & Bornn (2018, "Wide Open Spaces"): a player
-reaches a point after a reaction time plus the travel time from where his
-current velocity carries him, at a maximum running speed; control at that
+reaches a point after a reaction time plus the travel time from where their
+current velocity carries them, at a maximum running speed; control at that
 point is a logistic function of the difference between the two teams'
 earliest arrivals. Parameters are the published defaults (reaction 0.7 s,
 max speed 5 m/s for the model, temporal uncertainty 0.45 s).
 
 Pass options for the ball carrier combine
-  P(arrive) = P(no opponent intercepts the ball in flight)
+  P(arrive) = P(the pass is struck well enough, falling with its length)
+              x P(no opponent intercepts the ball in flight)
               x P(team controls the target point)
 where an opponent can intercept when he reaches some point on the lane
 before the ball does (ball speed ~15 m/s along the ground), and
@@ -32,6 +33,15 @@ REACTION_S = 0.7
 VMAX = 5.0          # m/s, model running speed (Spearman uses ~5 m/s)
 SIGMA_T = 0.45      # s, temporal uncertainty of arrival
 BALL_SPEED = 15.0   # m/s, typical ground pass
+# Even an unopposed pass can go astray: completion in professional football falls
+# from about nine in ten for short passes to about six in ten past 40 m. This is
+# the chance the pass itself is good enough, before any defender is involved.
+EXEC_BEST, EXEC_PER_M, EXEC_FLOOR = 0.96, 0.008, 0.55
+
+
+def execution(dist: float) -> float:
+    """Chance an unopposed pass of this length is struck well enough to arrive."""
+    return float(np.clip(EXEC_BEST - EXEC_PER_M * dist, EXEC_FLOOR, EXEC_BEST))
 
 
 def arrival_times(players: np.ndarray, vels: np.ndarray, pts: np.ndarray) -> np.ndarray:
@@ -124,7 +134,7 @@ def pass_options(carrier: Tuple[float, float], teammates: Dict[int, Tuple[float,
         pc = control_probability(arrival_times(att_xy, att_v, np.array([[rx, ry]])),
                                  arrival_times(opp[:, :2], opp[:, 2:], np.array([[rx, ry]])) if len(opp)
                                  else np.full((1, 1), np.inf))[0]
-        p = float(np.clip(p_safe_lane * pc, 0.0, 1.0))
+        p = float(np.clip(execution(dist) * p_safe_lane * pc, 0.0, 1.0))
         value = threat(rx, ry, goal_x, width, goal_w) - t0
         loss = 0.04 + 0.08 * max(0.0, 1 - abs(goal_x - cx) / length)   # a turnover nearer our goal costs more
         out.append(PassOption(int(pid), round(rx, 2), round(ry, 2), round(p, 3), round(value, 4),

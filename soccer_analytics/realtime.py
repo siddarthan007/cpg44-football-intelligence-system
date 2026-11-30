@@ -40,6 +40,7 @@ from .profiling import StageProfiler
 from .readiness import ReadinessEngine
 from .coach_engine import CoachEngine, Sample as CoachSample, VestSeries
 from .pass_prediction import pass_options
+from .sensors import wearer
 from .reid import ReIDManager
 from .shots import ShotDetector
 from .substitution import SubstitutionAdvisor
@@ -784,6 +785,12 @@ class RealtimePipeline:
                             self.fusion.sync.bind(tid, pid)
                             m = self.associator.last[pid]
                             self.vest_links[pid] = {"track": tid, "score": m.score, "margin": m.margin, "lag_s": m.lag_s}
+                            prof = wearer.load(pid)
+                            if prof.get("mass_kg"):     # the wearer's own weight for their energy
+                                self.fusion.load.set_mass(tid, float(prof["mass_kg"]))
+                            hr_max, _ = wearer.hr_max(prof)
+                            if hr_max:                  # and their own maximum for training load
+                                self.fusion.load.set_hr_max(tid, hr_max)
                             print(f"[vest] vest {pid} is worn by track {tid} (r={m.score:.2f}, clock lag {m.lag_s:+.1f} s)", flush=True)
                 if self.metric:
                     self.fusion.step(dt, vt, vision_state)

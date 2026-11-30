@@ -1,7 +1,8 @@
-import { useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useState } from 'react';
 import type { Analysis } from '../lib/analysis';
 import { TEAM_HEX, clock } from '../lib/analysis';
-import { ZONES, physicalReport, teamTotals, type Physical } from '../lib/physical';
+import { SQUAD_MASS_KG, ZONES, physicalReport, teamTotals, type Physical } from '../lib/physical';
+import { apiUrl } from '../lib/api';
 import { Glyph } from './Glyph';
 import { PlayerReport } from './PlayerReport';
 
@@ -16,6 +17,7 @@ const COLS: { key: SortKey; label: string; title: string }[] = [
   { key: 'top', label: 'Top', title: 'Top speed, km/h' },
 ];
 
+const MASS_KEY = 'cpg44.squadMassKg';
 const km = (m: number) => (m >= 1000 ? `${(m / 1000).toFixed(2)} km` : `${Math.round(m)} m`);
 
 function ZoneBar({ p, max }: { p: Physical; max: number }) {
@@ -61,11 +63,44 @@ function SpeedTrace({ p, duration }: { p: Physical; duration: number }) {
 export function PhysicalView({ analysis, selected, onSelect, children }: {
   analysis: Analysis; selected: number | null; onSelect: (id: number) => void; children?: React.ReactNode;
 }) {
-  const report = useMemo(() => physicalReport(analysis), [analysis]);
+  const meta = useMemo(() => new Map(analysis.players.map(p => [p.id, p])), [analysis]);
+  // energy in kcal needs body mass: a vest wearer's own weight, else the squad figure
+  const [squadMass, setSquadMass] = useState(() => {
+    try { const v = Number(localStorage.getItem(MASS_KEY)); return v >= 30 && v <= 150 ? v : SQUAD_MASS_KG; } catch { return SQUAD_MASS_KG; }
+  });
+  const [massText, setMassText] = useState(String(squadMass));
+  // our squad's weights: by vest, or by shirt number when the side is our squad
+  const [squad, setSquad] = useState<{ team_name: string; players: { number: number | null; vest: number | null; mass_kg?: number }[] }>();
+  useEffect(() => {
+    let live = true;
+    fetch(apiUrl('/api/v1/squad')).then(r => r.ok ? r.json() : undefined).then(s => {
+      if (!live || !s) return;
+      setSquad(s);
+      // with no figure chosen here yet, the squad's own average weight is the better guess
+      const kg = (s.players as { mass_kg?: number }[]).map(p => p.mass_kg ?? 0).filter(v => v > 0);
+      let chosen = false;
+      try { chosen = localStorage.getItem(MASS_KEY) != null; } catch { /* private window */ }
+      if (kg.length && !chosen) { const avg = Math.round((kg.reduce((a, b) => a + b, 0) / kg.length) * 2) / 2; setSquadMass(avg); setMassText(String(avg)); }
+    }).catch(() => undefined);
+    return () => { live = false; };
+  }, []);
+  const ownMass = useMemo(() => {
+    const out = new Map<number, number>();
+    if (!squad?.players.length) return out;
+    const ours = squad.team_name.trim().toLowerCase();
+    for (const p of analysis.players) {
+      const side = analysis.teams[String(p.team) as '1' | '2']?.name?.trim().toLowerCase();
+      const row = squad.players.find(r => r.mass_kg && ((p.vest != null && r.vest === p.vest) || (ours && side === ours && p.number != null && r.number === p.number)));
+      if (row?.mass_kg) out.set(p.id, row.mass_kg);
+    }
+    return out;
+  }, [squad, analysis]);
+  const massOf = useCallback((id: number) => ownMass.get(id) ?? squadMass, [ownMass, squadMass]);
+  const report = useMemo(() => physicalReport(analysis, massOf), [analysis, massOf]);
   const [team, setTeam] = useState<0 | 1 | 2>(0);
   const [sort, setSort] = useState<SortKey>('distance');
   const [compare, setCompare] = useState<number | null>(null);
-  const meta = useMemo(() => new Map(analysis.players.map(p => [p.id, p])), [analysis]);
+  const weighed = ownMass.size;
   const name = (t: number) => analysis.teams[String(t) as '1' | '2']?.name ?? `Team ${t}`;
   const rows = report.players
     .filter(p => (team === 0 || p.team === team) && meta.has(p.id))
@@ -104,6 +139,10 @@ export function PhysicalView({ analysis, selected, onSelect, children }: {
         <td className="num">{Math.round(s.highSpeed)} m</td><td className="num">{s.sprints}</td><td className="num">{s.explosive}</td>
         <td className="num">{s.accels} / {s.decels}</td><td className="num">{Math.round(s.energy)} kcal</td><td className="num">{s.top.toFixed(1)} km/h</td></tr>)}</tbody>
     </table></div>
+    <p className="mass-note">Energy uses
+      <label><input type="number" min={30} max={150} step={0.5} inputMode="decimal" value={massText} aria-label="Squad body mass in kg"
+        onChange={e => { setMassText(e.target.value); const v = Number(e.target.value); if (v >= 30 && v <= 150) { setSquadMass(v); try { localStorage.setItem(MASS_KEY, String(v)); } catch { /* private window */ } } }} /> kg</label>
+      body mass{weighed ? `, and their own weight from the squad for ${weighed === 1 ? 'one player' : `${weighed} players`}` : ''}.</p>
 
     <div className="physical-body">
       <section className="squad" aria-label="Players">

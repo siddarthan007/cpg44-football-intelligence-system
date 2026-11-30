@@ -447,6 +447,7 @@ def test_hardware_chain_end_to_end():
     from soccer_analytics.substitution import SubstitutionAdvisor
     sync = SensorVideoSync(); sync.bind(3, 7)          # vision track 3 = player 7
     fe = FusionEngine(sync)
+    fe.load.set_hr_max(3, 190)                         # wearer aged 25: 208 - 0.7 x 25
     adv = SubstitutionAdvisor(min_minutes=0.5, min_snapshots=5)   # 60 s test clip
     inj = HeuristicInjuryModel()
     for i in range(1500):                              # 60 s @ 25 fps

@@ -5,7 +5,7 @@
   "metric": true,
   "provenance": {
     "kind": "vision_analysis",
-    "generated_at": 1795098755.786963,
+    "generated_at": 1796049555.3076406,
     "detector_weights": "runs/detect/soccernet/weights/best.pt",
     "wearable_source": "none",
     "synthetic_telemetry": false,

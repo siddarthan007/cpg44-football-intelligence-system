@@ -9,12 +9,17 @@ type Status = {
   rates_hz?: Record<string, number>; expected_hz?: Record<string, number | null | undefined>;
   clock_offset?: { offset_ms: number; uncertainty_ms: number; samples: number } | null;
   battery?: { pct: number; volts: number | null; minutes_left: number | null; level: string } | null;
-  gps?: { fix?: boolean; sat?: number; hdop?: number; filtered?: { speed_mps: number; distance_m: number; pos_sigma_m: number } };
+  gps?: { fix?: boolean; sat?: number; hdop?: number; filtered?: { speed_mps: number; distance_m: number; pos_sigma_m: number }; load?: GpsLoad | null };
+  player_id?: number | null;
+  wearer?: Wearer;
   imu?: { accel_cal_poses?: number; accel_calibrated?: boolean; player_load?: number; player_load_per_min?: number | null; stationary?: boolean; impacts?: number; peak_g?: number };
-  heart_zones?: { seconds: number[]; trimp: number } | null;
+  heart_zones?: Zones | null;
   parts?: { imu?: boolean | null; magnetometer?: boolean | null; ecg?: boolean | null; gnss?: boolean | null };
   heart?: { bpm?: number | null; steady_bpm?: number | null; rmssd_ms?: number | null; quality?: number | null; reason?: string | null; electrodes?: 'on' | 'off' | null; glitches?: number | null };
 };
+type Zones = { seconds: number[] | null; trimp: number | null; hr_max: number | null; hr_max_from: 'tested' | 'age' | 'unknown'; recorded_s: number };
+type GpsLoad = { high_speed_m: number; sprints: number; top_kmh: number; max_decel: number; energy_jkg: number; energy_kcal: number | null };
+type Wearer = { name?: string; number?: number | null; mass_kg?: number; age?: number; hr_max?: number };
 type Trace = { ok: boolean; fs?: number; values?: number[]; range?: [number, number]; beats?: number[]; lead_off?: boolean; glitches?: number; no_heartbeat?: boolean; rest_v?: number | null };
 
 const DESIGN = { imu: 50, ecg: 5, gps: 5 };
@@ -69,16 +74,34 @@ const HR_ZONES = [
   { label: '80-90%', colour: '#ab3d70' }, { label: '90-100%', colour: '#74184a' },
 ];
 
-/** Time in each heart-rate zone (share of maximum) as one bar, with training load. */
-function ZoneTime({ z }: { z?: { seconds: number[]; trimp: number } | null }) {
-  const total = z ? z.seconds.reduce((a, b) => a + b, 0) : 0;
-  if (!z || total < 1) return <><b className="num none">--</b><span>builds once the heart rate is read</span></>;
+/** Time in each heart-rate zone (share of the wearer's maximum) as one bar, with training load. */
+function ZoneTime({ z }: { z?: Zones | null }) {
+  if (!z || z.recorded_s < 1) return <><b className="num none">--</b><span>builds once the heart rate is read</span></>;
+  if (!z.seconds || z.trimp == null) return <><b className="num none">--</b>
+    <span>{Math.round(z.recorded_s / 60)} min of heart rate recorded. Add the wearer's age in the squad to place it in zones.</span></>;
+  const s = z.seconds;
   return <div className="hr-zones">
-    <div className="hz-bar" role="img" aria-label={HR_ZONES.map((h, i) => `${h.label} of maximum: ${Math.round(z.seconds[i])} s`).join(', ')}>
-      {z.seconds.map((v, i) => v > 0 && <i key={i} style={{ flexGrow: v, background: HR_ZONES[i].colour }} title={`${HR_ZONES[i].label}: ${Math.round(v)} s`} />)}
+    <div className="hz-bar" role="img" aria-label={HR_ZONES.map((h, i) => `${h.label} of maximum: ${Math.round(s[i])} s`).join(', ')}>
+      {s.map((v, i) => v > 0 && <i key={i} style={{ flexGrow: v, background: HR_ZONES[i].colour }} title={`${HR_ZONES[i].label}: ${Math.round(v)} s`} />)}
     </div>
-    <div className="hz-legend">{HR_ZONES.map((h, i) => <span key={h.label}><i style={{ background: h.colour }} />{h.label}<b className="num">{Math.round(z.seconds[i] / 60)}′</b></span>)}</div>
-    <span>Training load {z.trimp.toFixed(0)} (zone minutes weighted 1 to 5)</span>
+    <div className="hz-legend">{HR_ZONES.map((h, i) => <span key={h.label}><i style={{ background: h.colour }} />{h.label}<b className="num">{Math.round(s[i] / 60)}′</b></span>)}</div>
+    <span>Training load {z.trimp.toFixed(0)}, of a maximum of {z.hr_max} bpm {z.hr_max_from === 'tested' ? 'from a test' : 'for their age'}</span>
+  </div>;
+}
+
+/** Who wears the vest, from the squad list. Weight turns energy into kcal; age (or a tested maximum) sets the heart zones. */
+function WearerCard({ vest, w }: { vest: number; w?: Wearer }) {
+  if (!w?.name) return <p className="wearer-none">Nobody in the squad has vest {vest} yet. <Link to="/squad">Give it to a player</Link> to use
+    their weight for energy and their age for heart-rate zones.</p>;
+  const missing = [!w.mass_kg && 'weight', !w.age && !w.hr_max && 'age'].filter(Boolean);
+  return <div className="wearer">
+    <div className="wearer-who"><b>{w.name}</b>{w.number != null && <span className="num">#{w.number}</span>}</div>
+    <dl>
+      <div><dt>Weight</dt><dd className="num">{w.mass_kg ? `${w.mass_kg} kg` : '--'}</dd></div>
+      <div><dt>Age</dt><dd className="num">{w.age ?? '--'}</dd></div>
+      <div><dt>Maximum heart rate</dt><dd className="num">{w.hr_max ? `${w.hr_max} bpm, tested` : w.age ? `${Math.round(208 - 0.7 * w.age)} bpm, from age` : '--'}</dd></div>
+    </dl>
+    <Link className="btn ghost small" to="/squad">{missing.length ? `Add ${missing.join(' and ')}` : 'Edit in squad'}</Link>
   </div>;
 }
 
@@ -162,13 +185,21 @@ export const WearablePage = () => {
         <div className="lb-item"><small>Impacts</small>
           <b className="num">{s.imu?.impacts ?? 0}</b>
           <span>{s.imu?.peak_g ? `hardest ${s.imu.peak_g.toFixed(1)} g` : 'jolts of 5 g or more'}</span></div>
-        <div className="lb-item wide"><small>Heart-rate zones</small>
-          <ZoneTime z={s.heart_zones} />
-        </div>
         <div className="lb-item"><small>Speed and distance</small>
           {s.gps?.filtered ? <><b className="num">{(s.gps.filtered.speed_mps * 3.6).toFixed(1)}<i> km/h</i></b>
             <span>{Math.round(s.gps.filtered.distance_m)} m, {s.gps.sat ?? 0} satellites</span></>
             : <><b className="num none">--</b><span>{s.parts?.gnss === false ? 'GPS not available' : 'GPS searching for satellites'}</span></>}</div>
+        {s.gps?.load && s.gps.filtered && <>
+          <div className="lb-item"><small>High-speed running</small>
+            <b className="num">{s.gps.load.high_speed_m}<i> m</i></b>
+            <span>{s.gps.load.sprints ? `${s.gps.load.sprints} ${s.gps.load.sprints === 1 ? 'sprint' : 'sprints'}, top ${s.gps.load.top_kmh} km/h` : `top ${s.gps.load.top_kmh} km/h`}</span></div>
+          <div className="lb-item"><small>Energy</small>
+            {s.gps.load.energy_kcal != null ? <b className="num">{s.gps.load.energy_kcal}<i> kcal</i></b> : <b className="num">{(s.gps.load.energy_jkg / 1000).toFixed(1)}<i> kJ/kg</i></b>}
+            <span>{s.gps.load.energy_kcal != null ? `hardest braking ${s.gps.load.max_decel} m/s²` : "add the wearer's weight for kcal"}</span></div>
+        </>}
+        <div className="lb-item wide"><small>Heart-rate zones</small>
+          <ZoneTime z={s.heart_zones} />
+        </div>
       </div>
     </section>}
 
@@ -192,6 +223,10 @@ export const WearablePage = () => {
           <div><b>Accelerometer</b><span>{s.accel_scale_calibrated ? 'Offset and scale fitted from resting poses.' : `Rest the pod still on each of its six faces for two seconds. ${poses} of 6 poses so far.`}</span>
             {!s.accel_scale_calibrated && <div className="poses" aria-hidden="true">{Array.from({ length: 6 }, (_, k) => <i key={k} className={k < poses ? 'got' : ''} />)}</div>}</div></div>
       </div>
+    </section>
+    <section className="panel" aria-label="Wearer">
+      <div className="panel-head"><h2>Wearer</h2><span className="muted">vest {s.player_id ?? 1}</span></div>
+      <WearerCard vest={s.player_id ?? 1} w={s.wearer} />
     </section>
     </div>
     <p className="muted" style={{ fontSize: 12 }}>Coaching measurements, not medical readings.</p>

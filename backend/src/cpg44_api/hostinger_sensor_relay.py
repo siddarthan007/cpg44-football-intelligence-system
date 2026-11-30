@@ -663,24 +663,53 @@ async def websocket_sensors(
         RELAY.unsubscribe(ws)
 
 
+def _ago(seconds: Optional[float]) -> str:
+    if seconds is None:
+        return "not yet"
+    if seconds < 5:
+        return "just now"
+    if seconds < 90:
+        return f"{seconds:.0f} s ago"
+    if seconds < 5400:
+        return f"{seconds / 60:.0f} min ago"
+    return f"{seconds / 3600:.0f} h ago"
+
+
 @app.get("/", response_class=HTMLResponse, include_in_schema=False)
 async def status_page():
-    cache = RELAY.cache_status()
+    with RELAY._lock:
+        last = RELAY.history[-1][0] if RELAY.history else None
+        vests = len({env.player_id for env, *_ in RELAY.history})
+    since = None if last is None else max(0.0, time.time() - last.relay_received_ns / 1e9)
+    live = since is not None and since < 10
+    from cpg44_api.relay_camera import ROOMS
+    cams = sum(1 for r in ROOMS.rooms.values() if "phone" in r.peers)
+    up_h = (time.time() - RELAY.started_at) / 3600
+    row = lambda label, value, tone="": f'<div class="row"><span>{label}</span><b class="{tone}">{value}</b></div>'
     return f"""<!doctype html><html lang="en"><head><meta charset="utf-8">
-    <meta name="viewport" content="width=device-width,initial-scale=1">
-    <title>CPG44 telemetry relay</title><style>
-    body{{margin:0;background:#f4f5f1;color:#17211d;font:16px/1.5 system-ui;padding:32px}}
-    main{{max-width:720px;margin:auto;background:white;border:1px solid #d8ded9;border-radius:8px;padding:28px}}
-    h1{{font:600 32px Georgia,serif;margin:0 0 8px}}dl{{display:grid;grid-template-columns:1fr 1fr;gap:8px}}
-    dt,dd{{margin:0;padding:8px 0;border-bottom:1px solid #e7ebe8}}dd{{text-align:right;font-variant-numeric:tabular-nums}}
-    code{{background:#edf0ed;padding:2px 5px;border-radius:3px}}</style></head><body><main>
-    <h1>CPG44 telemetry relay</h1>
-    <p>Authenticated, memory-only replay service. Sensor processing remains on the field PC.</p>
-    <dl><dt>Cached observations</dt><dd>{cache['items']}</dd>
-    <dt>Cache used</dt><dd>{cache['bytes']} / {cache['max_bytes']} bytes</dd>
-    <dt>Latest relay sequence</dt><dd>{cache['latest_seq']}</dd>
-    <dt>Connected subscribers</dt><dd>{len(RELAY.ws_clients)}</dd></dl>
-    <p>Public status: <code>/health</code>. Measurement routes require <code>X-Auth</code>.</p>
+    <meta name="viewport" content="width=device-width,initial-scale=1"><meta name="theme-color" content="#f3efe5">
+    <title>Match relay</title><style>
+    :root{{--paper:#f3efe5;--sheet:#fbf9f4;--ink:#1b2320;--ink-3:#5f645e;--rule:#ddd5c4;--ok:#2e7048;--quiet:#8f5608}}
+    *{{box-sizing:border-box}}body{{margin:0;background:var(--paper);color:var(--ink);font:15px/1.5 system-ui,-apple-system,"Segoe UI",sans-serif;padding:40px 16px}}
+    main{{max-width:520px;margin:auto}}
+    h1{{font-size:22px;font-weight:700;margin:0 0 4px;display:flex;align-items:center;gap:10px}}
+    h1 i{{width:10px;height:10px;border-radius:50%;background:{'var(--ok)' if live else 'var(--quiet)'}}}
+    p{{margin:0 0 20px;color:var(--ink-3)}}
+    .card{{background:var(--sheet);border:1px solid var(--rule);border-radius:10px;padding:4px 18px}}
+    .row{{display:flex;justify-content:space-between;gap:16px;padding:12px 0;border-bottom:1px solid var(--rule)}}.row:last-child{{border-bottom:0}}
+    .row span{{color:var(--ink-3)}}.row b{{font-weight:600;font-variant-numeric:tabular-nums}}.ok{{color:var(--ok)}}.quiet{{color:var(--quiet)}}
+    small{{display:block;margin-top:14px;color:var(--ink-3);font-size:12.5px}}</style></head><body><main>
+    <h1><i></i>Match relay</h1>
+    <p>Carries vest readings and the phone camera from the pitch to the coach's laptop.</p>
+    <div class="card">
+    {row("Vest readings", "arriving" if live else "quiet", "ok" if live else "quiet")}
+    {row("Last reading", _ago(since))}
+    {row("Vests heard", vests)}
+    {row("Phone cameras streaming", cams)}
+    {row("Laptops connected", len(RELAY.ws_clients))}
+    {row("Running for", f"{up_h:.0f} h" if up_h >= 1 else f"{up_h * 60:.0f} min")}
+    </div>
+    <small>Readings are held in memory for a short replay and never written to disk.</small>
     </main></body></html>"""
 
 

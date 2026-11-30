@@ -118,7 +118,6 @@ class _Acc:
 # 80-90 and 90-100 % of maximum heart rate weighted 1 to 5. Without a measured
 # maximum, 200 bpm (a typical value for players around 20) is used, raised to
 # the highest valid ECG reading seen.
-HR_MAX_DEFAULT = 200.0
 
 
 def trimp_weight(hr: float, hr_max: float) -> int:
@@ -135,6 +134,7 @@ class LoadEngine:
         self._acc: Dict[int, _Acc] = defaultdict(_Acc)
         self._history: Dict[int, List[float]] = {}
         self._mass_of: Dict[int, float] = {}
+        self._hr_max_of: Dict[int, float] = {}        # the wearer's tested or age-based maximum
 
     def reset(self) -> None:
         """Start a new session (a looping clip's next pass): no carried-over load."""
@@ -142,6 +142,10 @@ class LoadEngine:
 
     def set_mass(self, player_id: int, kg: float):
         self._mass_of[player_id] = kg
+
+    def set_hr_max(self, player_id: int, bpm: float):
+        """Training load needs the wearer's own maximum; without it none is counted."""
+        self._hr_max_of[player_id] = float(bpm)
 
     def set_history(self, player_id: int, past_session_loads: List[float]):
         self._history[int(player_id)] = list(past_session_loads)
@@ -238,7 +242,8 @@ class LoadEngine:
             a.hr_sum += hr
             a.hr_count += 1
             a.hr_max = max(a.hr_max, hr)
-            a.trimp += dt / 60.0 * trimp_weight(hr, max(HR_MAX_DEFAULT, a.hr_max))
+            if player_id in self._hr_max_of:
+                a.trimp += dt / 60.0 * trimp_weight(hr, self._hr_max_of[player_id])
             a.hr_time += dt
 
     def features(self, player_id: int) -> WorkloadFeatures:

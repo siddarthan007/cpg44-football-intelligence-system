@@ -134,6 +134,8 @@ named in the last column.
 | V11 | Cristian (1989). Probabilistic clock synchronization. *Distributed Computing* 3(3):146-158 | core | relay clock offset |
 | V12 | Teixeira, Jung & Savvides (2010). Tasking networked CCTV cameras and mobile phones to identify and localize multiple people. *UbiComp* | core | vest-to-track association |
 | V13 | Edwards, S. *The Heart Rate Monitor Book*. Polar Electro, 1993: summated heart-rate zone training load (TRIMP) | core | `trimp_weight` in `catapult.py`, load indicator |
+| V14 | Tanaka, H., Monahan, K. D. & Seals, D. R. "Age-predicted maximal heart rate revisited." JACC 37(1), 2001: HRmax = 208 - 0.7 x age | core | `sensors/wearer.py` heart-rate zones |
+| V15 | Published professional pass completion by distance (about 90 % short, about 60 % past 40 m; e.g. StatsBomb and Opta open data) | context | `decision.execution` |
 
 ## Fatigue, load and player identity
 
