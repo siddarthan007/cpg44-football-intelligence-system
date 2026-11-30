@@ -4,6 +4,7 @@ import { BoardLegend, BoardPitch, type BoardMode } from '../components/BoardPitc
 import { Glyph, type GlyphName } from '../components/Glyph';
 import { MatchStrip } from '../components/MatchStrip';
 import { PlayerCard } from '../components/PlayerCard';
+import { PhysicalView } from '../components/PhysicalView';
 import { LoadView } from '../components/LoadView';
 import { PlanView } from '../components/PlanView';
 import { apiUrl } from '../lib/api';
@@ -47,7 +48,8 @@ export const ReviewPage = () => {
   const setParam = (k: string, v: string) => { const n = new URLSearchParams(params); n.set(k, v); setParams(n, { replace: true }); };
 
   useEffect(() => { listAnalyses().then(setList).catch(e => setError(String(e.message ?? e))); }, []);
-  useEffect(() => { if (!id && list?.length) nav(`/review/${list[0].id}`, { replace: true }); }, [id, list, nav]);
+  // keep ?tab= and the rest when opening the latest match from a bare /review link
+  useEffect(() => { if (!id && list?.length) nav(`/review/${list[0].id}${window.location.search}`, { replace: true }); }, [id, list, nav]);
   const load = useCallback(() => {
     if (!id) return;
     Promise.all([getAnalysis(id), getSquad()]).then(([r, sq]) => { setA(applySquad(r, sq)); setError(undefined); }).catch(e => setError(String(e.message ?? e)));
@@ -106,7 +108,6 @@ export const ReviewPage = () => {
   const player = a.players.find(p => p.id === selected);
   const name = (k: number) => a.teams[String(k) as '1' | '2']?.name ?? 'Unassigned';
   const p1 = a.possession.team1_pct, p2 = a.possession.team2_pct;
-  const maxDist = Math.max(1, ...a.players.map(p => p.distance_m));
   const clip = (s: number | null) => s == null || !a.video_url ? null : apiUrl(`/api/v1/analyses/${a.id}/clip?t=${s.toFixed(1)}`);
 
   return <div className="page review">
@@ -185,7 +186,7 @@ export const ReviewPage = () => {
 
     <section className="panel">
       <div className="tabs" role="tablist" aria-label="Details">
-        {([['findings', 'Findings', a.insights.length], ['plan', 'Plan', 0], ['load', 'Load', a.load?.subs?.length ?? 0], ['check', 'To check', open], ['players', 'Players', 0], ['teams', 'Teams', 0], ['shots', 'Shots', shots.length]] as [LowerTab, string, number][])
+        {([['findings', 'Findings', a.insights.length], ['plan', 'Plan', 0], ['load', 'Load', a.load?.subs?.length ?? 0], ['check', 'To check', open], ['players', 'Physical', 0], ['teams', 'Teams', 0], ['shots', 'Shots', shots.length]] as [LowerTab, string, number][])
           .map(([k, label, n]) => <button key={k} role="tab" aria-selected={lower === k} onClick={() => setParam('tab', k)}>{label}{n ? <span className="count">{n}</span> : null}</button>)}
       </div>
 
@@ -218,17 +219,9 @@ export const ReviewPage = () => {
             <button className="icon-btn" aria-label="Undo" onClick={() => decideOn(e, 'reset')}><Glyph g="undo" size={14} /></button></div>}
         </div>)}</div>)}
 
-      {lower === 'players' && <div className="lower">
-        <div style={{ overflowX: 'auto' }}><table className="players">
-          <thead><tr><th>Player</th><th className="num">Seen</th><th>Distance</th><th className="num">Top km/h</th><th className="num">High speed</th></tr></thead>
-          <tbody>{a.players.map(p => <tr key={p.id} aria-selected={selected === p.id} onClick={() => setSelected(p.id)}>
-            <td><i className="dot" style={{ background: TEAM_HEX[p.team], marginRight: 8 }} />{p.label}{p.role === 'goalkeeper' ? ' GK' : ''}</td>
-            <td className="num">{Math.round(p.observed_s)} s</td>
-            <td><span className="num">{p.distance_m.toFixed(0)} m</span><span className="bar" style={{ width: `${(p.distance_m / maxDist) * 100}%`, background: TEAM_HEX[p.team] }} /></td>
-            <td className="num">{p.top_speed_kmh?.toFixed(1) ?? 'n/a'}</td><td className="num">{p.hsr_m.toFixed(0)} m</td></tr>)}</tbody>
-        </table></div>
-        {player ? <PlayerCard key={player.id} analysis={a} player={player} onChange={load} /> : <div className="empty"><Glyph g="run" size={30} />Pick a player</div>}
-      </div>}
+      {lower === 'players' && <PhysicalView analysis={a} selected={selected ?? null} onSelect={setSelected}>
+        {player && <PlayerCard key={player.id} analysis={a} player={player} onChange={load} compact />}
+      </PhysicalView>}
 
       {lower === 'teams' && counts && <div className="versus" style={{ maxWidth: 620 }}>
         {([['Passes', counts.passes], ['Shots', counts.shots], ['Balls won', counts.won], ['Sprints', counts.sprints],

@@ -827,3 +827,74 @@ progress.spinner.light:indeterminate { --spinner-color: #f3efe5; --track-color: 
   .chain .node small { font-size: 11px; }
 }
 .team-tag { display: inline-flex; align-items: center; gap: 6px; font: 600 11.5px var(--text); color: var(--ink-3); margin-bottom: 2px; }
+
+/* ---------- physical report (Matches: Physical) ---------- */
+.physical { display: grid; grid-template-columns: minmax(0, 1fr); gap: 16px; }
+.physical-body > * { min-width: 0; }
+.team-output { width: 100%; border-collapse: collapse; font-size: 13.5px; }
+.team-output th, .team-output td { padding: 9px 12px; text-align: right; border-bottom: 1px solid var(--rule); white-space: nowrap; }
+.team-output thead th { font: 600 11.5px var(--text); color: var(--ink-3); text-transform: uppercase; letter-spacing: .05em; border-bottom-color: var(--rule-strong); }
+.team-output th:first-child, .team-output td:first-child { text-align: left; }
+.team-output tbody th { font: 700 14px var(--display); }
+.team-output .team-name { display: inline-flex; align-items: center; gap: 8px; }
+.team-output td.num { font: 600 15px var(--mono); }
+.physical-body { display: grid; grid-template-columns: minmax(0, 1fr) 360px; gap: 18px; align-items: start; }
+.squad-head { display: flex; justify-content: space-between; align-items: center; gap: 12px; flex-wrap: wrap; margin-bottom: 8px; }
+.zone-legend { list-style: none; margin: 0; padding: 0; display: flex; flex-wrap: wrap; gap: 4px 14px; font-size: 12px; color: var(--ink-2); }
+.zone-legend li { display: inline-flex; align-items: center; gap: 6px; }
+.zone-legend i { width: 12px; height: 12px; border-radius: 2px; }
+.zone-legend small { color: var(--ink-3); font: 500 11px var(--mono); }
+.zone-legend .unit { color: var(--ink-3); }
+.squad-table { width: 100%; border-collapse: collapse; font-size: 13px; }
+.squad-table th { font: 600 11.5px var(--text); color: var(--ink-3); text-align: left; padding: 6px 8px; border-bottom: 1px solid var(--rule-strong); white-space: nowrap; }
+.squad-table th.num { text-align: right; }
+.squad-table th button { all: unset; cursor: pointer; padding: 2px 0; }
+.squad-table th button:focus-visible { outline: 2px solid var(--ball); outline-offset: 2px; }
+.squad-table th[aria-sort="descending"] { color: var(--ink); }
+.squad-table td { padding: 7px 8px; border-bottom: 1px solid var(--rule); white-space: nowrap; }
+.squad-table td:first-child { display: flex; align-items: center; gap: 8px; font-weight: 600; }
+.squad-table td small { color: var(--ink-3); font-weight: 500; }
+.squad-table td.num { text-align: right; font-family: var(--mono); font-variant-numeric: tabular-nums; }
+.squad-table tbody tr { cursor: pointer; }
+.squad-table tbody tr:hover, .squad-table tbody tr[aria-selected="true"] { background: var(--paper-2); }
+.squad-table tbody tr:focus-visible { outline: 2px solid var(--ball); outline-offset: -2px; }
+.zones-col { width: 34%; min-width: 150px; }
+.zone-bar { display: flex; gap: 2px; height: 10px; }
+.zone-bar i { display: block; height: 100%; min-width: 2px; }
+.zone-bar i:first-child { border-radius: 3px 0 0 3px; } .zone-bar i:last-child { border-radius: 0 3px 3px 0; }
+.player-physical { position: sticky; top: 16px; display: grid; gap: 14px; }
+.pp-head { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 9px; }
+.pp-head strong { font: 800 22px var(--display); }
+.pp-head .muted { width: 100%; font-size: 12.5px; }
+.pp-figures { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px 10px; margin: 0; }
+.pp-figures dt { font-size: 11.5px; color: var(--ink-3); }
+.pp-figures dd { margin: 1px 0 0; font: 700 19px var(--mono); font-variant-numeric: tabular-nums; }
+.pp-figures small { font: 500 11px var(--text); color: var(--ink-3); }
+.speed-trace { margin: 0; }
+.speed-trace figcaption { display: flex; justify-content: space-between; font-size: 12px; color: var(--ink-3); margin-bottom: 4px; }
+.speed-trace figcaption b { color: var(--ink); font-size: 12px; }
+.speed-trace svg { width: 100%; display: block; cursor: crosshair; }
+.speed-trace text { font: 500 9px var(--mono); fill: var(--ink-3); }
+.speed-trace .band.high { fill: #447436; opacity: .1; } .speed-trace .band.sprint { fill: #1f4a22; opacity: .16; }
+.speed-trace .band-label { font: 600 8.5px var(--text); fill: #2b5228; }
+.speed-trace .grid { stroke: var(--rule); stroke-width: 1; }
+.speed-trace .line { fill: none; stroke: var(--ink); stroke-width: 1.6; stroke-linejoin: round; }
+.speed-trace .cursor { stroke: var(--ink-3); stroke-dasharray: 2 2; }
+.speed-trace .dot { fill: var(--ball); stroke: var(--ink); stroke-width: 1; }
+.zone-split { list-style: none; margin: 0; padding: 0; display: grid; gap: 6px; font-size: 12.5px; }
+.zone-split li { display: grid; grid-template-columns: 12px 72px minmax(0, 1fr) 52px 34px; gap: 8px; align-items: center; }
+.zone-split li > i { width: 12px; height: 12px; border-radius: 2px; }
+.zone-track { height: 6px; border-radius: 3px; background: var(--paper-2); overflow: hidden; }
+.zone-track b { display: block; height: 100%; }
+.zone-split .num { text-align: right; font-family: var(--mono); }
+.player-card.compact { display: grid; gap: 8px; border-top: 1px solid var(--rule); padding-top: 12px; }
+.player-card.compact .mini-heat { margin-top: 0; }
+.pp-sub { font: 700 13px var(--display) !important; color: var(--ink-2); }
+@media (max-width: 1150px) { .physical-body { grid-template-columns: minmax(0, 1fr); } .player-physical { position: static; } }
+@media (max-width: 640px) { .pp-figures { grid-template-columns: repeat(2, minmax(0, 1fr)); } .zones-col { min-width: 110px; } }
+.stand-out { list-style: none; margin: 0; padding: 0; display: flex; flex-wrap: wrap; gap: 8px 22px; font-size: 13px; color: var(--ink-2); }
+.stand-out li { position: relative; padding-left: 14px; }
+.stand-out li::before { content: ''; position: absolute; left: 0; top: .55em; width: 6px; height: 6px; border-radius: 50%; background: var(--ball); }
+.stand-out .link-btn { font: inherit; color: inherit; text-decoration: none; padding: 0; text-align: left; }
+.stand-out .link-btn:hover { text-decoration: underline; }
+.stand-out b { color: var(--ink); font-weight: 650; }

@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
+import { physicalReport, teamTotals } from '../lib/physical';
 import { Glyph, type GlyphName } from '../components/Glyph';
 import { api, apiUrl } from '../lib/api';
 import type { Analysis, AnalysisSummary } from '../lib/analysis';
@@ -33,7 +34,12 @@ function Leaders({ a }: { a: Analysis }) {
     // only players followed for a fair share of the clip, so a 3 s cameo never tops the table
     const minSeen = Math.min(60, a.match.duration_s * 0.3);
     const pool = a.players.filter(p => (p.team === 1 || p.team === 2) && p.observed_s >= minSeen);
-    const value = (p: (typeof pool)[number]) => board === 'speed' ? p.top_speed_kmh ?? 0 : board === 'rate' ? (p.distance_m / p.observed_s) * 60 : p.hsr_m;
+    // the same cleaned figures as the match's Physical report, so both pages agree
+    const phys = new Map(physicalReport(a).players.map(x => [x.id, x]));
+    const value = (p: (typeof pool)[number]) => {
+      const x = phys.get(p.id);
+      return !x ? 0 : board === 'speed' ? x.top : board === 'rate' ? x.rate : x.highSpeed;
+    };
     return pool.map(p => ({ p, v: value(p) })).filter(r => r.v > 0).sort((x, y) => y.v - x.v).slice(0, 6);
   }, [a, board]);
   const max = rows[0]?.v || 1;
@@ -52,6 +58,12 @@ function Leaders({ a }: { a: Analysis }) {
 }
 
 function Latest({ s, a }: { s: AnalysisSummary; a?: Analysis }) {
+  // team running from the same cleaned figures as the match's Physical report
+  const phys = useMemo(() => {
+    if (!a) return null;
+    const rows = physicalReport(a).players;
+    return ([1, 2] as const).map(k => teamTotals(rows.filter(p => p.team === k)));
+  }, [a]);
   const name = (k: 1 | 2) => a?.teams[String(k) as '1' | '2']?.name ?? `Team ${k}`;
   const n = (type: string, tm: number) => a?.events.filter(e => e.type === type && e.team === tm && e.status !== 'dismissed').length ?? 0;
   const p1 = a?.possession.team1_pct, p2 = a?.possession.team2_pct;
@@ -73,7 +85,10 @@ function Latest({ s, a }: { s: AnalysisSummary; a?: Analysis }) {
           {p1 != null && p2 != null && <Versus label="Ball control" a={p1} b={p2} fmt={v => `${Math.round(v)}%`} />}
           <Versus label="Passes" a={n('pass', 1)} b={n('pass', 2)} />
           <Versus label="Shots" a={n('shot', 1)} b={n('shot', 2)} />
-          <Versus label="Distance" a={a.team_stats['1'].distance_m} b={a.team_stats['2'].distance_m} fmt={v => `${(v / 1000).toFixed(1)} km`} />
+          {phys && <>
+            <Versus label="Distance" a={phys[0].distance} b={phys[1].distance} fmt={v => v >= 1000 ? `${(v / 1000).toFixed(1)} km` : `${Math.round(v)} m`} />
+            <Versus label="High-speed running" a={phys[0].highSpeed} b={phys[1].highSpeed} fmt={v => `${Math.round(v)} m`} />
+          </>}
         </div>}
       {top.length > 0 && <ul className="latest-cues">{top.map(c => <li key={c.id}><Glyph g="fwd" size={14} /><span><strong>{c.title}</strong>{c.action}</span></li>)}</ul>}
       <Link className="btn" to={`/review/${s.id}`}><Glyph g="review" size={15} />Open match</Link>
