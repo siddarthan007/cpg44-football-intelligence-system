@@ -24,6 +24,7 @@ import math
 import os
 import time
 from collections import deque
+HR_MAX_DEFAULT = 200.0       # bpm, raised to the highest valid reading seen
 from contextlib import asynccontextmanager
 from dataclasses import dataclass
 from pathlib import Path
@@ -345,6 +346,16 @@ class TelemetryEngine:
         self.gps_kf = GpsKalman()
         self.battery_hist = deque(maxlen=1000)          # 30 min of 2 s status packets
         self.player_load_total = 0.0
+        # Session measures from the vest itself: impacts (jolts of 5 g or more,
+        # one per 0.3 s), the hardest jolt, and time in heart-rate zones
+        # (Edwards: 50-60 ... 90-100 % of maximum, weighted 1 to 5 for TRIMP).
+        self.impacts = 0
+        self.peak_g = 0.0
+        self._last_impact = -1e9
+        self.hr_zone_s = [0.0] * 5
+        self.trimp = 0.0
+        self._last_hr_t: Optional[float] = None
+        self.ecg_max_bpm = 0.0
         self.player_load_window = deque(maxlen=3000)          # (host_s, cumulative PL)
         self._last_accel_g = None
         self._still_accel = deque(maxlen=50)
@@ -587,6 +598,12 @@ class TelemetryEngine:
         self.accel_scale_calibrated = self.accel_cal.calibrated
         gyro = g_raw - self.gyro_bias
         accel_g = accel / G
+        g_now = float(np.linalg.norm(accel_g))
+        t_now = device_us / 1e6
+        self.peak_g = max(self.peak_g, g_now)
+        if g_now >= 5.0 and t_now - self._last_impact >= 0.3:
+            self.impacts += 1
+            self._last_impact = t_now
         if self._last_accel_g is not None:
             self.player_load_total += float(np.linalg.norm(accel_g - self._last_accel_g)) / 100.0
         self._last_accel_g = accel_g
@@ -641,6 +658,8 @@ class TelemetryEngine:
             "linear_accel_world_mps2": [float(x) for x in self.linear_lp],
             "linear_accel_magnitude_mps2": linear_mag,
             "player_load": round(self.player_load_total, 2),
+            "impacts": self.impacts,
+            "peak_g": round(self.peak_g, 1),
             "player_load_per_min": self._player_load_rate(),
             "accel_calibrated": bool(self.accel_cal.calibrated),
             "accel_cal_poses": len(self.accel_cal.poses),
@@ -731,6 +750,17 @@ class TelemetryEngine:
             cutoff = now_ns - int(HR_STABLE_SECONDS * 1e9)
             while self.stable_vitals and self.stable_vitals[0]["t_ns"] < cutoff:
                 self.stable_vitals.popleft()
+            if result.get("valid") and result.get("bpm"):
+                t_hr = now_ns / 1e9
+                if self._last_hr_t is not None and 0 < t_hr - self._last_hr_t <= 5.0:
+                    pct = float(result["bpm"]) / max(HR_MAX_DEFAULT, self.ecg_max_bpm)
+                    if pct >= 0.5:
+                        zone = min(4, int((pct - 0.5) * 10))
+                        self.hr_zone_s[zone] += t_hr - self._last_hr_t
+                        self.trimp += (t_hr - self._last_hr_t) / 60.0 * (zone + 1)
+                self._last_hr_t = t_hr
+                self.ecg_max_bpm = max(self.ecg_max_bpm, float(result["bpm"]))
+            self.state["heart_zones"] = {"seconds": [round(x, 1) for x in self.hr_zone_s], "trimp": round(self.trimp, 1)}
             self.state["vitals"]["live"] = {
                 "valid": bool(result.get("valid")),
                 "bpm": result.get("bpm") if result.get("valid") else None,
@@ -864,9 +894,27 @@ def _relay_websocket_url(relay_url, after_seq, match_id, player_id):
     return urlunparse((scheme, parsed.netloc, "/ws/sensors", "", query, ""))
 
 
+def _live_start_seq(relay_url, token, keep_s: float) -> int:
+    """Where to join the relay's stream when the hub starts: a few seconds
+    before its newest sample. The relay keeps minutes of samples; replaying all
+    of them made a freshly started hub show the vest as it was up to twenty
+    minutes earlier while it worked through the backlog."""
+    import json as _json
+    import urllib.request
+    try:
+        req = urllib.request.Request(f"{relay_url.rstrip('/')}/api/v1/sensors/history?after_seq=0&limit=1",
+                                     headers={"X-Auth": token, "User-Agent": "cpg44-sensor-hub/1.0"})
+        with urllib.request.urlopen(req, timeout=6) as r:      # same TLS as the clock probe
+            latest = int(_json.loads(r.read()).get("latest_seq") or 0)
+        return max(0, latest - int(keep_s * 65))           # about 65 samples a second from one vest
+    except Exception:
+        return 0                                           # unreachable now: the stream starts from the cache
+
+
 async def relay_reader(engine, relay_url, token, player_id, match_id):
     """Consume replay-safe raw telemetry from the public relay."""
-    after_seq = 0
+    after_seq = await asyncio.to_thread(_live_start_seq, relay_url, token,
+                                        float(os.environ.get("CPG44_HUB_REPLAY_S", "5")))
     relay_instance_id = None
     backoff = 0.5
     cache_gaps = 0
