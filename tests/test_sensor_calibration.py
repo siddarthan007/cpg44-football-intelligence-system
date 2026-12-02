@@ -291,14 +291,14 @@ def test_vest_counts_impacts_once_per_jolt():
     import numpy as np
     from soccer_analytics.sensors.hub import TelemetryEngine
     engine = TelemetryEngine()
-    t0 = 10_000_000_000
+    t0, rng = 10_000_000_000, np.random.default_rng(0)           # a real sensor's noise: exact repeats mean a fault
 
     def feed(k, g):
-        engine._process_imu({"a": [0.0, 0.0, 9.81 * g], "g": [0.0, 0.0, 0.0], "m": [20.0, 0.0, -30.0],
+        engine._process_imu({"a": [*rng.normal(0, 0.02, 2), 9.81 * g + rng.normal(0, 0.005)], "g": [0.0, 0.0, 0.0], "m": [20.0, 0.0, -30.0],
                              "device_us": 1_000_000 + k * 20_000, "host_mono_ns": t0 + k * 20_000_000,
                              "host_unix_ns": 1_800_000_000_000_000_000 + k * 20_000_000, "clock_synced": True,
                              "transport_delay_ms": 100.0, "temp_c": 30.0})
-    for k in range(100):
+    for k in range(110):
         g = 2.5 if k % 25 == 0 else 1.0           # running footstrikes: not impacts
         g = 6.0 if k in (50, 52) else g           # one tackle, ringing for two samples
         g = 7.5 if k == 80 else g                 # a second, harder jolt later
@@ -314,7 +314,7 @@ def test_a_broken_motion_sensor_is_refused_and_a_hard_effort_is_not():
     f = ImuFault()
     stuck = [(0.0, 111.24, -60.99), (7.36, 111.24, -60.99), (7.36, 0.0, 0.0)]
     flags = [f.update(stuck[k % 5 % 3], (0.0, 12.24, 14.92)) for k in range(200)]
-    assert all(flags[40:])
+    assert all(flags[5:])                                            # within a tenth of a second
     assert f.update((0.0, 0.0, 0.0), (0.0, 0.0, 0.0))                    # a dead chip reads zeros
     clean = [f.update(rng.normal((0, 0, 9.8), 0.03), rng.normal(0, 0.01, 3)) for _ in range(300)]
     assert not any(clean[200:])                                          # trusted again after two clean seconds

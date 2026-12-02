@@ -377,6 +377,7 @@ class TelemetryEngine:
         self.gyro_cal = GyroBias(fs=50.0)
         self.accel_cal = AccelAutoCal()
         self.imu_fault = ImuFault()
+        self._imu_wait = deque()
         self.gps_kf = GpsKalman()
         self.session = VestSession()
         self.session_meta = {"id": None, "name": None, "started_unix": None}
@@ -605,15 +606,22 @@ class TelemetryEngine:
     def _process_imu(self, p):
         a_raw = np.asarray(p["a"], dtype=np.float64)
         g_raw = np.asarray(p["g"], dtype=np.float64)
-        device_us = int(p["device_us"])
         if self.imu_fault.update(a_raw, g_raw):
             # broken readings never reach load, impacts or orientation
+            self._imu_wait.clear()
             self.body_load.gap()
             self.session.imu_lost()
             self.state["imu"] = {"valid": False, "fault": True, "player_load": round(self.player_load_total, 2),
                                  "accel_cal_poses": len(self.accel_cal.poses), "accel_calibrated": bool(self.accel_cal.calibrated)}
             return
+        self._imu_wait.append(p)
+        if len(self._imu_wait) > self.imu_fault.WAIT:
+            self._use_imu(self._imu_wait.popleft())
 
+    def _use_imu(self, p):
+        a_raw = np.asarray(p["a"], dtype=np.float64)
+        g_raw = np.asarray(p["g"], dtype=np.float64)
+        device_us = int(p["device_us"])
         if self.last_imu_device_us is None:
             dt = 0.02                                      # 50 Hz IMU
         else:

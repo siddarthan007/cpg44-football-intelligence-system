@@ -269,7 +269,8 @@ class VestSession:
             return None
         t1, l1 = h[-1]
         t0, l0 = next(((t, l) for t, l in h if t1 - t <= window_s), h[0])
-        return round((l1 - l0) / (t1 - t0) * 60, 2) if t1 - t0 >= 5 else None
+        rate = (l1 - l0) / (t1 - t0) * 60 if t1 - t0 >= 5 else None
+        return round(rate, 2) if rate is not None and rate < 60 else None      # no body works harder than that
 
     def timeline(self) -> List[dict]:
         return [{"load": round(b["load"], 3), "dist": round(b["dist"], 1), "fast": round(b["fast"], 1), "top": round(b["top"], 1),

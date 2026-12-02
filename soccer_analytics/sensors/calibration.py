@@ -182,11 +182,14 @@ class ImuFault:
 
     A loose wire or a supply dip makes the chip repeat the same three numbers,
     or zeros, at values no body holds. A real sensor never repeats a reading
-    exactly while it is far from one g, because its own noise moves the last
-    digits, so repetition together with an impossible level is a fault.
+    exactly while it is far from one g: its own noise (2.3 mg rms behind the
+    21 Hz filter, five counts) moves the last digits. So the same triple twice
+    within half a second, away from one g, is a fault. Samples wait 0.16 s before
+    they are used, which lets the first bad ones be thrown away as well.
     """
 
-    WINDOW, REPEATS, CLEAR = 50, 12, 100         # samples; 50 a second
+    WINDOW, CLEAR, WAIT = 25, 100, 8            # samples; 50 a second
+    RAIL = 156.5                                # m/s2, the +-16 g end of the scale
 
     def __init__(self):
         self.recent: deque = deque(maxlen=self.WINDOW)
@@ -198,16 +201,18 @@ class ImuFault:
         g = math.sqrt(sum(x * x for x in a)) / 9.80665
         spin = math.sqrt(sum(float(x) ** 2 for x in gyro_rads))
         dead = not any(a)                        # exact zeros on all three axes: even free fall shows noise
-        self.recent.append((a, dead or abs(g - 1.0) > 0.4 or spin > 8.0))
-        odd = [x for x, far in self.recent if far]
-        most = max((odd.count(x) for x in set(odd)), default=0)
-        bad = dead or most >= self.REPEATS
+        far = abs(g - 1.0) > 0.4 or spin > 8.0
+        self.recent.append(a if far else None)
+        odd = [x for x in self.recent if x is not None]
+        railed = sum(1 for x in odd if max(abs(v) for v in x) >= self.RAIL) >= 2
+        bad = dead or railed or len(odd) != len(set(odd))
         if bad:
             self.fault, self._good = True, 0
         elif self.fault:
             self._good += 1
             if self._good >= self.CLEAR:         # two clean seconds before it is trusted again
                 self.fault = False
+                self.recent.clear()
         return bad or self.fault
 
 
