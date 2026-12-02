@@ -1,11 +1,11 @@
 """Near-real-time streaming pipeline with a live multi-window dashboard, Kalman
-trajectory smoothing, Catapult-style load, and optional wearable fusion.
+trajectory smoothing, workload, and optional wearable fusion.
 
 Single forward pass (no look-ahead) so it runs live:
 
     warmup (fit team colours) to per frame:
         detect(GPU) to track to team to homography to Kalman(pos/vel/accel)
-        to possession/passes to Catapult load (metabolic power…) to fuse wearable
+        to possession/passes to workload (metabolic power…) to fuse wearable
         to explainable load review to recommendations to dashboard
 
 Physical-load / injury analytics require metric mode (a pitch calibration), since
@@ -1444,7 +1444,7 @@ def main(argv=None) -> int:
                           product_api=args.product_api, camera_id=args.camera_id)
     rt.lens_k1, rt.camera_mode = lens_k1, camera_mode
     if cfg.pitch.kind == "futsal":                     # hard court: no grass running cost
-        from .catapult import TERRAIN_KT
+        from .workload import TERRAIN_KT
         rt.fusion.load.kt = TERRAIN_KT["court"]
     rt.run(video, out_path=args.out, max_frames=args.max_frames,
            stats_out=args.stats, fused_out=args.fused_out, loop_file=args.loop,

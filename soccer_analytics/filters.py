@@ -5,7 +5,7 @@ smooth **position, velocity and acceleration** estimates. This is the single
 biggest accuracy lever downstream: raw finite-difference speed is dominated by
 detection jitter (which is why unfiltered speeds needed hard clamping), whereas
 the filter yields physically plausible velocity and, crucially, acceleration,
-which the metabolic-power / Catapult load model in :mod:`soccer_analytics.catapult`
+which the metabolic-power load model in :mod:`soccer_analytics.workload`
 depends on.
 
 State per track: [x, vx, ax, y, vy, ay] (metres, m/s, m/s²). Measurement: (x, y).

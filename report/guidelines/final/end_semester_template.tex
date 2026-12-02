@@ -1,0 +1,546 @@
+%==============================================================
+% TIET Capstone Report Format (Dec 2025) - EXACT REPLICA TEMPLATE
+% Needs in same folder: tiet_logo.png, sample_figure.png
+% Compile: pdflatex capstone_exact.tex  (run twice)
+%==============================================================
+\documentclass[12pt]{article}
+\usepackage[T1]{fontenc}
+\usepackage{mathptmx}
+\usepackage[scaled=0.92]{helvet}
+\usepackage[letterpaper,left=95pt,right=67pt,top=72pt,bottom=72pt]{geometry}
+\usepackage{graphicx,xcolor,array,tabularx,multirow,colortbl,tikz,amssymb}
+\usepackage[none]{hyphenat}
+\setlength{\parindent}{0pt}
+\setlength{\parskip}{0pt}
+\linespread{1.04}
+\renewcommand{\arraystretch}{1.0}
+\definecolor{red}{RGB}{255,0,0}
+\newcommand{\R}[1]{\textcolor{red}{#1}}
+\newcommand{\B}[1]{\textbf{#1}}
+
+% ---- Right-aligned bold heading + thick black rule (front-matter & chapter pages)
+\newcommand{\pghead}[1]{%
+  \vspace*{0pt}%
+  {\raggedleft\fontsize{16}{18}\selectfont\bfseries #1\par}%
+  \vspace{5pt}\noindent\hspace*{-\ruleoff}\rule{482pt}{3pt}\par\vspace{\aftergap}}
+\newlength{\ruleoff}\setlength{\ruleoff}{8pt}
+\newlength{\aftergap}\setlength{\aftergap}{24pt}
+% ---- Centered bold section heading used on the Introduction page
+\newcommand{\sech}[1]{{\centering\fontsize{14}{16}\selectfont\bfseries #1\par}\vspace{-1pt}}
+
+% ---- TOC line with dot leader
+\newcommand{\tocl}[3]{\noindent\hspace*{\dimexpr#1-6pt}#2\dotfill #3\par}
+\newcommand{\tl}[2]{\noindent\hspace*{\dimexpr#1-6pt}\raggedright #2\par}
+
+% ---- Roman page numbers bottom centre, 11pt-ish
+\pagestyle{plain}
+
+\begin{document}
+\pagenumbering{gobble}
+%================== COVER PAGE (absolute positioning) ==================
+\thispagestyle{empty}
+\newgeometry{letterpaper,margin=1in}
+\begin{tikzpicture}[remember picture,overlay,shift={(current page.north west)}]
+ \def\cx{306pt}
+ \node[font=\bfseries\fontsize{12}{14}\selectfont] at (\cx,-81pt) {(A typical Specimen of Cover Page \& Title Page)};
+ \node[font=\bfseries\fontsize{18}{20}\selectfont] at (\cx,-110pt) {TITLE OF PROJECT};
+ \node[font=\bfseries\fontsize{15}{17}\selectfont] at (\cx,-170pt) {Capstone Project Report};
+ \node[font=\bfseries\fontsize{15}{17}\selectfont] at (\cx,-199pt) {End-Semester Evaluation};
+ \node[font=\bfseries\fontsize{14}{16}\selectfont] at (\cx,-255pt) {Submitted by:};
+ \foreach \y in {-284pt,-309pt,-334pt,-360pt}{
+   \node[font=\bfseries\fontsize{12}{14}\selectfont] at (\cx,\y) {(<University Roll Number>) NAME OF THE STUDENT};}
+ \node[font=\bfseries\fontsize{14}{16}\selectfont] at (\cx,-388pt) {BE Third Year-BE CoE/CSE};
+ \node[font=\bfseries\fontsize{14}{16}\selectfont] at (\cx,-417pt) {CPG No: \underline{\hspace{0.7cm}}};
+ \node[font=\fontsize{14}{16}\selectfont] at (\cx,-444pt) {Under the Mentorship of};
+ \node[font=\fontsize{14}{16}\selectfont] at (\cx,-471pt) {Name of Faculty Mentor I};
+ \node[font=\fontsize{14}{16}\selectfont] at (\cx,-498pt) {Designation};
+ \node[font=\fontsize{14}{16}\selectfont,text=red] at (\cx,-525pt) {Name of Faculty Mentor II (if any)};
+ \node[font=\fontsize{14}{16}\selectfont] at (\cx,-552pt) {Designation};
+ \node at (\cx,-614pt) {\IfFileExists{tiet_logo.png}{\includegraphics[width=165pt,height=85pt]{tiet_logo.png}}{\fbox{\parbox[c][65pt][c]{135pt}{\centering\footnotesize tiet logo}}}};
+ \node[font=\bfseries\fontsize{13}{15}\selectfont,align=center] at (\cx,-682pt)
+   {Computer Science and Engineering Department\\Thapar Institute of Engineering and Technology\\December (\R{Year})};
+\end{tikzpicture}
+\restoregeometry
+\clearpage
+
+%================== ABSTRACT (i) ==================
+\pagenumbering{roman}
+\newgeometry{letterpaper,left=72pt,right=72pt,top=60pt,bottom=72pt}
+\pghead{ABSTRACT}
+Abstract goes here\ldots
+\clearpage
+
+%================== DECLARATION (ii) ==================
+\pghead{DECLARATION}
+\noindent We hereby declare that the design principles and working prototype model of the project entitled
+<Title of Project> is an authentic record of our own work carried out in the Computer Science
+and Engineering Department, TIET, Patiala, under the guidance of <Mentor Name> during 5th
+semester (2020).
+
+\vspace{35pt}
+Date:
+
+\vspace{42pt}
+\noindent{\renewcommand{\arraystretch}{0.95}\begin{tabular}{|>{\centering\arraybackslash}p{150pt}|>{\raggedright\arraybackslash}p{150pt}|>{\centering\arraybackslash}p{150pt}|}
+\hline
+\B{Roll No.} & \centering\B{Name} & \B{Signature}\\ \hline
+101305070 & ABC & ----\\ \hline
+101305071 & DEF & ----\\ \hline
+101305072 & GHI & ----\\ \hline
+\end{tabular}}
+
+\vspace{44pt}
+{\itshape Counter Signed By:}
+
+\vspace{14pt}
+\noindent\begin{tabular}{@{}p{3.1in}l@{}}
+Mentor: & Co-Mentor:\\[26pt]
+Faculty Name & Faculty Name\\[8pt]
+Designation: & Designation:\\
+Computer Science \& Engineering Department & Computer Science \& Engineering Department\\
+TIET, Patiala & TIET, Patiala\\
+\end{tabular}
+\clearpage
+
+%================== ACKNOWLEDGEMENT (iii) ==================
+\pghead{ACKNOWLEDGEMENT}
+\noindent We would like to express our thanks to our mentor <Mentor Name>. He/She has been of great
+help in our venture, and an indispensable resource of technical knowledge. He/She is truly an
+amazing mentor to have.
+
+\vspace{10pt}
+\noindent We are also thankful to <Name of the Department Head>, Head, Computer Science and
+Engineering Department, entire faculty and staff of Computer Science and Engineering
+Department, and also our friends who devoted their valuable time and helped us in all possible
+ways towards successful completion of this project. We thank all those who have contributed
+either directly or indirectly towards this project.
+
+\vspace{10pt}
+\noindent Lastly, we would also like to thank our families for their unyielding love and encouragement.
+They always wanted the best for us and we admire their determination and sacrifice.
+
+\vspace{40pt}
+Date:
+
+\vspace{26pt}
+\noindent{\renewcommand{\arraystretch}{0.95}\begin{tabular}{|>{\centering\arraybackslash}p{150pt}|>{\raggedright\arraybackslash}p{150pt}|>{\centering\arraybackslash}p{150pt}|}
+\hline
+\B{Roll No.} & \centering\B{Name} & \B{Signature}\\ \hline
+101305070 & ABC & ----\\ \hline
+101305071 & DEF & ----\\ \hline
+101305072 & GHI & ----\\ \hline
+\end{tabular}}
+\clearpage
+
+%================== TABLE OF CONTENTS (iv-vi) ==================
+\pghead{TABLE OF CONTENTS}\vspace{-7pt}
+\fontsize{11}{14}\selectfont
+\B{\tocl{0pt}{ABSTRACT}{i}}
+\B{\tocl{0pt}{DECLARATION}{ii}}
+\B{\tocl{0pt}{ACKNOWLEDGEMENT}{iii}}
+\B{\tocl{0pt}{LIST OF FIGURES}{iv}}
+\B{\tocl{0pt}{LIST OF TABLES}{v}}
+\B{\tocl{0pt}{LIST OF ABBREVIATIONS}{vi}}
+\vspace{10pt}
+
+\B{\tocl{0pt}{CHAPTER}{Page No.}}
+\vspace{14pt}
+
+\tl{4pt}{\B{1- INTRODUCTION}}
+\tocl{18pt}{1.1 Project Overview \R{(3-4 pages)}}{1}
+\tocl{32pt}{1.1.1 Technical terminology}{5}
+\tl{32pt}{1.1.2 Problem statement}
+\tl{32pt}{1.1.3 Goal}
+\tl{32pt}{1.1.4 Solution}
+\tl{18pt}{1.2 Need Analysis \R{(one page mentioning significance of this work with references)}}
+\tl{18pt}{1.3 Research Gaps \R{(identify and explain at least five research gaps with references)}}
+\tl{18pt}{1.4 Problem Definition and Scope}
+\tl{18pt}{1.5 Assumptions and Constraints}
+\tl{18pt}{1.6 Standards}
+\tl{18pt}{1.7 Objectives \R{(Approved by Mentor/Panel)}}
+\tl{18pt}{1.8 Methodology Used}
+\tl{18pt}{1.9 Project Outcomes and Deliverables}
+\tl{18pt}{1.10 Novelty of Work}
+\tl{4pt}{\B{2 - REQUIREMENT ANALYSIS}}
+\tl{18pt}{2.1 Literature Survey}
+\tl{32pt}{2.1.1 Related Work}
+\tl{32pt}{2.1.2 Research Gaps of Existing Literature}
+\tl{32pt}{2.1.3 Detailed Problem Analysis}
+\tl{32pt}{2.1.4 Survey of Tools and Technologies Used}
+\tl{32pt}{2.1.5 Summary \R{\scriptsize(Briefly explain how your own work builds on and differs from the work that has been done before)}}
+\tl{18pt}{2.3 Software Requirements Specification}
+\tl{32pt}{2.3.1 Introduction}
+\tl{46pt}{2.3.1.1 Purpose}
+\tl{46pt}{2.3.1.2 Intended Audience and Reading Suggestions}
+\tl{46pt}{2.3.1.3 Project Scope}
+\clearpage
+\fontsize{11}{14}\selectfont
+\tl{18pt}{2.3.2 Overall Description}
+\tl{46pt}{2.3.2.1 Product Perspective}
+\tl{46pt}{2.3.2.2 Product Features}
+\tl{32pt}{2.3.3 External Interface Requirements}
+\tl{46pt}{2.3.3.1 User Interfaces}
+\tl{46pt}{2.3.3.2 Hardware Interfaces}
+\tl{46pt}{2.3.3.3 Software Interfaces}
+\tl{32pt}{2.3.4 Other Non-functional Requirements}
+\tl{46pt}{2.3.4.1 Performance Requirements}
+\tl{46pt}{2.3.4.2 Safety Requirements}
+\tl{46pt}{2.3.4.3 Security Requirements}
+\tl{18pt}{2.4 Cost Analysis}
+\tl{18pt}{2.5 Risk Analysis}
+\tl{4pt}{\B{3 -METHODOLOGY ADOPTED}}
+\tl{18pt}{3.1 Investigative Techniques}
+\tl{18pt}{3.2 Proposed Solution}
+\tl{18pt}{3.3 Work Breakdown Structure}
+\tl{18pt}{3.4 Tools and Technologies Used}
+\tl{4pt}{\B{4 -DESIGN SPECIFICATIONS}}
+\tl{18pt}{4.1 System Architecture (Eg. Block Diagram / Component Diagram)}
+\tl{18pt}{4.2 Design Level Diagrams}
+\tl{18pt}{4.3 User Interface Diagrams}
+\tl{4pt}{\B{5 -IMPLEMENTATION AND EXPERIMENTAL RESULTS}}
+\tl{18pt}{5.1 Experimental Setup (or simulation)}
+\tl{18pt}{5.2 Experimental Analysis}
+\tl{32pt}{5.2.1 Data \R{(Data Sources/Data Cleaning/Data Pruning/ Feature}}
+\tl{32pt}{\R{Extraction Workflow)}}
+\tl{32pt}{5.2.2 Performance Parameters \R{(Accuracy Type Measures/}}
+\tl{32pt}{\R{QOS Parameters depending upon the type of project)}}
+\tl{18pt}{5.3 Working of the project}
+\tl{32pt}{5.3.1 Procedural Workflow \R{(at least one-page explanation with diagram)}}
+\tl{32pt}{5.3.2 Algorithmic Approaches Used \R{(Mention algorithms, pseudocodes}}
+\tl{46pt}{\R{with explanation)}}
+\tl{32pt}{5.3.3 Project Deployment \R{(Can be explained using Component and Deployment Diagrams)}}
+\tl{32pt}{5.3.4 System Screenshots}
+\tl{18pt}{5.4 Testing Process}
+\tl{32pt}{5.4.1 Test Plan}
+\tl{32pt}{5.4.2 Features to be tested}
+\tl{32pt}{5.4.3 Test Strategy}
+\tl{32pt}{5.4.4 Test Techniques}
+\tl{32pt}{5.4.5 Test Cases}
+\tl{32pt}{5.4.6 Test Results}
+\clearpage
+\fontsize{11}{14}\selectfont
+\tl{18pt}{5.5 Results and Discussions \R{(Visualization of results using graph plots}}
+\tl{32pt}{\R{and Comparison with related state of the art work)}}
+\tl{18pt}{5.6 Inferences Drawn}
+\tl{18pt}{5.7 Validation of Objectives}
+\tl{4pt}{\B{6 -CONCLUSIONS AND FUTURE DIRECTIONS}}
+\tl{18pt}{6.1 Conclusions}
+\tl{18pt}{6.2 Environmental, Economic and Societal Benefits}
+\tl{18pt}{6.3 Reflections}
+\tl{18pt}{6.4 Future Work}
+\tl{4pt}{\B{7 -PROJECT METRICS}}
+\tl{18pt}{7.1 Challenges Faced}
+\tl{18pt}{7.2 Relevant Subjects}
+\tl{18pt}{7.3 Interdisciplinary Knowledge Sharing}
+\tl{18pt}{7.4 Peer Assessment Matrix}
+\tl{18pt}{7.5 Role Playing and Work Schedule}
+\tl{18pt}{7.6 Student Outcomes Description and Performance Indicators (A-K Mapping)}
+\tl{18pt}{\B{7.7} Brief Analytical Assessment}
+
+\vspace{10pt}
+\tl{4pt}{\B{APPENDIX A: REFERENCES}}
+\tl{4pt}{\B{APPENDIX B: PLAGIARISM REPORT}}
+
+\vspace{120pt}
+\R{*Note: Diagrams and Algorithms should have a detailed explanation. Do refer figure/table numbers in the running text also.}
+\normalsize
+\clearpage
+
+%================== LIST OF TABLES (vii) ==================
+\pghead{LIST OF TABLES}\vspace{19pt}\renewcommand{\arraystretch}{1.5}
+\noindent\begin{tabularx}{\textwidth}{>{\raggedright\arraybackslash}p{0.95in}>{\centering\arraybackslash}X>{\raggedleft\arraybackslash}p{0.8in}}
+\hline
+\B{Table No.} & \B{Caption} & \B{Page No.}\\ \hline
+Table 1 & \raggedright Table 1 caption goes here.. & 1\\ \hline
+Table 2 & \raggedright Table 2 caption goes here.. & --\\ \hline
+\end{tabularx}
+\clearpage
+
+%================== LIST OF FIGURES (viii) ==================
+\pghead{LIST OF FIGURES}\vspace{19pt}\renewcommand{\arraystretch}{1.5}
+\noindent\begin{tabularx}{\textwidth}{>{\raggedright\arraybackslash}p{0.95in}>{\centering\arraybackslash}X>{\raggedleft\arraybackslash}p{0.8in}}
+\hline
+\B{Figure No.} & \B{Caption} & \B{Page No.}\\ \hline
+Figure 1 & \raggedright Figure 1 caption goes here.. & 1\\ \hline
+Figure 2 & \raggedright Figure 2 caption goes here.. & --\\ \hline
+\end{tabularx}
+\clearpage
+
+%================== LIST OF ABBREVIATIONS (ix) ==================
+\pghead{LIST OF ABBREVIATIONS}\vspace{19pt}\renewcommand{\arraystretch}{1.5}
+\noindent\begin{tabular}{@{}p{0.75in}p{4in}}
+\hline
+\B{ABBR1} & Abbreviation 1\\ \hline
+\B{ABBR2} & Abbreviation 2\\ \hline
+\end{tabular}
+\clearpage
+
+%================== PAGE 1 : INTRODUCTION ==================
+\newgeometry{letterpaper,left=95pt,right=72pt,top=60pt,bottom=72pt}\setlength{\ruleoff}{31pt}\setlength{\aftergap}{34pt}\renewcommand{\arraystretch}{1.0}\pagenumbering{arabic}
+
+\pghead{INTRODUCTION}
+\vspace{-14pt}
+\sech{1.1 Project Overview}
+Project Overview goes here\ldots
+
+\vspace{12pt}
+\sech{1.2 Need Analysis}
+Need Analysis goes here\ldots
+
+\vspace{14pt}
+\begin{center}{\fontsize{10}{12}\selectfont TABLE 1: Caption of Table 1}\end{center}
+\vspace{-14pt}
+\noindent\begin{tabularx}{\textwidth}{|>{\centering\arraybackslash}X|>{\centering\arraybackslash}X|>{\centering\arraybackslash}X|}
+\hline
+\fontsize{10}{11}\selectfont Sample Table 1 & \fontsize{10}{11}\selectfont Sample Table 1 & \fontsize{10}{11}\selectfont Sample Table 1\\ \hline
+\fontsize{10}{11}\selectfont Sample Table 1 & \fontsize{10}{11}\selectfont Sample Table 1 & \fontsize{10}{11}\selectfont Sample Table 1\\ \hline
+\end{tabularx}
+
+\vspace{12pt}
+\begin{center}
+\includegraphics[width=125pt]{sample_figure.png}\\[2pt]
+{\fontsize{10}{12}\selectfont FIGURE 1: Caption of Figure 1}
+\end{center}
+\clearpage
+
+%================== PAGE 2 : LIT SURVEY SAMPLE ==================
+\newgeometry{letterpaper,left=72pt,right=63pt,top=66pt,bottom=60pt}
+{\B{\R{2.1.3 Sample Table for Literature Survey}}}\par\vspace{2pt}
+\fontsize{10}{11.5}\selectfont
+\renewcommand{\arraystretch}{1.05}
+\noindent\setlength{\tabcolsep}{4pt}\begin{tabular}{|p{26pt}|p{46pt}|p{38pt}|p{88pt}|p{56pt}|p{56pt}|p{102pt}|}
+\hline
+\B{S. No.} & \B{Roll Number} & \B{Name} & \B{Paper Title} & \B{Tools/ Technology} & \B{Findings} & \B{Citation}\\ \hline
+1 & Team member 1 & Name & Paper Title 1 & & & First Author Sirname [Reference No. from REFERENCES Section]\par\B{\R{[In case of 1 author]}}\\[18pt] \hline
+2 & & & Paper Title 2 & & & First Author Sirname and Second Author Sirname [Reference No. from REFERENCES Section]\par\B{\R{[In case of 2 authors]}}\\[18pt] \hline
+3 & & & Paper Title 3 & & & First Author Sirname \textit{et. al.} [Reference No. from REFERENCES Section]\par\B{\R{[In case of 3 or more authors]}}\\[18pt] \hline
+4 & & & Paper Title 4 & & & \\ \hline
+5 & & & Paper Title 5 & & & \\ \hline
+6 & & & Paper Title 6 & & & \\ \hline
+7 & Team member 2 & & Paper Title 1 & & & \\ \hline
+\ldots & & & \ldots & & & \\ \hline
+\end{tabular}
+\normalsize
+
+\vspace{8pt}
+{\B{\R{Example:}}}\par\vspace{2pt}
+\fontsize{10}{11.5}\selectfont
+\noindent\begin{tabular}{|p{26pt}|p{46pt}|p{38pt}|p{88pt}|p{56pt}|p{56pt}|p{102pt}|}
+\hline
+\B{S. No.} & \B{Roll Number} & \B{Name} & \B{Paper Title} & \B{Tools/ Technology} & \B{Findings} & \B{Citation}\\ \hline
+1 & 12345 & ABC & Pattern recognition and machine learning & Tools Used in Paper & Your Findings & Nasrabadi [1]\\ \hline
+\end{tabular}
+\normalsize
+
+\vspace{10pt}
+\noindent{\R{\B{3.1\hspace{1.2em}Investigative\hspace{1.2em}Techniques}}}\par
+{\R{\B{(Sample Investigative Techniques)}}}\par\vspace{2pt}
+{\R{Please choose your \B{I}nvestigative Techniques under which your project lies. Then \B{\textit{justify}} how your project fulfils that technique by explaining it in detail with the help of the methodology that you have followed for your project.}}\par\vspace{4pt}
+{\R{\B{[PLEASE DO NOT COPY PASTE THE UNDERLYING TABLE. NO TABLE MUST BE GIVEN UNDER THIS SECTION. ONLY PARAGRAPHS ABOUT THE INVESTIGATIVE TECHNIQUE THAT YOU HAVE IDENTIFIED FOR YOUR}}}
+\clearpage
+
+%================== PAGE 3 ==================
+\newgeometry{letterpaper,left=72pt,right=65pt,top=66pt,bottom=60pt}
+\normalsize
+\R{\B{PROJECT ALONG WITH THE JUSTIFICATION AS FIRST PARAGRAPH FOLLOWED BY METHODOLOGY IN SUBSEQUENT PARAGRAPHS IS ALLOWED]}}
+
+\vspace{10pt}
+\fontsize{10}{11.5}\selectfont
+\noindent\begin{tabular}{|c|p{62pt}|p{200pt}|p{135pt}|}
+\hline
+\B{S. No.} & \B{Investigative Projects Techniques} & \B{Investigative Techniques Description} & \B{Investigative Projects Examples}\\ \hline
+{\tiny 1} & \centering Descriptive & An investigation in which scientific questions are investigated and observations of phenomenon are recorded and catalogued. & Projects based on designing completely new system models, concepts, algorithms etc.\\ \hline
+{\tiny 2} & \centering Comparative & Investigations where observations are made that compare two objects or phenomenon. & Comparison Based Projects (Algorithm based, System based etc.)\\ \hline
+{\tiny 3} & \centering Experimental & An organized investigation that includes a control group and is designed to test the hypothesis, includes independent and dependent variables & Machine Learning, Deep Learning or Artificial Intelligence based Projects etc.\\ \hline
+\end{tabular}
+\normalsize
+
+\vspace{12pt}
+\R{Please note the investigative technique for your project will be one of these techniques. Select one and explain accordingly.}
+
+\vspace{12pt}
+\R{\B{SAMPLE EXAMPLE:}}
+
+\vspace{12pt}
+Investigative Technique Involved: COMPARATIVE.\\
+Justification as Paragraph 1\\
+Methodology as Further Subsequent Paragraphs.
+
+\vspace{12pt}
+\R{\B{1.5 ASSUMPTIONS AND CONSTRAINTS}}\\[-1pt]
+\R{\B{(SAMPLE ASSUMPTIONS)}}\par
+\fontsize{10}{11.5}\selectfont
+\noindent\begin{tabular}{|c|p{410pt}|}
+\hline
+\B{S. No.} & \centering\B{Sample Assumptions}\tabularnewline \hline
+\B{1} & Let us assume that this is a distributed airline management system and it is used in the following application:\newline
+\hspace*{1.2em}$\boxdot$\ A request for booking/cancellation of a flight from any source to any destination, giving connected flights in case no direct flight between the specified Source-Destination pair exists.\newline
+\hspace*{1.2em}$\boxdot$\ Calculation of high fliers (most frequent fliers) and calculating appropriate reward points for these fliers.\newline
+Assuming both the transactions are single transactions, we have designed a distributed database that is geographically dispersed at four cities Delhi, Mumbai, Chennai, and Kolkata.\\ \hline
+\B{2} & It is assumed that alumni data will be made available for the project in some phase of its completion. Until the test data will be used for providing the demo for the presentations. It is assumed that the user is familiar with an internet browser and also familiar with handling the keyboard and mouse. Since the application is a web based application there is a need for the internet browser. It will be assumed that the users will possess decent internet connectivity.\\[10pt] \hline
+\B{3} & A number of factors that may affect the requirements specified in the SRS include:\newline
+The workability of the System modules such as those dealing with process migration with the scheduling policies provided by the Libra Scheduler is assumed.\newline
+A basic module of job accounting and payment considerations will be provided, as they are not the focus of the scheduler.\newline
+Users are assumed to have a fair estimate of job execution times, so that the decision to accept or reject a job is facilitated.\\ \hline
+\B{4} & One assumption about the product is that it will always be used on mobile phones that have enough performance. If the phone does not have enough hardware resources available for the application, for\\
+\end{tabular}
+\clearpage
+
+%================== PAGE 4 ==================
+\fontsize{10}{11.5}\selectfont
+\noindent\begin{tabular}{|c|p{410pt}|}
+\hline
+ & example the users might have allocated them with other applications; there may be scenarios where the application does not work as intended or even at all.\newline
+Another assumption is that the GPS components in all phones work in the same way. If the phones have different interfaces to the GPS, the application need to be specifically adjusted to each interface and that would mean the integration with the GPS would have different requirements than what is stated in this specification.\newline
+And so on\ldots..\\ \hline
+\end{tabular}
+\normalsize
+
+\vspace{12pt}
+\hspace*{0.4in}And so on\ldots..
+
+\vspace{12pt}
+\R{\B{(SAMPLE CONSTRAINTS)}}\par\vspace{2pt}
+\fontsize{10}{11.5}\selectfont
+\noindent\begin{tabular}{|c|p{410pt}|}
+\hline
+\B{S. No.} & \centering\B{Sample Constraints}\tabularnewline \hline
+\B{1} & The mobile application is constrained by the system interface to the GPS navigation system within the mobile phone. Since there are multiple system and multiple GPS manufacturers, the interface will most likely not be the same for every one of them. Also, there may be a difference between what navigation features each of them provide.\\ \hline
+\B{2} & The Internet connection is also a constraint for the application. Since the application fetches data from the database over the Internet, it is crucial that there is an Internet connection for the application to function.\\ \hline
+\B{3} & Both the web portal and the mobile application will be constrained by the capacity of the database. Since the database is shared between both application it may be forced to queue incoming requests and therefore increase the time it takes to fetch data.\\ \hline
+\end{tabular}
+\normalsize
+
+\vspace{12pt}
+\hspace*{0.4in}And so on\ldots..
+
+\vspace{12pt}
+\R{\B{PEER ASSESSMENT MATRIX}}
+
+\vspace{10pt}
+Here you need to present a Matrix on 1 (min) to 5 (max) rating of contribution of each member.
+
+\vspace{12pt}
+\R{\B{Sample Example:}}
+
+\vspace{14pt}
+\begin{center}
+\renewcommand{\arraystretch}{1.05}
+\begin{tabular}{|c|c|c|c|c|c|}
+\cline{3-6}
+\multicolumn{2}{c|}{} & \multicolumn{4}{c|}{Evaluation of}\\ \hline
+\multirow{4}{*}{\begin{tabular}{@{}c@{}}Evaluation\\By\end{tabular}} & S1 & \R{1} & \R{3} & \R{5} & \R{1}\\ \cline{2-6}
+ & S2 & \R{4} & \R{1} & \R{4} & \R{2}\\ \cline{2-6}
+ & S3 & \R{5} & \R{4} & \R{1} & \R{4}\\ \cline{2-6}
+ & S4 & \R{1} & \R{3} & \R{2} & \R{2}\\ \hline
+\end{tabular}
+\end{center}
+\vspace{-6pt}
+Here:\\
+S1- Name of first student member of project group (\R{RED} numbered ratings to be filled)
+\clearpage
+
+%================== PAGE 5 : SO MAPPING ==================
+\newgeometry{letterpaper,left=72pt,right=60pt,top=66pt,bottom=60pt}
+\fontsize{11.5}{13.2}\selectfont
+7.6 STUDENT OUTCOMES (SO) DESCRIPTION AND PERFORMANCE INDICATORS (PI)\\
+\R{\B{(SO MAPPING)}}\\
+\R{\B{(Here, SO1-SO7 Mapping for the course `UCS794- Capstone Project' is given. Students need to identify the SOs achieved while developing the capstone project. Fill the outcome field accordingly. Select only those SOs whichever are applicable for your project.)}}
+
+\vspace{10pt}
+\begin{center}\B{Table \R{No.} SO1-SO7 Mapping for the course `UCS794- Capstone Project'}\end{center}
+\vspace{-4pt}
+\fontsize{12}{13.8}\selectfont
+\setlength{\tabcolsep}{4pt}\renewcommand{\arraystretch}{0.9}\noindent\begin{tabular}{|>{\centering\arraybackslash}p{30pt}|p{238pt}|p{178pt}|}
+\hline
+\rowcolor{yellow}\B{SO} & \B{SO Description} & \centering\B{Outcome}\tabularnewline \hline
+1.1 & Ability to identify and formulate problems related to computational domain & \R{Identified problem of degraded and poor quality images. The challenge is how to remove degradations without hurting the signal.}\\ \hline
+1.2 & Apply engineering, science, and mathematics body of knowledge to obtain analytical, numerical, and statistical solutions to solve engineering problems. & \R{Used mathematical concepts like guided filter and wavelet transform for defogging process in image processing. These concepts were also used to interpret and analyze the results.}\\ \hline
+2.1 & Design computing system(s) to address needs in different problem domains and build prototypes, simulations, proof of concepts, wherever necessary, that meet design and implementation specifications. & \\ \hline
+2.2 & Ability to analyze the economic trade-offs in computing systems. & \\ \hline
+3.1 & Prepare and present variety of documents such as project or laboratory reports according to computing standards and protocols. & \\ \hline
+3.3 & Able to communicate effectively with peers in well organized and logical manner using adequate technical knowledge to solve computational domain problems and issues. & \\ \hline
+4.1 & Aware of ethical and professional responsibilities while designing and implementing computing solutions and innovations. & \\ \hline
+4.3 & Evaluate computational engineering solutions considering environmental, societal, and economic contexts. & \\ \hline
+5.1 & Participate in the development and selection of ideas to meet established objective and goals. & \\ \hline
+5.2 & Able to plan, share and execute task responsibilities to function effectively by creating collaborative and inclusive environment in a team. & \\ \hline
+6.1 & Ability to perform experimentations and further analyze the obtained results. & \\ \hline
+6.2 & Ability to analyze and interpret data, make & \\
+\end{tabular}
+\clearpage
+
+%================== PAGE 6 : continuation + REFERENCES ==================
+\fontsize{12}{13.8}\selectfont
+\setlength{\tabcolsep}{4pt}\noindent\begin{tabular}{|>{\centering\arraybackslash}p{30pt}|p{238pt}|p{178pt}|}
+\hline
+ & necessary judgement(s) and draw conclusion(s). & \\ \hline
+7.1 & Able to explore and utilize resources to enhance self-learning. & \\ \hline
+\end{tabular}
+\fontsize{11.5}{13.2}\selectfont
+
+\vspace{22pt}
+\noindent{\fontsize{16}{18}\selectfont\B{REFERENCES}}\par
+\vspace{-2pt}\noindent\rule{\textwidth}{0.8pt}\par\vspace{10pt}
+\noindent For Journal Paper, Refer this Format:
+
+\vspace{4pt}
+\noindent\begin{tabular}{|p{30pt}|p{410pt}|}
+\hline
+\R{S. No.} & Sirname of First Author of Paper, A. (First Name), Sirname of Second Author of Paper, B. (First Name). ``Title of paper.'' Name of the Journal, volume\_number (Issue\_No.), Page Number, date\_of\_Published (Or Year of Published). Eg:\newline
+\hspace*{0.2in}Anderson T., Peterson L., Shenker S., Turner J.. ``Overcoming the Internet impasse through virtualization.'' \textit{IEEE Computer}, vol. 38(4), pp. 34-41, Jan. 26, 2005.\\ \hline
+\end{tabular}
+
+\vspace{28pt}
+\noindent For Conference Paper, Refer this Format:
+
+\vspace{4pt}
+\noindent\begin{tabular}{|p{30pt}|p{410pt}|}
+\hline
+\R{S. No.} & Sirname of First Author of Paper, A. (First Name), Sirname of Second Author of Paper, B. (First Name). ``Title of paper.'' In \textit{Title of Published Proceedings}. date\_of\_Published (Or Year of Published), Page Number.\newline
+Eg:\newline
+Smith J., Jones R., Trello K. ``Adaptive filtering in data communications with self improved error reference.'' In \textit{Proceedings of IEEE International Conference on Wireless Communications '04}, 2004, pp. 65-68.\\ \hline
+\end{tabular}
+
+\vspace{28pt}
+\noindent For Online Websites, refer this Format:
+
+\vspace{4pt}
+\noindent\begin{tabular}{|p{30pt}|p{410pt}|}
+\hline
+\R{S. No.} & \R{[citing online websites]}\\ \hline
+\R{[1]} & Duncan M. \R{(Author(s))} ``Engineering Concepts on Ice.'' \R{(Website Name)} Internet: www.iceengg.edu/staff.html \R{(Website URL)}, Oct. 25, 2000 \R{(Date website updated or published)} [Nov. 29, 2003 \R{(date you last accessed the website)}].\\ \hline
+\end{tabular}
+
+%================== SDG MAPPING REPORT (last page) ==================
+\clearpage
+\newgeometry{letterpaper,left=72pt,right=72pt,top=60pt,bottom=60pt}
+
+\begingroup
+\rmfamily
+\fontsize{12}{14}\selectfont
+\setlength{\parskip}{9pt}
+\begin{center}\B{SUSTAINABLE DEVELOPMENT GOALS (SDG) MAPPING REPORT}\end{center}
+
+\B{CPG No: 10}
+
+\B{Project Title: GLUCare -- Advanced Non-Invasive Glucose Monitoring System}
+
+\B{SDGs Mapped:}
+
+\B{SDG 3 -- Good Health and Well-Being}
+
+The project contributes toward this Sustainable Development Goal by addressing the need for painless and convenient glucose monitoring for diabetic patients. Through non-invasive sensing technologies, the system improves healthcare accessibility and patient comfort, thereby creating a positive societal impact.
+
+\B{SDG 4 -- Quality Education}
+
+The project supports this SDG by enabling interdisciplinary learning in healthcare technology, embedded systems, and AI-driven medical solutions. The proposed solution promotes research-oriented education and technical innovation among students.
+
+\B{SDG 9 -- Industry, Innovation and Infrastructure}
+
+The project further contributes to this SDG through the implementation of advanced spectroscopy and intelligent healthcare monitoring systems. The developed system promotes innovation and technology-based advancement in modern healthcare infrastructure.
+
+\B{Technologies Used}
+
+NIR Spectroscopy, Sensors, Machine Learning (ML), Embedded Systems, Healthcare Monitoring Technologies.
+\endgroup
+\end{document}

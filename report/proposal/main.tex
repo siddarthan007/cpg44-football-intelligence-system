@@ -1,0 +1,419 @@
+\documentclass[12pt,a4paper]{article}
+
+\renewcommand{\baselinestretch}{1.5}
+
+\usepackage[utf8]{inputenc}
+\usepackage[T1]{fontenc}
+
+\usepackage{amsmath}
+\usepackage{amsfonts}
+\usepackage{amssymb}
+\usepackage{algorithm}
+\usepackage{algpseudocode}
+\usepackage{graphicx}
+\usepackage{geometry}
+\usepackage{tabulary}
+\usepackage{caption}
+\usepackage{subcaption}
+\usepackage[table]{xcolor}
+\usepackage{xcolor}
+\usepackage{dirtytalk}
+\usepackage{bm}
+\usepackage{longtable}
+\usepackage{comment}
+
+\graphicspath{{./images/}}
+
+\usepackage[hyphens]{url}
+
+\geometry{
+	left=2.5cm,
+	right=2.5cm,
+	top=2.5cm,
+	bottom=3cm
+}
+
+\usepackage{titlesec}
+
+\setcounter{secnumdepth}{4}
+\setcounter{tocdepth}{4}
+
+\titleformat{\paragraph}
+{\normalfont\normalsize\bfseries}{\theparagraph}{1em}{}
+
+\titlespacing*{\paragraph}
+{0pt}{3.25ex plus 1ex minus .2ex}{1.5ex plus .2ex}
+
+\newenvironment{conditions}
+{\par\vspace{\abovedisplayskip}\noindent
+\begin{tabular}{>{$}l<{$} @{${}={}$} l}}
+{\end{tabular}\par\vspace{\belowdisplayskip}}
+
+\begin{document}
+
+\input{titlepage}
+
+\pagenumbering{gobble}
+
+\renewcommand*\contentsname{Table of Contents}
+\tableofcontents
+
+\newpage
+\newpage
+
+\input{mentorPage}
+
+\newpage
+\newpage
+
+\listoffigures
+
+\newpage
+\newpage
+
+\listoftables
+
+\newpage
+
+\pagenumbering{arabic}
+
+\section{Project Overview}
+
+\subsection{Background}
+
+Sports is a quickly evolving domain where modern technology can be leveraged to improve athlete performance, refine training methodologies, minimize injury risks, and support data-driven decision-making. Recent advancements in AI/ML have transformed the landscape of sports analytics. Many existing sports analytics tools focus on isolated data sources or provide only post-game analysis rather than near real-time performance monitoring. Therefore, there is a growing need for intelligent systems that can integrate multi-modal data and provide predictive and tactical insights.
+
+\subsection{Introduction to Problem Statement}
+
+To address this gap, a comprehensive sports analytics framework is conceptualized. This predictive and tactical intelligence system is designed primarily for football, though its architecture can be adapted to other similar sports. The system aims to monitor, analyze, and enhance athlete performance in real time by leveraging vision-based tracking and wearable data.
+
+The primary functionality of this tool is the fusion of multiple data streams. Computer vision methods are used to monitor player motion and tactical positioning across the field, while wearable devices capture key physiological and spatial metrics. By integrating these visual and sensor-based data sources, machine learning algorithms synthesize insights, shifting performance evaluation from manual observation towards a predictive analytical framework that supports coaches and improves decision-making. 
+
+
+\newpage
+
+\section{Need Analysis}
+
+In the competitive world of football, figuring out exactly how players are performing and how well teams are executing their tactics is a difficult task. For years, we have relied mostly on coaches' insights and post-match video review. But as the game has gotten faster, smarter, and more physically demanding, those methods aren't sufficient anymore. The naked eye cannot catch and coordinate the various micro-movements at a blink. There is a huge gap between what athletes are doing and the kind of data driven decisions that could enhance their performance. That is exactly why we need a system that gives coaches real-time insights instead of just guesses.
+
+Injury prevention is another massive issue. Non-contact injuries like  hamstring strains causes players to miss matches and medical bills. These injuries don't just happen out of nowhere, they are usually preceded by building fatigue that no one notices in the moment. Most tools don't combine internal data from wearable sensors with external movement data from cameras. Therefore, we need a single, smart platform that integrates everything together in real time and actually warns us before player gets hurt. 
+
+Tactically, coaches only see what is happening from the sidelines and few angles. Even with all the expected goals and possession prediction models out there now, we still don't have a proper live system that tracks every player continuously and feeds that into instant tactical advice. That is where this project emerges. We are building a predictive intelligence system that fuses computer vision with wearable sensor data using advanced machine learning.
+
+\newpage
+
+\section{Literature Review}
+
+The integration of computer vision, wearable sensor data, and machine learning techniques has been widely explored in the domain of sports analytics, particularly for football performance monitoring and injury risk assessment. Existing systems and research efforts have primarily focused on either vision based tracking or wearable load analytics in isolation, with limited attempts at multi-modal fusion for real-time predictive and tactical intelligence. 
+
+\subsection{Vision-Based Tracking in Football}
+
+Recent advances in computer vision have provided various techniques for tracking players. Researchers have relied mainly on object detection models, particularly YOLO (You Only Look Once) \cite{redmon2016you} architecture, combined with tracking algorithms like ByteTrack \cite{zhang2022bytetrack}. For instance, Yousef et al. \cite{yousef2025real} demonstrated a cost-effective CV system specially for sport academies, achieving a 96\% accuracy rate in player tracking. However, their system had a common setback in purely optical approaches i.e. poor ball detection rates (36\%) due to occlusion and low resolution video. Zheng et al. \cite{zheng2025review} reviewed these challenges, noting that although Transformer + LSTM hybrids can effectively extract non contact metrics like speed and pass prediction, small object detection and occlusion remain significant setback in uncontrolled match environments. Building on these architectures, Kassymova et al. \cite{kassymova2025predicting} demonstrated that combining CNNs and LSTMs with Gradient Boosting can automate the detection of specific tactical events and player skill patterns, though the approach remains largely reliant on historical event-based data rather than real-time physiological inputs.
+
+\subsection{Wearable Technology and Injury Prediction}
+While computer vision provides extensive external data, wearable technology remains the gold standard for monitoring athlete workload and predicting injury risks. Recent studies have shown machine learning being applied intensively to data derived from Global Positioning System (GPS) units and micro-electromechanical systems (MEMS). Pilka et al. \cite{pilka2023predicting} successfully utilized GPS data in professional football following an approach of the XGBoost algorithm to acute:chronic workload ratios (ACWR) and high-speed running (HSR) metrics. This is further supported by Saberisani et al. \cite{saberisani2025prediction}, who utilized XGBoost and Random Forest models on GPS-derived metrics like decelerations and high-intensity distances to identify acute injury risks in professional league settings. Similarly, Leckey et al. \cite{leckey2025machine} demonstrated that tree based models (Random Forest and XGBoost) are highly effective at evaluating external load data to assess injury risk. However, both studies notice a significant limitation that relying solely on wearable data ignores spatial and kinematic data and lacks the broader positional context that vision based systems provide.
+
+\subsection{Tactical Dynamics and Multimodal Fusion}
+To bridge the gap between individual player metrics and team wide strategies, researchers have explored AI models capable of analyzing collective team dynamics. Teixeira et al. \cite{teixeira2025mapping} used CNN and LSTM architectures to analyze space control and formations from tracking data, achieving up to 90\% accuracy in strategy optimization. Towards multimodal integration, Honda et al. \cite{honda2022pass} proposed a pass receiver prediction system that fuses video footage with player trajectories. By combining a 3D CNN for video body motion with an LSTM for trajectories and a Transformer model, their multi architecture approach yielded a 13\% accuracy improvement over single-modality models. However, as noted in a recent systematic review by Wang et al. \cite{wang2026integrating}, while there is a framework for integrating multimodal AI combining vision and wearables for injury prevention and rehabilitation, there remains a critical lack of practical, all-in-one platforms capable of real-time deployment for non-elite teams. While recent methods like ELASTIC \cite{Kim2025} have made efforts in automating the synchronization of event and tracking data, there is still a gap in applying these automated alignment techniques to live, wearable based physiological data streams in a unified tactical dashboard.
+
+\setlength{\tabcolsep}{4pt}
+
+\begin{center}
+\begin{longtable}{|p{2.2cm}|p{1.8cm}|p{2.6cm}|p{2.6cm}|p{2.8cm}|p{3cm}|}
+\caption{Summary of Literature Review}
+\label{Table1}
+\\ \hline
+\textbf{References} & \textbf{Year of Publication} & \textbf{Concepts Highlighted} & \textbf{Technique(s) used} & \textbf{Significance} & \textbf{Limitations} \\
+\hline
+\endfirsthead
+
+\hline
+\textbf{References} & \textbf{Year of Publication} & \textbf{Concepts Highlighted} & \textbf{Technique(s) used} & \textbf{Significance} & \textbf{Limitations} \\
+\hline
+\endhead
+
+\cite{honda2022pass} & 2022 &
+Multimodal pass-receiver prediction fusing video and trajectories &
+3D-CNN (video body motion) + LSTM (trajectories) + Transformer &
++13\% accuracy improvement from vision features; provides tactical insight &
+Short-term prediction only; no injury-risk forecasting or long-term performance trends \\
+\hline
+
+\cite{pilka2023predicting} & 2023 &
+Injury prediction from GPS wearables in professional football &
+Catapult GPS data; XGBoost on load ratios (ACWR, HSR) &
+F1-score 94.4\%; enables microcycle workload adjustment &
+External load data only; ignores vision-derived positional context and internal signals \\
+\hline
+
+\cite{zheng2025review} & 2025 &
+Player/ball detection, motion prediction, tactical analysis in football videos &
+YOLOv8 + ByteTrack; Transformer-LSTM hybrids &
+Non-contact real-time metrics (speed, possession, pass prediction); scalable alternative to wearables &
+Occlusion, low resolution, small-object detection issues; limited annotated datasets \\
+\hline
+
+\cite{yousef2025real} & 2025 &
+CV system for academies: player tracking, possession, speed metrics &
+YOLOv8 detection + ByteTrack; colour-based team assignment &
+Affordable for modest clubs; high player detection accuracy (96\%) &
+Poor ball detection (36\%); no wearable integration or predictive modules \\
+\hline
+
+\cite{leckey2025machine} & 2025 &
+Machine-learning approaches to sports injury risk (football dominant) &
+Tree-based models (XGBoost, Random Forest); GPS/wearable external load &
+Best performance with multimodal data (AUC ~0.77); identifies current trends and gaps &
+Small heterogeneous datasets; limited real-time deployment and clinical validation \\
+\hline
+
+\cite{teixeira2025mapping} & 2025 &
+AI for tactical behaviour and collective team dynamics &
+CNN/LSTM, graph metrics (centrality), clustering/XGBoost on tracking data &
+Formation and space-control analysis (up to 90\% accuracy); supports strategy optimisation &
+Mostly post-match analysis; lacks full multimodal real-time predictive integration \\
+\hline
+
+\cite{saberisani2025prediction} & 2025 &
+Injury prediction in professional football players &
+Machine learning (XGBoost, Random Forest) on GPS and workload data &
+Identifies key GPS metrics (high-intensity running, decelerations) as predictors for acute injury risk &
+Study focused on a specific geographic cohort, requires validation across diverse leagues and environmental conditions \\
+\hline
+
+\cite{kassymova2025predicting} & 2025 &
+Player skill assessment and tactical optimization &
+CNN, LSTM, and Gradient Boosting on event-based football data &
+Automates the detection of tactical events and provides a framework for skill-based decision support &
+Primary focus on historical data patterns; limited integration of real-time physical workload from wearable sensors \\
+\hline
+
+\cite{Kim2025} & 2025 & 
+Data synchronization in soccer analytics & 
+ELASTIC (Event-Tracking Data Synchronization) & 
+Achieves precise alignment of event and tracking data without manual annotation & 
+Focuses on event-to-tracking sync, could be extended to include wearable/sensor data streams \\
+\hline
+
+\cite{wang2026integrating} & 2026 &
+Multimodal AI for injury prediction and rehabilitation &
+Systematic review of Computer Vision + Wearable Sensor fusion &
+Identifies frameworks for real-time injury management and data-driven rehab &
+Highlights a lack of practical, all-in-one platforms for resource-constrained teams \\
+\hline
+
+\end{longtable}
+\end{center}
+
+\newpage
+
+\section{Research Gaps}
+
+Some of the key research gaps identified from the literature review are as follows:
+
+\begin{itemize}
+\item Most existing systems and research address player tracking and performance analysis in isolation, either using computer vision techniques or wearable sensor data alone. Very limited work exists on effective multimodal fusion.
+
+\item Commercial platforms such as Genius Sports (optical tracking) and Catapult Sports (wearable GNSS/IMU systems) deliver robust individual components but remain highly expensive, proprietary, and inaccessible to resource constrained teams and university clubs.
+
+\item The majority of tools provide insights only in post match mode. Near-real-time tactical decision support modules that generates recommendations during training remain underdeveloped.
+
+\end{itemize}
+
+\newpage
+
+\section{Problem Formulation}
+
+In professional football, improving player performance, team tactics and preventing non contact injuries are important goals that are currently hindered by isolated analysis techniques. Traditional evaluation methods heavily rely on subjective human observation or post-match video analysis, which fail to capture the complex, high speed spatial dynamics and subtle biomechanical variations occurring during live competition. Also, strategic decisions made on the pitch are often reactive rather than proactive.
+
+Furthermore, an important technological gap exists in the real time integration of isolated data streams. While optical tracking is utilized to map external kinematic data (player positioning, velocity, and acceleration) and wearable sensors are deployed to monitor internal physiological workloads (such as heart rate and SpO2 levels), these systems traditionally operate in isolated modalities. Not being able to synchronize and fuse these multimodal data during active gameplay prevents coaching and medical staff from obtaining a holistic understanding of an athlete's immediate physical state.
+
+Because internal exertion is not visible in external movements in real time, the early indicators of physiological fatigue are frequently missed. This gap directly leads to a high occurrence of preventable, non-contact injuries. Also, the lack of immediate spatio-temporal data restricts the ability of coaches to make data-driven, tactical adjustments to exploit opponent vulnerabilities. 
+
+Therefore, the central problem addressed by this project is the lack of a unified intelligence platform capable of continuously tracking athlete movements via computer vision while simultaneously analyzing physiological sensor data. A robust system must be engineered to analyze these multimodal inputs using machine learning algorithms. By resolving this integration problem, insights regarding injury risk and optimal tactical positioning can be delivered, thereby transforming isolated sports data into comprehensive, predictive intelligence.
+
+\newpage
+
+\section{Objectives}
+
+The following objectives have been defined for the successful completion of the capstone project:
+
+\begin{itemize}
+\item To develop an integrated data processing framework that combines vision based player tracking with wearable sensor data streams for athlete monitoring in football.
+
+\item To use a wearable hardware to extract physiological and spatial data from multiple sensors like GPS, accelerometer, pulse oximeters, etc.
+
+\item To design and implement machine learning models capable of analyzing the fusion of multi-modal data to predict performance trends, player and team wise and a tactical decision module that generates recommendations based on the performance.
+
+\item To evaluate the developed system on available datasets or controlled test scenarios.
+\end{itemize}
+
+\newpage
+
+\section{Methodology}
+
+The methodology adopted to achieve the four defined objectives follows a modular pipeline approach. The system architecture processes vision-based tracking and wearable sensor data streams and applies machine learning for prediction and tactical support. The overall workflow is illustrated in Figure~\ref{fig:methodology}.
+
+\begin{figure}[h!]
+	\centering
+	\includegraphics[width=0.95\linewidth]{methodology}
+	\caption{Block Diagram of the Proposed Predictive and Tactical Intelligence System}
+	\label{fig:methodology}
+\end{figure}
+
+The stepwise methodology is described as follows:
+
+\begin{enumerate}
+	\item \textbf{Development of the integrated data processing framework (Objective 1)}: Video footage is captured and processed using object detection (YOLOv8) followed by multi-object tracking (ByteTrack) to extract real-time player positions, speeds, trajectories, and ball movement. Simultaneously, wearable sensor data (GPS, accelerometer, pulse oximeter) is consumed and synchronized. Raw data streams are cleaned and stored in a unified pipeline.
+
+    \item \textbf{Construction of the wearable hardware prototype (Objective 2)}: A custom wearable device is built using a microcontroller integrated with GPS module and sensors like accelerometer, and pulse oximeter. The hardware collects physiological parameters (heart rate, SpO2) and spatial data (position, acceleration) at regular intervals and then the data is fed into the processing framework.
+
+	\item \textbf{Design and implementation of machine learning models and tactical decision support module (Objective 3)}: Features extracted from vision tracking (positional metrics, possession zones, speed) and wearable sensors (distance covered, high-speed running, player load) are combined. Various supervised models for regression/classification and time-series trends are trained on the fused dataset to predict player-wise and team-wise performance trends. Outputs from the prediction models are fed into a decision engine. Rule based logic along with clustering or simple classifiers generates recommendations, such as adjustments, substitutions or redistribution based on analysed performance.
+
+	\item \textbf{Evaluation of the developed system (Objective 4)}: The complete pipeline will be tested on publicly available football tracking datasets (e.g. SoccerNet) and controlled test scenarios recorded during local training sessions.
+\end{enumerate}
+
+This modular design allows seamless development and testing of each component. The approach remains flexible to subtle changes as required during project development timeline.
+
+\newpage
+
+\section{Datasets}
+
+\begin{longtable}{|p{2cm}|p{6cm}|p{2cm}|p{1cm}|p{3cm}|}
+
+\caption{Datasets}
+\label{Table2}
+
+\\ \hline
+\textbf{Name} & \textbf{Features} & \textbf{Size} & \textbf{Year} & \textbf{Organization} \\
+\hline
+
+SoccerNet \cite{DBLP:journals/corr/abs-1804-04527} &
+Raw footages of football matches + annotations of players, ball and field. &
+17.02GB &
+2018 &
+University of Liège and KAIST \\
+
+\hline
+
+\end{longtable}
+
+
+\newpage
+
+\section{Project Outcomes \& Individual Roles}
+
+The capstone project will deliver the following outcomes upon successful completion:
+
+\begin{itemize}
+\item A fully integrated data processing framework that combines vision based player tracking with wearable sensor streams for real-time athlete monitoring in football.
+\item A wearable hardware prototype capable of collecting physiological (heart rate, SpO2) and spatial (GPS, acceleration) data.
+\item Trained machine learning models for predicting player-wise and team-wise performance trends and a tactical decision module that generates recommendations such as formation adjustments, substitutions, and redistribution.
+\item Comprehensive system evaluation results on public datasets and controlled test scenarios, along with a simple visualisation dashboard/app.
+\end{itemize}
+
+The individual roles and responsibilities of the team members are as follows to ensure balanced contribution:
+
+\begin{table}[h!]
+\centering
+\caption{Team Member Roles and Responsibilities}
+\label{tab:roles}
+\begin{tabular}{|c|p{4.5cm}|p{9cm}|}
+\hline
+\textbf{Sr.} & \textbf{Name} & \textbf{Role and Responsibilities} \\
+\hline
+1 & Siddartha Nepal & Overall project coordination and development of the vision-based tracking module and tactical engine. \\
+\hline
+2 & Raghav Agrawal & Development and testing of the wearable hardware prototype, including documentation.\\
+\hline
+3 & Bibek Kumar Thagunna & Implementation of machine learning models using multimodal data sources. \\
+\hline
+4 & Suyogya Sedhai & Development of the tactical engine and visualisation dashboard. \\
+\hline
+5 & Om Narayan Yadav & Data acquisition,  synchronisation, system evaluation and execution of testing scenarios.\\
+\hline
+\end{tabular}
+\end{table}
+
+\newpage
+
+\section{Work Plan}
+
+The work plan for the successful execution of the capstone project has been scheduled from February 2026 to December 2026. The Gantt chart representation below shows the major activities along with their planned timelines, considering academic constraints such as examinations and semester breaks.
+
+\begin{table}[h!]
+\centering
+\small
+\caption{Project Work Plan (Gantt Chart - February to December 2026)}
+\label{tab:workplan}
+
+\resizebox{\textwidth}{!}{
+\begin{tabular}{|c|p{6cm}|c|c|c|c|c|c|c|c|c|c|c|}
+\hline
+\textbf{Sr.} & \textbf{Activity} & \textbf{Feb} & \textbf{Mar} & \textbf{Apr} & \textbf{May} & \textbf{Jun} & \textbf{Jul} & \textbf{Aug} & \textbf{Sep} & \textbf{Oct} & \textbf{Nov} & \textbf{Dec} \\
+\hline
+
+1 & Project Identification, Planning, Literature Review 
+& \cellcolor{gray!60} & \cellcolor{gray!60} &  &  &  &  &  &  &  &  &  \\
+\hline
+
+2 & Design and Prototyping of Wearable Hardware
+&  & \cellcolor{gray!50} & \cellcolor{gray!60} & \cellcolor{gray!40} &  &  &  &  &  &  &  \\
+\hline
+
+3 & Implementation of Vision-based Player Tracking Module
+&  &  & \cellcolor{gray!60} & \cellcolor{gray!40} &  &  &  &  &  &  &  \\
+\hline
+
+4 & Data Collection, Preprocessing and Feature Fusion Pipeline 
+&  &  &  & \cellcolor{gray!40} &  &  &  &  &  &  &  \\
+\hline
+
+5 & Development and Training of Machine Learning Models
+&  &  &  &  & \cellcolor{gray!40} & \cellcolor{gray!40} &  &  &  &  &  \\
+\hline
+
+6 & Development of Tactical Decision Support Module 
+&  &  &  &  &  & \cellcolor{gray!40} & \cellcolor{gray!60} &  &  &  &  \\
+\hline
+
+7 & System Integration, Real-time Testing and Debugging 
+&  &  &  &  &  &  & \cellcolor{gray!50} & \cellcolor{gray!40} & \cellcolor{gray!50} &  &  \\
+\hline
+
+8 & Final Optimization and Documentation
+&  &  &  &  &  &  &  &  & \cellcolor{gray!40} & \cellcolor{gray!70} & \cellcolor{gray!50} \\
+\hline
+
+\end{tabular}
+}
+\end{table}
+
+\newpage
+
+\section{Course Subjects}
+
+The successful execution of this capstone project will utilise conceptual knowledge and practical skill acquired from the following courses and topics:
+
+\begin{itemize}
+\item \textbf{Machine Learning}: Concepts of supervised learning, regression, classification, ensemble methods, and hyperparameter tuning applied to build  ML models for player-wise and team-wise performance trend prediction.
+
+\item \textbf{Computer Vision}: Techniques for object detection and tracking used to implement YOLOv8 for player and ball movement extraction.
+
+\item \textbf{Deep Learning}: Knowledge of recurrent neural networks and time-series modelling applied to LSTM networks for analysing sequential multimodal data streams.
+
+\item \textbf{Engineering Design Project}: Practical skills in hardware prototyping, sensor interfacing and microcontroller programming for building the wearable hardware prototype.
+
+\item \textbf{Artificial Intelligence}: Basic concepts of decision making systems, rule-based engines, and clustering to develop the tactical decision module.
+
+\item \textbf{Software Engineering}: Principles of modular system design, SDLC, integration testing, documentation, and project management applied throughout the development phases.
+\end{itemize}
+
+\newpage
+
+\addcontentsline{toc}{section}{References}
+
+\bibliographystyle{IEEEtran}
+\bibliography{mybib}
+
+\end{document}

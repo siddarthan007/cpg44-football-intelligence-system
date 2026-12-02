@@ -5,7 +5,7 @@ named in each section. Protocol: SoccerNet-Tracking [E1]; the detector and every
 tracker setting were chosen on **9 validation clips** held out of training
 (SNMOT-071, 076, 099, 102, 112, 115, 165, 166, 169); the **49 official test
 clips** were scored once with the frozen configuration. All trackers receive
-identical cached detections (`scripts/benchmark_tracking.py cache`), so
+identical cached detections (`evaluation/benchmark_tracking.py cache`), so
 differences are due to association only. Metrics: HOTA/AssA/DetA [E4],
 IDF1 [E5], MOTA/IDSW [E6], computed by `soccer_analytics/mot_eval.py`
 (TrackEval procedure; unit-tested). Players, goalkeepers and referees are
@@ -73,7 +73,7 @@ Findings worth stating in the report:
 | Appearance model | mAP | Rank-1 |
 |---|---|---|
 | Colour histogram (HSV shirt + shorts) | 0.288 | 0.389 |
-| ResNet-18 BNNeck, batch-hard triplet + ID loss, team-mate-hard sampling (`scripts/train_reid.py`, 6,000 iterations, ~5 min) | **0.789** | **0.884** |
+| ResNet-18 BNNeck, batch-hard triplet + ID loss, team-mate-hard sampling (`training/train_reid.py`, 6,000 iterations, ~5 min) | **0.789** | **0.884** |
 
 Trained only on the 48 training clips; queries come from the first half of
 each validation clip, the gallery from the second half, and the distractors
@@ -99,7 +99,7 @@ by design.
 | Candidate | What was run | Result |
 |---|---|---|
 | RT-DETR-L (transformer), COCO init, 960 px | 3 of 8 planned epochs before an unplanned machine restart | 0.099 mAP50-95 on validation after epoch 3, against 0.42 for the YOLOv8m baseline. DETR-style models need far longer schedules (around 72 epochs in the RT-DETR paper), which do not fit this laptop budget. Not adopted. |
-| YOLO26s-P2, native-scale 640 px tiles (SAHI-style), full-frame 1920 px inference | 30 epochs (`scripts/train_detector_p2.py`) | On the 49 test clips: 0.427 mAP50-95 against 0.422 for YOLOv8m at 1280 px; ball AP50-95 0.161 against 0.158. Inference 36 ms per frame against 23 ms. The gain is within run-to-run noise and costs 57 % more time per frame, so YOLOv8m stays in use. A measured negative result: tiling helped training fit the ball, but the full-frame test score barely moved. |
+| YOLO26s-P2, native-scale 640 px tiles (SAHI-style), full-frame 1920 px inference | 30 epochs (`training/train_detector_p2.py`) | On the 49 test clips: 0.427 mAP50-95 against 0.422 for YOLOv8m at 1280 px; ball AP50-95 0.161 against 0.158. Inference 36 ms per frame against 23 ms. The gain is within run-to-run noise and costs 57 % more time per frame, so YOLOv8m stays in use. A measured negative result: tiling helped training fit the ball, but the full-frame test score barely moved. |
 
 Why YOLO26-P2 on tiles: the ball is 6-15 px. A stride-4 head keeps a 4 px
 grid for it, YOLO26 is NMS-free (no suppression of overlapping players), and
@@ -141,7 +141,7 @@ the best of a 36-setting grid on validation. Spare balls near the touchline or
 goal remain the main false-positive source; the shot detector therefore needs
 a sustained strike next to a player.
 
-## 8. Physics checks with known ground truth (`scripts/evaluate_physics.py`)
+## 8. Physics checks with known ground truth (`evaluation/evaluate_physics.py`)
 
 3D ball from one camera (40 random shots per noise level, broadcast-like camera
 recovered from its homography):

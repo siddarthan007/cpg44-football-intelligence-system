@@ -203,7 +203,7 @@ if [[ -z "$WEIGHTS" ]]; then
     if [[ -f "$candidate" ]]; then WEIGHTS="$candidate"; break; fi
   done
   [ -z "$WEIGHTS" ] && WEIGHTS=$(ls -t runs/detect/soccernet_v*/weights/best.pt runs/detect/*/weights/best.pt 2>/dev/null | head -1 || true)
-  [ -z "$WEIGHTS" ] && [ -f "yolov8m.pt" ] && WEIGHTS="yolov8m.pt"
+  [ -z "$WEIGHTS" ] && [ -f "models/pretrained/yolov8m.pt" ] && WEIGHTS="models/pretrained/yolov8m.pt"
   [ -z "$WEIGHTS" ] && [ -f "yolov8s.pt" ] && WEIGHTS="yolov8s.pt"
   [ -z "$WEIGHTS" ] && [ -f "yolov8n.pt" ] && WEIGHTS="yolov8n.pt"
 fi

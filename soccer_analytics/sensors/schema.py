@@ -10,7 +10,7 @@ from __future__ import annotations
 from dataclasses import dataclass, field
 from typing import Dict, Optional, Tuple
 
-# load/injury types live in a neutral module to avoid a catapult<->sensors cycle;
+# load/injury types live in a neutral module to avoid a workload<->sensors cycle;
 # re-exported here so existing `from .schema import WorkloadFeatures` keeps working.
 from ..loadtypes import WorkloadFeatures, InjuryRisk
 

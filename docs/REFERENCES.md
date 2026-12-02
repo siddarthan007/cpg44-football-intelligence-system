@@ -18,11 +18,11 @@ named in the last column.
 |---|---|---|---|
 | D1 | Jocher, G., Chaurasia, A., Qiu, J. *Ultralytics YOLOv8*, software, 2023. https://github.com/ultralytics/ultralytics | core | `tracker.py` |
 | D2 | Carion, N. et al. "End-to-End Object Detection with Transformers (DETR)." ECCV 2020. arXiv:2005.12872 | core | background |
-| D3 | Zhao, Y. et al. "DETRs Beat YOLOs on Real-time Object Detection (RT-DETR)." CVPR 2024. arXiv:2304.08069 | core | `scripts/train_detector_compare.py` |
+| D3 | Zhao, Y. et al. "DETRs Beat YOLOs on Real-time Object Detection (RT-DETR)." CVPR 2024. arXiv:2304.08069 | core | `training/train_detector_compare.py` |
 | D4 | Lv, W. et al. "RT-DETRv2: Improved Baseline with Bag-of-Freebies for Real-Time Detection Transformer." arXiv:2407.17140, 2024 | core | background |
 | D5 | RT-DETRv4 (foundation-model distillation), arXiv:2510.25257, ECCV 2026; https://github.com/AIMIA-PKU/RT-DETRv4 | seen (earlier pass) | `docs/RTDETR_AND_REPLAYFIELD.md` |
 | D7 | Akyon, F. C., Altinuc, S. O., Temizel, A. "Slicing Aided Hyper Inference and Fine-tuning for Small Object Detection (SAHI)." ICIP 2022. arXiv:2202.06934 | core | native-scale tile training, `scripts/build_tiles.py` |
-| D8 | Ultralytics YOLO26 (end-to-end, NMS-free; small-target-aware label assignment), docs.ultralytics.com/models/yolo26, 2025-2026; `yolo26-p2.yaml` stride-4 head | seen (installed package) | `scripts/train_detector_p2.py` |
+| D8 | Ultralytics YOLO26 (end-to-end, NMS-free; small-target-aware label assignment), docs.ultralytics.com/models/yolo26, 2025-2026; `yolo26-p2.yaml` stride-4 head | seen (installed package) | `training/train_detector_p2.py` |
 | D6 | Komorowski, J., Kurzejamski, G., Sarwas, G. "FootAndBall: Integrated Player and Ball Detector." VISAPP 2020. arXiv:1912.05445 | core | ball ROI design |
 
 ## Multi-object tracking and re-identification
@@ -45,7 +45,7 @@ named in the last column.
 | T14 | Segu, M. et al. "SambaMOTR: Samba-based Tracking with Synchronized State Space Models." ICLR 2025. arXiv:2410.01806 | core | transformer/SSM study |
 | T15 | "Motion-Aware Transformer for Multi-Object Tracking (MATR)." arXiv:2509.21715, 2025 (72.2-72.7 HOTA SportsMOT) | seen | transformer-tracking study |
 | T16 | Luo, H. et al. "Bag of Tricks and a Strong Baseline for Deep Person Re-identification." CVPR Workshops 2019. arXiv:1903.07071 | core | `reid_model.py` (BNNeck, last stride 1) |
-| T17 | Hermans, A., Beyer, L., Leibe, B. "In Defense of the Triplet Loss for Person Re-Identification." arXiv:1703.07737, 2017 | core | batch-hard triplet in `scripts/train_reid.py` |
+| T17 | Hermans, A., Beyer, L., Leibe, B. "In Defense of the Triplet Loss for Person Re-Identification." arXiv:1703.07737, 2017 | core | batch-hard triplet in `training/train_reid.py` |
 | T18 | He, K. et al. "Deep Residual Learning for Image Recognition." CVPR 2016 | core | ReID backbone |
 | T19 | Zhou, K. et al. "Omni-Scale Feature Learning for Person Re-Identification (OSNet)." ICCV 2019. arXiv:1905.00953 | core | comparison baseline |
 | T20 | Kalman, R. E. "A New Approach to Linear Filtering and Prediction Problems." J. Basic Eng. 82, 1960 | core | `filters.py`, `imm_tracker.py` |
@@ -102,7 +102,7 @@ named in the last column.
 | W10 | Impellizzeri, F. M. et al. "Acute:Chronic Workload Ratio: Conceptual Issues and Fundamental Pitfalls." IJSPP 15(6), 2020 | core | ACWR not used as a diagnosis |
 | W11 | Mohr, M., Krustrup, P., Bangsbo, J. "Match Performance of High-Standard Soccer Players with Special Reference to Development of Fatigue." J Sports Sci 21(7), 2003 | core | HSR decline rule |
 | W12 | Bradley, P. S., Noakes, T. D. "Match Running Performance Fluctuations in Elite Soccer: Indicative of Fatigue, Pacing or Situational Influences?" J Sports Sci 31(15), 2013 | core | caution on fatigue inference |
-| W13 | Osgnach, C. et al. "Energy Cost and Metabolic Power in Elite Soccer: A New Match Analysis Approach." MSSE 42(1), 2010 | core | `catapult.py` metabolic power |
+| W13 | Osgnach, C. et al. "Energy Cost and Metabolic Power in Elite Soccer: A New Match Analysis Approach." MSSE 42(1), 2010 | core | `workload.py` metabolic power |
 | W14 | Multi-sensor fusion for fatigue in university soccer players, Frontiers in Physiology 2026, doi:10.3389/fphys.2026.1775906; PubMed 41788876 | guide / earlier pass | supervised-model roadmap |
 | W15 | "Towards Athlete Fatigue Assessment from Association Football Videos" (acceleration-speed profiles). arXiv:2604.05636, 2026 | guide | A, S profile (future card) |
 
@@ -133,7 +133,7 @@ named in the last column.
 | V10 | Townshend, Worringham & Stewart (2008). Assessment of speed and position during human locomotion using nondifferential GPS. *Med Sci Sports Exerc* 40(1):124-132 | core | Doppler speed in the GNSS Kalman filter |
 | V11 | Cristian (1989). Probabilistic clock synchronization. *Distributed Computing* 3(3):146-158 | core | relay clock offset |
 | V12 | Teixeira, Jung & Savvides (2010). Tasking networked CCTV cameras and mobile phones to identify and localize multiple people. *UbiComp* | core | vest-to-track association |
-| V13 | Edwards, S. *The Heart Rate Monitor Book*. Polar Electro, 1993: summated heart-rate zone training load (TRIMP) | core | `trimp_weight` in `catapult.py`, load indicator |
+| V13 | Edwards, S. *The Heart Rate Monitor Book*. Polar Electro, 1993: summated heart-rate zone training load (TRIMP) | core | `trimp_weight` in `workload.py`, load indicator |
 | V14 | Tanaka, H., Monahan, K. D. & Seals, D. R. "Age-predicted maximal heart rate revisited." JACC 37(1), 2001: HRmax = 208 - 0.7 x age | core | `sensors/wearer.py` heart-rate zones |
 | V15 | StatsBomb. *StatsBomb Open Data*, UEFA Euro 2024 event data, github.com/statsbomb/open-data | data | pass completion by length, `training/fit_pass_model.py` |
 | V16 | Lövdal, S., den Hartigh, R. & Azzopardi, G. "Injury prediction in competitive runners with machine learning." IJSPP 16(10), 2021; data doi:10.34894/UWU9PV (CC0) | core | `training/train_load_models.py` |
@@ -164,6 +164,6 @@ named in the last column.
 
 | ID | Reference | Use |
 |---|---|---|
-| P1 | Replayfield, https://replayfield.com (accessed 12 Nov 2026): pre-launch amateur-football video analysis; capture guide, match room, review of uncertain goals, 3D goal replay, player cards | Problem framing only. CPG44 does not copy its layout, copy or visuals; see `docs/DESIGN_RATIONALE.md` |
+| P1 | Replayfield, https://replayfield.com (accessed 12 Nov 2026): pre-launch amateur-football video analysis; capture guide, match room, review of uncertain goals, 3D goal replay, player cards | Problem framing only. its layout, wording and visuals were not used |
 | P2 | `CPG44_Football_Intelligence_Enhancement_Guide.pdf` (project file, Nov 2026) | Engineering plan; several numbers in it are marked provisional by its author |
 | P3 | Project proposal: Nepal, S., Agrawal, R., Thagunna, B. K., Sedhai, S., Yadav, O. N. *Predictive and Tactical Intelligence System for Athlete Performance Using Vision-Based Tracking and Wearable Data Analytics*, CPG 44, TIET Patiala, March 2026 | Objectives |

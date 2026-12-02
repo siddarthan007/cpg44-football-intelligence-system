@@ -35,7 +35,7 @@ def snapshot_to_sample(state: Dict[str, Any], player_id: int) -> Optional[Sensor
 
     Heart rate prefers the 12-second stable ECG estimate. IMU
     acceleration is converted from m/s² to g so :class:`LoadEngine` PlayerLoad
-    matches the Catapult convention used elsewhere in the pipeline.
+    matches the convention used elsewhere in the pipeline.
     """
     if not state:
         return None

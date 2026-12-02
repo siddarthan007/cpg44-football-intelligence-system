@@ -22,7 +22,7 @@ import math
 from collections import deque
 from typing import Deque, List, Optional, Tuple
 
-from soccer_analytics.catapult import TERRAIN_KT, energy_cost
+from soccer_analytics.workload import TERRAIN_KT, energy_cost
 
 ZONE_KMH = (0.0, 7.2, 14.4, 19.8, 25.2)
 BIN_S = 30.0

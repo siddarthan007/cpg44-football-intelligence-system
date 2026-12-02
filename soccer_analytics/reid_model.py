@@ -3,7 +3,7 @@
 Architecture follows the "Bag of Tricks" strong ReID baseline (Luo et al.,
 CVPR-W 2019): ImageNet ResNet-18 trunk with last-stage stride 1, global average
 pooling, and a BatchNorm neck whose output is the L2-normalised embedding.
-It is trained by ``scripts/train_reid.py`` on SoccerNet-Tracking *training*
+It is trained by ``training/train_reid.py`` on SoccerNet-Tracking *training*
 sequences with identity cross-entropy plus batch-hard triplet loss, sampling
 identities from the same clip so the hard negatives are team-mates in the same
 kit, which is exactly the confusion colour histograms cannot resolve.

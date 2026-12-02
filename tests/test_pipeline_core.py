@@ -112,7 +112,7 @@ def test_kalman_recovers_constant_velocity():
 
 
 def test_metabolic_energy_cost_flat():
-    from soccer_analytics.catapult import energy_cost
+    from soccer_analytics.workload import energy_cost
     assert abs(energy_cost(0.0) - 3.6) < 1e-6   # hard flat surface, constant speed = 3.6 J/kg/m
     assert abs(energy_cost(0.0, 1.29) - 4.644) < 1e-3   # natural grass (Osgnach et al. 2010)
     assert energy_cost(3.0) > energy_cost(0.0)   # accelerating costs more
@@ -120,7 +120,7 @@ def test_metabolic_energy_cost_flat():
 
 
 def test_loadengine_metabolic_power():
-    from soccer_analytics.catapult import LoadEngine
+    from soccer_analytics.workload import LoadEngine
     le = LoadEngine(mass_kg=75)
     # constant 6 m/s (HSR) for 5 s, no acceleration
     for i in range(125):
@@ -439,7 +439,7 @@ def test_substitution_advisor_ranks_fatigued_player():
 
 
 def test_hardware_chain_end_to_end():
-    """Wearable JSON → sync → fusion → Catapult load → injury → substitution.
+    """Wearable JSON → sync → fusion → load → injury → substitution.
     The exact chain campus hardware will drive (transport differs, logic identical)."""
     import math
     from soccer_analytics.sensors import FusionEngine, SensorVideoSync, HeuristicInjuryModel
@@ -498,7 +498,7 @@ if __name__ == "__main__":
 
 
 def test_live_load_counts_held_efforts_not_noise_and_resets():
-    from soccer_analytics.catapult import LoadEngine
+    from soccer_analytics.workload import LoadEngine
     eng = LoadEngine()
     dt = 0.04
     # jogging at 4 m/s with one-frame tracking spikes to 9 m/s and 8 m/s² jolts
@@ -521,7 +521,7 @@ def test_live_load_counts_held_efforts_not_noise_and_resets():
 
 def test_live_load_brakes_as_well_as_accelerates():
     """Speed up 3 -> 7 m/s over 1.5 s, hold, slow back down: one effort each way."""
-    from soccer_analytics.catapult import LoadEngine
+    from soccer_analytics.workload import LoadEngine
     eng, dt, v = LoadEngine(), 0.04, 3.0
     profile = [3.0] * 25 + [3.0 + 4.0 * k / 37 for k in range(38)] + [7.0] * 25 + [7.0 - 4.0 * k / 37 for k in range(38)] + [3.0] * 25
     for v in profile:

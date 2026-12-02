@@ -118,7 +118,7 @@ Heart rate also feeds training load as Edwards' TRIMP (minutes in each zone of
 maximum heart rate, weighted 1 to 5), which replaces the old optical SpO2 input
 of the load indicator.
 
-| Synthetic check (`scripts/evaluate_physics.py`, 18 recordings, 60 to 190 bpm, rest to hard running) | Result |
+| Synthetic check (`evaluation/evaluate_physics.py`, 18 recordings, 60 to 190 bpm, rest to hard running) | Result |
 |---|---|
 | Beats found | 100 % |
 | Heart rate within 3 bpm | 18 of 18 |

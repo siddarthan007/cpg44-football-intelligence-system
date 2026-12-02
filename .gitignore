@@ -48,13 +48,17 @@ firmware/*/generated_config.h
 configs/relay_ca.pem
 
 # Local report builds and Windows download metadata
-mid_sem_submission_2026/build/
+report/*/build/
 **/*:Zone.Identifier
 .exportenv
 
 # Benchmark caches and ReID crops (regenerate with scripts/benchmark_tracking.py / train_reid.py)
 data/benchmarks/dets/
 data/reid/
+data/external/*/
+!data/external/fetch_statsbomb.sh
+data/sessions/
+data/squad.json
 demo/analysis/*/annotated.mp4
 demo/analysis/*/review.json
 data/vest_sessions/
@@ -64,3 +68,4 @@ demo/analysis/*/clips/
 data/adapt/
 data/cache/
 .relay.env
+report/proposal/signature.png

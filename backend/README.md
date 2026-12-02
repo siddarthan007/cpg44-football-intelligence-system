@@ -9,5 +9,5 @@ PYTHONPATH=backend/src:. python -m uvicorn cpg44_api.main:app --host 0.0.0.0 --p
 
 Docs: http://127.0.0.1:8000/docs
 
-Run `scripts/run_hub.sh` first. It receives the public relay stream and exposes
+Run `scripts/start_system.sh` first. It receives the public relay stream and exposes
 processed wearable values to this API.
