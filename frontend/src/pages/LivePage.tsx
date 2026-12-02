@@ -8,6 +8,9 @@ import { Dial } from '../vest/Dials';
 import { ZONES } from '../lib/physical';
 import type { Insight } from '../lib/analysis';
 import { useLive } from '../lib/useLive';
+import { toPitch, useGround } from '../vest/ground';
+import type { VestLive } from '../vest/types';
+import { getJson } from '../vest/useVest';
 import type { LivePlayer } from '../lib/types';
 
 type Camera = { id: string; name: string; type: string };
@@ -98,6 +101,13 @@ export const LivePage = () => {
   const [selected, setSelected] = useState<number>();
   const [frameOk, setFrameOk] = useState(false);
   const [busy, setBusy] = useState(false);
+  // with the pitch marked by GPS, the vest's own position stands beside the camera's players
+  const { ground } = useGround();
+  const [vestLive, setVestLive] = useState<VestLive>();
+  useEffect(() => {
+    const pull = () => getJson<VestLive>('/api/v1/vest/live?since=1e12').then(setVestLive).catch(() => setVestLive(undefined));
+    void pull(); const t = window.setInterval(() => void pull(), 500); return () => window.clearInterval(t);
+  }, []);
   const boardPanel = useRef<HTMLElement>(null);
   const pollVision = useCallback(() => api.visionStatus().then(v => setVision(v as Vision)).catch(() => setVision({})), []);
   useEffect(() => { void pollVision(); const t = window.setInterval(() => void pollVision(), 2000); return () => window.clearInterval(t); }, [pollVision]);
@@ -116,6 +126,9 @@ export const LivePage = () => {
   const insights = (data?.coach_insights ?? []).filter(c => c.kind !== 'data');
   const warnings = [...(data?.data_quality?.warnings ?? []), ...(data?.coach_insights ?? []).filter(c => c.kind === 'data').map(c => c.title)];
   const vests = players.filter(p => p.wearable).length;
+  const gps = vestLive?.connected ? vestLive.now.position : null;
+  const spot = ground && gps ? toPitch(ground, gps.lat, gps.lon) : null;
+  const vestMark = spot ? { x: (spot[0] / ground!.length) * L, y: (spot[1] / ground!.width) * W, bpm: vestLive!.now.bpm } : null;
   const stop = async () => { setBusy(true); try { await api.stopVision(); await pollVision(); } finally { setBusy(false); } };
   const full = () => { if (document.fullscreenElement) void document.exitFullscreen(); else void boardPanel.current?.requestFullscreen?.(); };
 
@@ -164,7 +177,7 @@ export const LivePage = () => {
           </div>
           <button className="icon-btn" onClick={full} aria-label="Full screen" title="Full screen"><Glyph g="expand" size={16} /></button>
         </div>
-        {metric ? <div className="board-wrap"><LiveBoard L={L} W={W} kind={kind} players={players} ball={data?.ball ?? null} heat={data?.heatmap}
+        {metric ? <div className="board-wrap"><LiveBoard L={L} W={W} kind={kind} players={players} ball={data?.ball ?? null} heat={data?.heatmap} vest={vestMark}
           mode={view} selected={player?.track_id} onSelect={setSelected} /></div>
           : <div className="empty"><Glyph g="pitch" size={36} /><span>Calibrate the ground to place players</span><Link className="btn ghost small" to="/setup/pitch">Pitch setup</Link></div>}
       </section>

@@ -9,8 +9,8 @@ figure whose sensor has not reported stays empty.
 Definitions
   Speed zones    0, 7.2, 14.4, 19.8 and 25.2 km/h, the bands common in football.
   Effort         speed changing by 2, 3 or 4 m/s² or more over 0.6 s or longer.
-  Body load      sum of the change in acceleration between samples, in g, / 100
-                 (Boyd, Ball & Aughey 2011).
+  Body load      accumulated change of acceleration in g, / 100, as a 100 Hz
+                 equivalent (Boyd, Ball & Aughey 2011).
   Jump           0.2 to 0.9 s of near weightlessness then a landing; the height
                  follows from the time in the air, h = g t² / 8.
   Step           a regular rise and fall of the trunk between 1.2 and 4 a second.
@@ -22,6 +22,7 @@ import math
 from collections import deque
 from typing import Deque, List, Optional, Tuple
 
+from soccer_analytics.sensors.calibration import BodyLoad
 from soccer_analytics.workload import TERRAIN_KT, energy_cost
 
 ZONE_KMH = (0.0, 7.2, 14.4, 19.8, 25.2)
@@ -57,7 +58,7 @@ class VestSession:
         self.jumps: List[float] = []       # heights, m
         self.steps = 0
         self.cadence: Optional[float] = None
-        self._last_a = None
+        self._body = BodyLoad()
         self._impact_t = self._step_t = -1e9
         self._impact_peak = 0.0
         self._fall_from = None
@@ -118,7 +119,7 @@ class VestSession:
             a = self._accel(t, speed)
             if a is not None:
                 self.max_acc, self.max_dec = max(self.max_acc, a), max(self.max_dec, -a)
-                self.power = energy_cost(a, TERRAIN_KT["grass"]) * mid
+                self.power = min(120.0, max(0.0, energy_cost(a, TERRAIN_KT["grass"]) * mid))
                 self.energy_jkg += max(0.0, self.power) * dt
                 self._track_effort(t, a)
         elif prev:
@@ -173,11 +174,9 @@ class VestSession:
         if b is None:
             return
         mag = math.sqrt(sum(x * x for x in accel_g))
-        if self._last_a is not None and not still:
-            d = math.sqrt(sum((x - y) ** 2 for x, y in zip(accel_g, self._last_a))) / 100.0
-            self.load += d
-            b["load"] += d
-        self._last_a = tuple(accel_g)
+        d = self._body.add(accel_g, still)
+        self.load += d
+        b["load"] += d
         self._load_hist.append((t, self.load))
         self.peak_g = max(self.peak_g, mag)
         if mag >= 5.0:
@@ -195,6 +194,14 @@ class VestSession:
         if t - self._trace_t >= 0.1:
             self._trace_t = t
             self.accel_trace.append((round(t - self.t0, 2), round(abs(mag - 1.0), 3)))
+
+    def imu_lost(self) -> None:
+        """The motion sensor stopped making sense: do not bridge over the gap."""
+        self._body.gap()
+        self._fall_from = self._flight = None
+        self._load_hist.clear()
+        self._run.clear()
+        self.cadence = None
 
     def _jump(self, t: float, mag: float) -> None:
         if mag < 0.4:

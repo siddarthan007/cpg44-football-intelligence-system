@@ -16,10 +16,10 @@ export interface VestLive {
     speed_kmh: number | null; power_wkg: number | null;
     position: { lat: number; lon: number; sigma_m: number; course_deg: number } | null;
     satellites: number | null; hdop: number | null; bpm: number | null; rmssd_ms: number | null; hr_reason: string | null;
-    accel_g: [number, number, number]; still: boolean | null; load_rate: number | null; cadence: number | null;
+    accel_g: [number, number, number] | null; imu_fault?: boolean; still: boolean | null; load_rate: number | null; cadence: number | null;
   };
   totals: Totals; heart_zones: HeartZones; timeline: Bin[]; accel_trace: [number, number][]; trail: TrailPoint[];
-  device: { battery: { pct: number; minutes_left: number | null } | null; rssi_dbm: number | null; ecg_lead_off: boolean | null; gps_rx: boolean | null };
+  device: { battery: { pct: number; volts?: number; charging?: boolean; minutes_left: number | null; minutes_to_full?: number | null } | null; rssi_dbm: number | null; ecg_lead_off: boolean | null; gps_rx: boolean | null };
 }
 export interface SessionRow {
   id: string; name: string | null; player: string | null; player_id: number | null; started_unix: number; rpe: number | null;

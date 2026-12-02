@@ -1,13 +1,13 @@
 import { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { Glyph } from '../components/Glyph';
-import { getJson } from './useVest';
+import { getJson, sendJson } from './useVest';
 import type { Wearer } from './types';
 
 type Status = {
   connected?: boolean; gyro_calibrated?: boolean; accel_scale_calibrated?: boolean; transport_delay_ms?: number | null; dropped_samples?: number | null;
-  rates_hz?: Record<string, number>; expected_hz?: Record<string, number | null | undefined>; gps?: { fix?: boolean }; parts?: { gnss?: boolean | null };
-  imu?: { accel_cal_poses?: number }; player_id?: number | null; wearer?: Wearer;
+  rates_hz?: Record<string, number>; expected_hz?: Record<string, number | null | undefined>; gps?: { fix?: boolean }; parts?: { gnss?: boolean | null }; battery?: { pct: number; volts: number; charging: boolean; ohm: number } | null;
+  imu?: { accel_cal_poses?: number; fault?: boolean }; player_id?: number | null; wearer?: Wearer;
 };
 const DESIGN = { imu: 50, ecg: 5, gps: 5 };
 
@@ -33,6 +33,15 @@ function Rate({ kind, got, want, off }: { kind: string; got?: number; want: numb
   return <div className="rate"><span>{kind}</span><div className="rate-bar"><i className={tone} style={{ width: `${share * 100}%` }} /></div><b>{off ?? (got == null ? 'none' : `${Math.round(share * 100)}%`)}</b></div>;
 }
 
+/** The voltage the app sees; a meter reading at the cell takes out the divider's tolerance. */
+function Battery({ b }: { b: NonNullable<Status['battery']> }) {
+  const [volts, setVolts] = useState('');
+  const [note, setNote] = useState('');
+  const fit = () => sendJson('POST', '/api/v1/vest/battery/meter', { volts: Number(volts) }).then(() => { setNote('Matched'); setVolts(''); }).catch((e: Error) => setNote(e.message));
+  return <div className="batt-check"><b>{Math.round(b.pct)}%</b><span>{b.charging ? 'charging' : 'on battery'}, {b.volts.toFixed(2)} V</span>
+    <form onSubmit={e => { e.preventDefault(); void fit(); }}><label>Multimeter at the battery<input type="number" step={0.01} min={3} max={4.4} value={volts} onChange={e => setVolts(e.target.value)} placeholder="V" /></label><button className="btn ghost small" disabled={!volts}>Match</button><span className="muted" role="status">{note}</span></form></div>;
+}
+
 /** Is the vest sending everything, is it calibrated, and who wears it. */
 export const VestCheckPage = () => {
   const [s, setS] = useState<Status>({});
@@ -47,7 +56,7 @@ export const VestCheckPage = () => {
   if (!s.connected) return <div className="vest-wait"><Glyph g="vest" size={40} /><h2>No vest heard from</h2><p className="muted">Switch the vest on near the Wi-Fi it knows.</p><Link className="btn ghost" to="/setup/vest">Set up a vest</Link></div>;
   return <div className="checkgrid">
     <section className="tile" aria-label="Readings arriving"><h2>Readings arriving</h2>
-      <div className="rates"><Rate kind="Movement" got={s.rates_hz?.imu} want={want.imu} /><Rate kind="Heart" got={s.rates_hz?.ecg} want={want.ecg} />
+      <div className="rates"><Rate kind="Movement" got={s.imu?.fault ? 0 : s.rates_hz?.imu} want={want.imu} off={s.imu?.fault ? 'check wires' : undefined} /><Rate kind="Heart" got={s.rates_hz?.ecg} want={want.ecg} />
         <Rate kind="GPS" got={s.gps?.fix ? s.rates_hz?.gps : 0} want={want.gps} off={s.parts?.gnss === false ? 'off' : s.gps?.fix ? undefined : 'no fix'} /></div></section>
     <section className="tile" aria-label="Calibration"><h2>Calibration</h2>
       <div className="cal-rows">
@@ -55,6 +64,7 @@ export const VestCheckPage = () => {
         <div className="cal-row"><Glyph g={s.accel_scale_calibrated ? 'check' : 'warn'} size={18} /><div><b>Acceleration</b><span>{s.accel_scale_calibrated ? 'done' : 'rest the vest on each of its six sides for two seconds'}</span>
           {!s.accel_scale_calibrated && <div className="poses" aria-label={`${poses} of 6 sides`}>{Array.from({ length: 6 }, (_, k) => <i key={k} className={k < poses ? 'got' : ''} />)}</div>}</div></div>
       </div></section>
+    {s.battery && <section className="tile" aria-label="Battery"><h2>Battery</h2><Battery b={s.battery} /></section>}
     <section className="tile" aria-label="Wearer"><h2>Wearer, vest {s.player_id ?? 1}</h2><WearerCard vest={s.player_id ?? 1} w={s.wearer} /></section>
   </div>;
 };

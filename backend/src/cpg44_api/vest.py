@@ -17,6 +17,7 @@ from typing import Callable, List, Optional
 import httpx
 from fastapi import APIRouter, HTTPException
 
+from soccer_analytics.sensors import ground
 from soccer_analytics.sensors.load_model import LoadModels, days_from_sessions
 
 SESSION_ID = re.compile(r"^[0-9]{8}T[0-9]{6}$")
@@ -95,6 +96,11 @@ def make_router(hub_url: Callable[[], str], root: Path) -> APIRouter:
     async def live(since: float = -1.0):
         return await hub("GET", "/api/vest", params={"since": since})
 
+    @r.post("/battery/meter")
+    async def battery_meter(body: dict):
+        """A multimeter reading at the cell corrects the voltage divider."""
+        return await hub("POST", "/api/battery/meter", json={"volts": body.get("volts")})
+
     @r.post("/session/start")
     async def start(body: dict):
         return await hub("POST", "/api/session/start", json={"name": str(body.get("name") or "")[:40]})
@@ -106,6 +112,32 @@ def make_router(hub_url: Callable[[], str], root: Path) -> APIRouter:
             return {"saved": False, "reason": "shorter than a minute, so it was not kept", "session": rec}
         store.save(rec)
         return {"saved": True, "session": rec}
+
+    ground_file = root / "data" / "live" / "ground.json"
+
+    @r.get("/ground")
+    async def get_ground():
+        try:
+            return json.loads(ground_file.read_text())
+        except (OSError, ValueError):
+            return {}
+
+    @r.put("/ground")
+    async def put_ground(body: dict):
+        try:
+            g = ground.fit(body.get("corners") or [], float(body.get("length") or 105), float(body.get("width") or 68))
+        except (KeyError, TypeError, ValueError) as exc:
+            raise HTTPException(status_code=422, detail=str(exc))
+        ground_file.parent.mkdir(parents=True, exist_ok=True)
+        tmp = ground_file.with_suffix(".tmp")
+        tmp.write_text(json.dumps(g, indent=1))
+        os.replace(tmp, ground_file)
+        return g
+
+    @r.delete("/ground")
+    async def delete_ground():
+        ground_file.unlink(missing_ok=True)
+        return {"ok": True}
 
     @r.get("/sessions")
     async def sessions(vest: Optional[int] = None):

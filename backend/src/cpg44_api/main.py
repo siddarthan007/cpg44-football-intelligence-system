@@ -1210,7 +1210,7 @@ def create_app() -> FastAPI:
                       "ecg": device.get("ecg"), "gnss": device.get("gps_rx")},
             "gps": {k: (state.get("gps") or {}).get(k) for k in ("fix", "sat", "hdop", "filtered")},
             "imu": {k: imu.get(k) for k in ("accel_cal_poses", "accel_calibrated", "player_load", "player_load_per_min",
-                                            "stationary", "temperature_c", "impacts", "peak_g")},
+                                            "stationary", "temperature_c", "impacts", "peak_g", "fault")},
             "heart_zones": state.get("heart_zones"),
             "player_id": state.get("player_id"),
             "wearer": wearer.load(int(state.get("player_id") or 1), SQUAD_FILE),

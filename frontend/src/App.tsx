@@ -6,6 +6,7 @@ import { listAnalyses } from './lib/analysis';
 import { VestPage } from './vest/VestPage';
 import { VestLivePage } from './vest/VestLivePage';
 import { SessionsPage, SessionPageVest } from './vest/SessionsPage';
+import { GroundPage } from './vest/GroundPage';
 import { RiskPage } from './vest/RiskPage';
 import { VestCheckPage } from './vest/VestCheckPage';
 
@@ -74,6 +75,7 @@ export const App: React.FC = () => {
             <Route path="sessions" element={<SessionsPage />} />
             <Route path="sessions/:id" element={<SessionPageVest />} />
             <Route path="risk" element={<RiskPage />} />
+            <Route path="pitch" element={<GroundPage />} />
             <Route path="check" element={<VestCheckPage />} />
             <Route path="setup" element={<Navigate to="/setup/vest" replace />} />
           </Route>

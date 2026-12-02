@@ -9,13 +9,13 @@ const M = 4;
 interface Props {
   L: number; W: number; kind?: 'football' | 'futsal';
   players: LivePlayer[]; ball: { x: number; y: number } | null; heat?: HeatmapGrid | null;
-  mode: 'positions' | 'heat'; selected?: number; onSelect?: (id: number) => void;
+  vest?: { x: number; y: number; bpm: number | null } | null; mode: 'positions' | 'heat'; selected?: number; onSelect?: (id: number) => void;
 }
 
 const placed = (p: LivePlayer) => p.x != null && p.y != null && Number.isFinite(p.x) && Number.isFinite(p.y);
 
 /** Top-down pitch for the live feed: same lines and markers as the match board. */
-export function LiveBoard({ L, W, kind, players, ball, heat, mode, selected, onSelect }: Props) {
+export function LiveBoard({ L, W, kind, players, ball, heat, vest, mode, selected, onSelect }: Props) {
   const k = Math.max(0.5, Math.min(1, L / 105));
   const shown = players.filter(placed);
   const cells = useMemo(() => {
@@ -41,6 +41,7 @@ export function LiveBoard({ L, W, kind, players, ball, heat, mode, selected, onS
       <circle r={1.45} className="body" style={{ fill: TEAM_HEX[p.team] ?? TEAM_HEX[0] }} />
       <text y={0.5} textAnchor="middle">{p.jersey ?? p.track_id}</text>
     </g>)}
+    {mode === 'positions' && vest && <g transform={`translate(${vest.x},${vest.y}) scale(${k})`} className="gps-mark"><path d="M0,-2.4L2.4,0L0,2.4L-2.4,0Z" /><title>Vest GPS</title>{vest.bpm != null && <text y={4.6} textAnchor="middle">{vest.bpm} bpm</text>}</g>}
     {mode === 'positions' && ball && <g transform={`translate(${ball.x},${ball.y}) scale(${k})`}>
       <ellipse rx={0.9} ry={0.5} className="ball-shadow" /><circle r={0.75} className="ball" />
     </g>}

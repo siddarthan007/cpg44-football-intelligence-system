@@ -40,7 +40,7 @@ from websockets.asyncio.client import connect
 from soccer_analytics.sensors.ecg import ECGProcessor
 from soccer_analytics.sensors.wearer import WearerFile, hr_max as wearer_hr_max
 from soccer_analytics.sensors.vest_session import VestSession
-from soccer_analytics.sensors.calibration import AccelAutoCal, GpsKalman, GyroBias, battery_state
+from soccer_analytics.sensors.calibration import AccelAutoCal, BatteryGauge, BodyLoad, GpsKalman, GyroBias, ImuFault
 
 G = 9.80665
 HR_STABLE_SECONDS = 12.0       # the steadier heart-rate figure: median of valid ECG estimates
@@ -251,13 +251,22 @@ class Mahony6D:
     def __init__(self, kp=1.6):
         self.q = np.array([1.0, 0.0, 0.0, 0.0], dtype=np.float64)
         self.kp = float(kp)
+        self.started = False
 
     def reset(self):
         self.q[:] = [1.0, 0.0, 0.0, 0.0]
+        self.started = False
 
     def update(self, gyro_rads, accel_mps2, dt):
         if not (0.001 <= dt <= 0.05):
             return self.q.copy()
+        if not self.started:
+            # upright from the first reading instead of turning towards it for seconds
+            ax, ay, az = np.asarray(accel_mps2, dtype=np.float64)
+            roll, pitch = math.atan2(ay, az), math.atan2(-ax, math.hypot(ay, az))
+            cr, sr, cp, sp = math.cos(roll / 2), math.sin(roll / 2), math.cos(pitch / 2), math.sin(pitch / 2)
+            self.q = np.array([cr * cp, sr * cp, cr * sp, -sr * sp])
+            self.started = True
 
         q0, q1, q2, q3 = self.q
         a = np.asarray(accel_mps2, dtype=np.float64)
@@ -274,7 +283,10 @@ class Mahony6D:
         else:
             ex = ey = ez = 0.0
 
-        wx, wy, wz = np.asarray(gyro_rads, dtype=np.float64) + self.kp * np.array([ex, ey, ez])
+        # while running or landing the accelerometer is not pointing at gravity:
+        # full trust at one g, none from 0.3 g away
+        trust = max(0.0, 1.0 - abs(norm / G - 1.0) / 0.3)
+        wx, wy, wz = np.asarray(gyro_rads, dtype=np.float64) + self.kp * trust * np.array([ex, ey, ez])
         qdot = 0.5 * np.array([
             -q1*wx - q2*wy - q3*wz,
              q0*wx + q2*wz - q3*wy,
@@ -364,11 +376,13 @@ class TelemetryEngine:
         self.ecg = ECGProcessor()
         self.gyro_cal = GyroBias(fs=50.0)
         self.accel_cal = AccelAutoCal()
+        self.imu_fault = ImuFault()
         self.gps_kf = GpsKalman()
         self.session = VestSession()
         self.session_meta = {"id": None, "name": None, "started_unix": None}
-        self.battery_hist = deque(maxlen=1000)          # 30 min of 2 s status packets
+        self.battery = BatteryGauge(None if not calibration_path else str(Path(calibration_path).with_name(Path(calibration_path).name.replace("imu_calibration", "battery"))))
         self.player_load_total = 0.0
+        self.body_load = BodyLoad()
         # Session measures from the vest itself: impacts (jolts of 5 g or more,
         # one per 0.3 s), the hardest jolt, and seconds at each heart rate. Zones
         # (Edwards: 50-60 ... 90-100 % of maximum, weighted 1 to 5 for TRIMP) are
@@ -381,7 +395,6 @@ class TelemetryEngine:
         self._last_hr_t: Optional[float] = None
         self.wearer = WearerFile(1)
         self.player_load_window = deque(maxlen=3000)          # (host_s, cumulative PL)
-        self._last_accel_g = None
         self._still_accel = deque(maxlen=50)
         self.calibration_path = calibration_path
         self._rates = {}
@@ -539,8 +552,7 @@ class TelemetryEngine:
                     "ecg_rate_hz": packet.get("ecg_rate_hz"),
                     "clock_anchor_age_ms": packet.get("clock_anchor_age_ms"),
                     "gps_rate_hz": packet.get("gps_rate_hz"),
-                    "battery": battery_state(self.battery_hist, rx_mono_ns / 1e9, packet.get("battery_pct"),
-                                             packet.get("battery_v")),
+                    "battery": self.battery.update(rx_mono_ns / 1e9, packet.get("battery_v"), rx_unix_ns / 1e9),
                 })
 
             relay_clock = packet.get("relay_clock")
@@ -594,6 +606,13 @@ class TelemetryEngine:
         a_raw = np.asarray(p["a"], dtype=np.float64)
         g_raw = np.asarray(p["g"], dtype=np.float64)
         device_us = int(p["device_us"])
+        if self.imu_fault.update(a_raw, g_raw):
+            # broken readings never reach load, impacts or orientation
+            self.body_load.gap()
+            self.session.imu_lost()
+            self.state["imu"] = {"valid": False, "fault": True, "player_load": round(self.player_load_total, 2),
+                                 "accel_cal_poses": len(self.accel_cal.poses), "accel_calibrated": bool(self.accel_cal.calibrated)}
+            return
 
         if self.last_imu_device_us is None:
             dt = 0.02                                      # 50 Hz IMU
@@ -653,9 +672,7 @@ class TelemetryEngine:
         stationary = gyro_mag < 0.25 and (linear_mag < 0.60 or steady)
 
         # a vest lying still does no work: sensor noise alone came to 6 units of load an hour
-        if self._last_accel_g is not None and not stationary:
-            self.player_load_total += float(np.linalg.norm(accel_g - self._last_accel_g)) / 100.0
-        self._last_accel_g = accel_g
+        self.player_load_total += self.body_load.add(accel_g, bool(stationary))
         self.player_load_window.append((int(p["host_mono_ns"]) / 1e9, self.player_load_total))
         self.session.add_imu(int(p["host_mono_ns"]) / 1e9, tuple(float(x) for x in accel_g), still=bool(stationary))
 
@@ -712,6 +729,8 @@ class TelemetryEngine:
                                     None if speed is None else float(speed),
                                     None if course is None else float(course),
                                     None if p.get("hdop") is None else float(p["hdop"]), p.get("sat"))
+        if kf is not None and (self.state.get("imu") or {}).get("stationary") and kf["speed_mps"] < 1.0:
+            kf = self.gps_kf.hold()                    # the motion sensor says still: GPS wander is not walking
         if kf is not None:
             self.distance_total_m = kf["distance_m"]
             out["filtered"] = kf
@@ -867,7 +886,7 @@ class TelemetryEngine:
                     "bpm": round(live["bpm"]) if live.get("valid") and live.get("bpm") else None,
                     "rmssd_ms": live.get("rmssd_ms") if live.get("valid") else None,
                     "hr_reason": None if live.get("valid") else live.get("reason"),
-                    "accel_g": [round(float(x) / G, 3) for x in lin], "still": imu.get("stationary"),
+                    "accel_g": None if imu.get("fault") else [round(float(x) / G, 3) for x in lin], "still": imu.get("stationary"), "imu_fault": bool(imu.get("fault")),
                     "load_rate": v.load_rate(), "cadence": v.cadence,
                 },
                 "totals": v.totals(prof.get("mass_kg")), "heart_zones": hz, "timeline": v.timeline(),
@@ -1224,6 +1243,16 @@ async def vest(since: float = -1.0):
     last = ENGINE.state["device"].get("last_packet_mono_ns")
     out["connected"] = bool(last and time.perf_counter_ns() - last < 15_000_000_000)
     return out
+
+
+@app.post("/api/battery/meter")
+async def battery_meter(body: dict):
+    try:
+        async with ENGINE.lock:
+            scale = ENGINE.battery.set_meter(float(body.get("volts")))
+    except (TypeError, ValueError) as exc:
+        return JSONResponse({"error": str(exc)}, status_code=422)
+    return {"ok": True, "scale": round(scale, 4)}
 
 
 @app.post("/api/session/start")

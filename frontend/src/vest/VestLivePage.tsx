@@ -16,6 +16,7 @@ const WHY_NO_HR: Record<string, string> = {
 
 /** At most two short cues, each from a measured change. */
 function cues(v: VestLive): { tone: number; text: string }[] {
+  if (v.now.imu_fault) return [{ tone: 4, text: 'Motion sensor not working: check its wires' }];
   const out: { tone: number; text: string }[] = [], t = v.timeline, max = v.heart_zones.hr_max;
   if (t.length >= 10) {
     const mean = t.reduce((a, b) => a + b.load, 0) / t.length, last = t.slice(-4).reduce((a, b) => a + b.load, 0) / 4;
@@ -110,7 +111,7 @@ export const VestLivePage = () => {
         <Dial value={n.power_wkg} max={70} zones={powerZones} label="Power" unit="W/kg" sub={T.energy_kcal != null ? `${T.energy_kcal} kcal so far` : hasGps ? 'add weight for kcal' : 'needs a GPS fix'} />
         <Dial value={n.load_rate} max={18} zones={[0, 3, 6, 9, 13].map((from, i) => ({ from, colour: EFFORT[i] }))} label="Intensity" unit="load a minute" digits={1}
           sub={n.load_rate == null ? 'starting' : ['resting', 'easy', 'steady', 'hard', 'very hard'][loadZone(n.load_rate)]} />
-        <GBall g={v.connected ? n.accel_g : undefined} trace={v.accel_trace} />
+        <GBall g={v.connected && n.accel_g ? n.accel_g : undefined} trace={v.accel_trace} />
         <FillRing value={T.body_load} usual={usual} label="Body load" unit="this session" digits={T.body_load < 100 ? 1 : 0} />
         <Link to="/vest/risk" className="riskmini"><b>Injury risk</b>
           {inj?.available ? <><span className={`riskval ${inj.band}`}>{inj.times_usual!.toFixed(1)}<i>× usual</i></span>

@@ -52,7 +52,7 @@ function VestDoor({ live, last }: { live?: VestLive; last?: SessionFull }) {
   const on = Boolean(live?.connected), bins = (on && live!.timeline.length > 2 ? live!.timeline : last?.timeline ?? []).slice(-60);
   const max = Math.max(3, ...bins.map(b => b.load)), t = last?.totals, [d, u] = metres(t?.distance_m ?? 0);
   return <Link to="/vest" className="door vest-door">
-    <div className="door-top"><span className="door-kind"><Glyph g="vest" size={18} />Vest session</span><span className={`onair ${on ? 'on' : ''}`}><i />{on ? 'live' : 'offline'}</span></div>
+    <div className="door-top"><span className="door-kind"><Glyph g="vest" size={18} />Training: vest only</span><span className={`onair ${on ? 'on' : ''}`}><i />{on ? 'live' : 'offline'}</span></div>
     <div className="door-fig">{on ? <>
       <span><b>{live!.now.bpm ?? '--'}</b>bpm</span><span><b>{live!.now.speed_kmh != null ? live!.now.speed_kmh.toFixed(1) : '--'}</b>km/h</span><span><b>{live!.totals.body_load.toFixed(1)}</b>load</span></>
       : t ? <><span><b>{mmss(t.duration_s)}</b>{when(last!.started_unix)}</span>{t.distance_m != null && <span><b>{d}</b>{u}</span>}<span><b>{t.body_load.toFixed(1)}</b>load</span></>
@@ -63,11 +63,11 @@ function VestDoor({ live, last }: { live?: VestLive; last?: SessionFull }) {
   </Link>;
 }
 
-function MatchDoor({ s, a }: { s?: AnalysisSummary; a?: Analysis }) {
+function MatchDoor({ s, a, vestOn }: { s?: AnalysisSummary; a?: Analysis; vestOn: boolean }) {
   const p1 = a?.possession.team1_pct, p2 = a?.possession.team2_pct;
   return <div className="door match-door">
     {s?.has_video && <img src={apiUrl(`/api/v1/analyses/${s.id}/thumb`)} alt="" />}
-    <div className="door-top"><span className="door-kind"><Glyph g="camera" size={18} />Match with camera</span><Link to="/live" className="door-live">Go live</Link></div>
+    <div className="door-top"><span className="door-kind"><Glyph g="camera" size={18} />Match: camera and vest</span><Link to="/live" className="door-live">{vestOn ? 'Go live with vest' : 'Go live'}</Link></div>
     <div className="door-bottom">
       {s ? <><h2>{s.name}</h2>
         {p1 != null && p2 != null && a && <div className="door-ctrl"><span>{a.teams['1'].name} {Math.round(p1)}%</span><i aria-hidden="true"><em style={{ width: `${p1}%`, background: TEAM_HEX[1] }} /><em style={{ width: `${p2}%`, background: TEAM_HEX[2] }} /></i><span>{Math.round(p2)}% {a.teams['2'].name}</span></div>}
@@ -124,7 +124,7 @@ export const HomePage = () => {
     <div className="top"><h1>Today</h1>
       <ul className="ready" aria-label="Ready for the session">{ready.map(([to, g, label, ok]) => <li key={label}><Link to={to} className={ok ? 'ok' : ''}><Glyph g={g} size={16} />{label}{ok && <Glyph g="check" size={13} />}</Link></li>)}</ul></div>
     {down && <p className="notice bad">The app service is not running on this laptop.</p>}
-    <div className="doors"><VestDoor live={vest} last={last} /><MatchDoor s={recent?.[0]} a={latest} /></div>
+    <div className="doors"><VestDoor live={vest} last={last} /><MatchDoor s={recent?.[0]} a={latest} vestOn={Boolean(vest?.connected)} /></div>
     <div className="home-low"><Week risk={risk} />{latest?.quality.metric && <Leaders a={latest} />}
       {recent && recent.length > 1 && <section className="tile home-more" aria-label="Earlier matches"><div className="panel-head"><h2>Earlier matches</h2><Link className="link-btn" to="/review">All</Link></div>
         {recent.slice(1, 4).map(r => <Link key={r.id} to={`/review/${r.id}`} className="more-row">{r.has_video && <img src={apiUrl(`/api/v1/analyses/${r.id}/thumb`)} alt="" loading="lazy" />}<span><b>{r.name}</b>{clock(r.duration_s)}</span></Link>)}</section>}

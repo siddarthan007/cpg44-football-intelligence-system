@@ -1,6 +1,8 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { Glyph } from '../components/Glyph';
 import { EFFORT, SPEED_NAME, speedZone } from './effort';
+import { useGround } from './ground';
+import { PitchTrail } from './PitchTrail';
 import type { TrailPoint, VestLive } from './types';
 
 /* A small map of our own: square tiles placed by the usual web projection, the
@@ -22,6 +24,8 @@ export function FieldMap({ trail, position, satellites, live = true, children }:
   trail: TrailPoint[]; position?: VestLive['now']['position']; satellites?: number | null; live?: boolean; children?: React.ReactNode;
 }) {
   const box = useRef<HTMLDivElement>(null);
+  const { ground } = useGround();
+  const [onPitch, setOnPitch] = useState(false);
   const [size, setSize] = useState<[number, number]>([640, 420]);
   const [base, setBase] = useState<Base>('aerial');
   const [view, setView] = useState<'path' | 'heat'>('path');
@@ -61,6 +65,13 @@ export function FieldMap({ trail, position, satellites, live = true, children }:
     {children}
   </div>;
 
+  if (ground && onPitch) return <div className="fieldmap onpitch" ref={box}>
+    <PitchTrail ground={ground} trail={trail} position={live ? position : undefined} view={view} />
+    <div className="map-tools"><div className="seg" role="group" aria-label="Show">{(['path', 'heat'] as const).map(v => <button key={v} aria-pressed={view === v} onClick={() => setView(v)}>{v === 'path' ? 'Path' : 'Heat'}</button>)}</div>
+      <div className="seg" role="group" aria-label="Ground"><button onClick={() => setOnPitch(false)}>Aerial</button><button aria-pressed>Pitch</button></div></div>
+    {children}
+  </div>;
+
   const [cx, cy] = project(centre[0], centre[1], z), ox = cx - W / 2 - drag[0], oy = cy - H / 2 - drag[1];
   const nz = Math.min(z, native[base]), k = 2 ** (z - nz), ts = TILE * k;
   const tiles: [number, number][] = [];
@@ -92,7 +103,7 @@ export function FieldMap({ trail, position, satellites, live = true, children }:
     </svg>
     <div className="map-tools">
       <div className="seg" role="group" aria-label="Show">{(['path', 'heat'] as const).map(v => <button key={v} aria-pressed={view === v} onClick={() => setView(v)}>{v === 'path' ? 'Path' : 'Heat'}</button>)}</div>
-      <div className="seg" role="group" aria-label="Ground">{(['aerial', 'street'] as const).map(v => <button key={v} aria-pressed={base === v} onClick={() => setBase(v)}>{v === 'aerial' ? 'Aerial' : 'Map'}</button>)}</div>
+      <div className="seg" role="group" aria-label="Ground">{(['aerial', 'street'] as const).map(v => <button key={v} aria-pressed={base === v} onClick={() => setBase(v)}>{v === 'aerial' ? 'Aerial' : 'Map'}</button>)}{ground && <button onClick={() => setOnPitch(true)}>Pitch</button>}</div>
     </div>
     <div className="map-zoom"><button aria-label="Zoom in" onClick={() => setZoom(Math.min(21, z + 1))}>+</button><button aria-label="Zoom out" onClick={() => setZoom(Math.max(12, z - 1))}>−</button>
       <button aria-label="Show the whole path" onClick={() => { setZoom(null); setDrag([0, 0]); }}><Glyph g="expand" size={14} /></button></div>

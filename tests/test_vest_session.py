@@ -170,3 +170,31 @@ def test_session_files_and_risk_over_the_api(tmp_path):
             assert (await c.delete("/api/v1/vest/sessions/20261201T120000")).json()["ok"]
             assert (root / "removed" / "20261201T120000.json").exists()
     asyncio.run(check())
+
+
+def test_pitch_is_found_from_corners_walked_with_gps_error():
+    import numpy as np
+    from soccer_analytics.sensors import ground
+    rng = np.random.default_rng(5)
+    lat0, lon0, turn = 30.3536, 76.3617, math.radians(37)
+    k = math.cos(math.radians(lat0))
+
+    def place(x, y):                                                 # a known pitch, turned 37 degrees
+        e, n = math.cos(turn) * x - math.sin(turn) * y, math.sin(turn) * x + math.cos(turn) * y
+        return {"lat": lat0 + n / 111320, "lon": lon0 + e / (111320 * k)}
+    L, W = 105, 68
+    exact = ground.fit([place(0, 0), place(L, 0), place(L, W), place(0, W)], L, W)
+    assert exact["error_m"] < 0.01
+    x, y = ground.to_pitch(exact, **place(52.5, 34))
+    assert abs(x - 52.5) < 0.01 and abs(y - 34) < 0.01               # the centre spot
+    assert ground.to_pitch(exact, **place(10, 5))[1] == pytest.approx(63, abs=0.01)     # near side is the bottom of the board
+    errs = []
+    for _ in range(40):                                              # corners each 2.5 m out, as a patch antenna gives
+        c = [place(a + rng.normal(0, 1.8), b + rng.normal(0, 1.8)) for a, b in ((0, 0), (L, 0), (L, W), (0, W))]
+        x, y = ground.to_pitch(ground.fit(c, L, W), **place(80, 20))
+        errs.append(math.hypot(x - 80, y - (W - 20)))
+    assert np.median(errs) < 2.0
+    with pytest.raises(ValueError):
+        ground.fit([place(0, 0), place(L, W), place(L, 0), place(0, W)], L, W)          # wrong order
+    with pytest.raises(ValueError):
+        ground.fit([place(0, 0), place(60, 0), place(60, 40), place(0, 40)], L, W)      # wrong size
