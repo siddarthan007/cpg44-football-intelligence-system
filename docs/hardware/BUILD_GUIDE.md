@@ -447,8 +447,12 @@ HMC5883L magnetometer ready      (or QMC5883L or QMC5883P)
 **TX** to **GPIO 16 (J1 pin 9)**, and **GPIO 17 (J1 pin 10)** through the
 **1 kΩ** resistor to GPS **RX**. Add a 10 µF and a 100 nF across VCC and GND
 at the module. Connect the power plug and switch ON.
-*Check:* GPS VCC reads 3.25 to 3.35 V. GPS TX reads about 3 V on the meter
-(the line idles high).
+*Check:* GPS VCC reads 3.25 to 3.35 V, and the GPS draws 35 to 67 mA (meter
+in series with its VCC wire, 200 mA range). A receiver drawing a few mA is
+not running. Do not judge the GPS by the voltage on its TX pin while the
+ESP32 runs: the ESP32's serial input has its own pull-up, so even a dead GPS
+TX reads about 3.2 V. The Bench check (Step 18) tells you whether text
+actually arrives.
 
 **Step 24.** Take the vest outdoors, antenna facing the sky. A cold start
 takes 30 seconds to a few minutes.
@@ -591,7 +595,7 @@ the electrodes.
 | 3.3 V rail | 3.25 to 3.35 V | 0 V: EN pin (Step 12); low: overload or short |
 | ESP32 3V3 pin | Same as the rail | Power plug or wire |
 | GY-87 SDA and SCL, idle | 3.1 to 3.3 V | 0 V: short or wrong pin |
-| GPS TX, idle | About 3 V | 0 V: GPS not powered |
+| GPS current (meter in series with VCC) | 35 to 67 mA | A few mA: receiver not running. TX voltage proves nothing here: the ESP32's pull-up alone gives about 3.2 V |
 | AD8232 OUTPUT, electrodes on | Wavering around 1.65 V | Stuck near 0 or 3.3 V: electrode or cable |
 | AD8232 LO+ / LO- | 0 V with electrodes on, 3.3 V with one off | Always high: an electrode is not touching |
 | GPIO 1 | Half the battery voltage | Divider wired before the switch, or a resistor value wrong |
@@ -607,6 +611,7 @@ the electrodes.
 | "certificate verify failed" in the app or vest log | Old relay certificate file | Run Step 17 again, then reflash |
 | Board resets when Wi-Fi starts | Missing or reversed 470 µF, or long thin power wires | Fit the 470 µF at the ESP32 pins, 24 AWG power wires |
 | MPU6050 MISSING | SDA and SCL swapped, or VCC_IN not powered | Recheck Step 20 and 21 |
+| Bench check says "TX wire open" / "nothing connected on GPIO16" | Nothing drives GPIO 16: the GPS is not running or its TX output is dead, or a joint between the GPS TX and the ESP32 is open | Flash the GPS probe (below); it starts in break-tracer mode. With the meter on DC volts, follow the path from the ESP32 module's IO16 pad to the GPS TX pin. Where the reading stops swinging between 0 and 3.3 V, the joint before it is open: reflow it. If it swings right up to the GPS TX pin, the GPS is not driving its TX: check its current (35 to 67 mA) and replace the module |
 | No GPS fix after 5 minutes | Indoors, or antenna covered by metal or the body | Outdoors, antenna up, nothing above it |
 | ECG flat, Electrodes "Off" | Cable not fully in the jack, or dry electrodes | Push the plug fully in; fresh electrodes, clean skin |
 | ECG noisy while still | Cable swinging, or ground shared with the GPS | Tape the cable; separate ground wire (Step 36) |
@@ -615,6 +620,55 @@ the electrodes.
 | Battery level clearly wrong | R1 and R2 not equal | Measure both; use a matched pair (Step 31) |
 | Battery drains while the vest is off | Divider wired before the switch | Move it after the switch (Step 31) |
 | Charger LED never turns blue or green | Vest switched on while charging | Switch off to charge (rule 5) |
+
+### GPS probe (bench tool)
+
+`firmware/gps_probe` replaces the vest firmware for a few minutes and tells
+you, with no Wi-Fi or app, whether the GPS signal reaches the board, at what
+speed, and where a wire is broken. It never drives the GPS TX line low.
+
+Through the board's **USB** port (`/dev/ttyACM0`):
+
+```bash
+FQBN="esp32:esp32:esp32s3:CDCOnBoot=cdc,FlashSize=16M,PartitionScheme=app3M_fat9M_16MB,PSRAM=opi"
+arduino-cli compile --fqbn "$FQBN" firmware/gps_probe && arduino-cli upload -p /dev/ttyACM0 --fqbn "$FQBN" firmware/gps_probe
+arduino-cli monitor -p /dev/ttyACM0 -c baudrate=115200
+```
+
+Through the **UART** port (`/dev/ttyUSB0`, CH340), use `CDCOnBoot=default`
+so its messages go to that port instead.
+
+It starts in **break-tracer mode**: GPIO 16 switches between its own pull-up
+and pull-down every 2 s. On a meter (DC volts, black lead on GND), every point
+still joined to the chip's GPIO 16 swings between about 3.3 V and 0 V. A
+working GPS TX drives the line and stops the swing. Follow the path: the
+module's IO16 pad (9th pad down the left side of the metal can), J1 pin 9,
+your board joint, the GPS TX pin.
+
+- The swing stops at a joint: that joint is open. Reflow it.
+- It swings right up to the GPS TX pin: the GPS is not driving its TX. It is
+  not running, or its TX output is dead. Replace the module.
+
+Other commands: `t` tracer on or off, `w` live pin watch (once a second,
+which pins are held high, low or toggling: move a wire and watch which pin
+changes), `m` connectivity map (drives each free pin briefly and lists the
+pins that follow it: solder bridges, uncut stripboard tracks).
+
+The full report (type `r`) shows:
+
+1. **Line level** of GPIO 16 and 17 with the ESP32's pull-down, then pull-up.
+   `driven HIGH` is a powered GPS; `FLOATING` means nothing drives the pin.
+2. **Edges on every safe pin** for 1.5 s. A GPS TX wire on the wrong pin
+   shows up here with hundreds of edges. GPIO 11 and 12 (AD8232 leads-off)
+   and GPIO 2 (ECG) toggle with the electrodes off; that is normal.
+3. **UART on GPIO 16 and 17 at 4800 to 115200 baud**: bytes, `$` count,
+   checksum-valid NMEA, and a hex and text preview.
+4. **UBX MON-VER poll** through GPIO 17. A reply proves the RX direction too.
+
+In the report, type `p` to stream the raw NMEA text for 30 s. Type `l` for a loopback test
+of the ESP32 side: unplug the GPS TX wire, jumper GPIO 17 straight to GPIO
+16, and every baud should say OK. Flash the vest firmware again from the app
+when done.
 
 ## 8. Calibration before each session
 

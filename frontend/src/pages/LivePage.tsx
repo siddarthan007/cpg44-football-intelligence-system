@@ -4,6 +4,7 @@ import { Glyph, type GlyphName } from '../components/Glyph';
 import { LiveBoard } from '../components/LiveBoard';
 import { api, apiUrl } from '../lib/api';
 import { clock, TEAM_HEX } from '../lib/analysis';
+import { Dial } from '../vest/Dials';
 import { ZONES } from '../lib/physical';
 import type { Insight } from '../lib/analysis';
 import { useLive } from '../lib/useLive';
@@ -43,9 +44,9 @@ function StartPanel({ vision, onStarted }: { vision: Vision; onStarted: () => vo
   };
   const starting = vision.running && vision.status !== 'running';
   const rows: { g: GlyphName; title: string; state: 'done' | 'todo' | 'warn'; text: string; to: string; action: string }[] = [
-    { g: 'camera', title: 'Camera', to: '/workshop/cameras', action: cams?.length ? 'Manage' : 'Connect',
+    { g: 'camera', title: 'Camera', to: '/setup/cameras', action: cams?.length ? 'Manage' : 'Connect',
       state: cams?.length ? 'done' : 'todo', text: cams == null ? 'checking' : cams.length ? `${cams.length} ready` : 'none connected' },
-    { g: 'pitch', title: 'Ground', to: '/prepare/pitch', action: calibs?.length ? 'Edit' : 'Calibrate',
+    { g: 'pitch', title: 'Ground', to: '/setup/pitch', action: calibs?.length ? 'Edit' : 'Calibrate',
       state: calibs?.length ? 'done' : 'warn', text: calibs == null ? 'checking' : calibs.length ? `${calibs.length} saved` : 'no metres without it' },
     { g: 'vest', title: 'Vests', to: '/vest', action: 'Open',
       state: vest?.connected ? 'done' : 'warn', text: vest == null ? 'checking' : vest.connected ? (vest.clock_synced ? 'streaming' : 'syncing clock') : 'video only' },
@@ -60,7 +61,7 @@ function StartPanel({ vision, onStarted }: { vision: Vision; onStarted: () => vo
           <option value="">Not calibrated</option>{calibs?.map(c => <option key={c.id} value={c.id}>{c.name}</option>)}</select></label>
         <button className="btn" disabled={busy || !cam} onClick={() => void start()}><Glyph g="play" size={15} />Start</button>
       </div>}
-      {cams && !cams.length && <Link className="btn" to="/workshop/cameras"><Glyph g="sources" size={15} />Connect a camera</Link>}
+      {cams && !cams.length && <Link className="btn" to="/setup/cameras"><Glyph g="sources" size={15} />Connect a camera</Link>}
       {starting && <progress className="spinner" aria-label="Starting the camera" />}
       {(error || vision.error) && <p className="notice bad">{error || vision.error}</p>}
     </div>
@@ -78,18 +79,14 @@ function PlayerPanel({ p, team }: { p: LivePlayer; team: string }) {
   const w = p.wearable_metrics ?? {};
   const hr = num(w.hr), trimp = num(p.load?.trimp);
   const r = p.readiness;
+  const zones = ZONES.map(z => ({ from: z.from, colour: z.colour }));
   return <aside className="panel live-player" aria-label="Selected player">
     <div className="panel-head"><h2><i className="dot" style={{ background: TEAM_HEX[p.team] ?? TEAM_HEX[0], marginRight: 8 }} />{label(p)}</h2>
       <span className="muted">{team}{p.wearable ? ', vest' : ''}</span></div>
-    <dl className="live-nums">
-      <div><dt>Now</dt><dd>{fmt(kmh(p.speed_mps))}<small>km/h</small></dd></div>
-      <div><dt>Top</dt><dd>{fmt(kmh(p.top_speed_mps), 1)}<small>km/h</small></dd></div>
-      <div><dt>Distance</dt><dd>{fmt(num(p.distance_m))}<small>m</small></dd></div>
-      <div><dt>High speed</dt><dd>{fmt(num(p.load?.hsr_m))}<small>m</small></dd></div>
-      {p.wearable && <div><dt>Heart rate</dt><dd>{fmt(hr)}<small>bpm</small></dd></div>}
-      {p.wearable && trimp != null && <div><dt>Heart load</dt><dd>{fmt(trimp)}<small>TRIMP</small></dd></div>}
-      {num(p.load?.metabolic_power_wkg) != null && <div><dt>Power</dt><dd>{fmt(num(p.load?.metabolic_power_wkg), 1)}<small>W/kg</small></dd></div>}
-    </dl>
+    <div className="lp-dials"><Dial value={kmh(p.speed_mps) ?? null} max={36} zones={zones} mark={kmh(p.top_speed_mps)} label="Speed" unit="km/h" digits={0} sub={p.top_speed_mps ? `top ${kmh(p.top_speed_mps)!.toFixed(1)}` : undefined} />
+      {p.wearable ? <Dial value={hr ?? null} min={40} max={200} label="Heart rate" unit="bpm" sub={trimp != null ? `load ${fmt(trimp)}` : undefined} />
+        : <Dial value={num(p.load?.metabolic_power_wkg) ?? null} max={60} zones={[0, 10, 20, 35, 50].map((from, i) => ({ from, colour: ZONES[i].colour }))} label="Power" unit="W/kg" />}</div>
+    <ul className="lp-facts"><li><b>{fmt(num(p.distance_m))}</b>metres</li><li><b>{fmt(num(p.load?.hsr_m))}</b>m fast</li><li><b>{p.load?.sprints ?? 0}</b>sprints</li></ul>
     {r && r.status !== 'signal_limited' && <div className={`cue ${r.status}`}><strong>{r.action}</strong><span>{r.reason}</span></div>}
   </aside>;
 }
@@ -116,8 +113,8 @@ export const LivePage = () => {
   const hasControl = p1 != null && p2 != null && p1 + p2 > 0;
   const metric = data?.metric === true;
   const elapsed = (data?.frame_index ?? 0) / (data?.source_fps || 25);
-  const insights = data?.coach_insights ?? [];
-  const warnings = data?.data_quality?.warnings ?? [];
+  const insights = (data?.coach_insights ?? []).filter(c => c.kind !== 'data');
+  const warnings = [...(data?.data_quality?.warnings ?? []), ...(data?.coach_insights ?? []).filter(c => c.kind === 'data').map(c => c.title)];
   const vests = players.filter(p => p.wearable).length;
   const stop = async () => { setBusy(true); try { await api.stopVision(); await pollVision(); } finally { setBusy(false); } };
   const full = () => { if (document.fullscreenElement) void document.exitFullscreen(); else void boardPanel.current?.requestFullscreen?.(); };
@@ -169,7 +166,7 @@ export const LivePage = () => {
         </div>
         {metric ? <div className="board-wrap"><LiveBoard L={L} W={W} kind={kind} players={players} ball={data?.ball ?? null} heat={data?.heatmap}
           mode={view} selected={player?.track_id} onSelect={setSelected} /></div>
-          : <div className="empty"><Glyph g="pitch" size={36} /><span>Calibrate the ground to place players</span><Link className="btn ghost small" to="/prepare/pitch">Pitch setup</Link></div>}
+          : <div className="empty"><Glyph g="pitch" size={36} /><span>Calibrate the ground to place players</span><Link className="btn ghost small" to="/setup/pitch">Pitch setup</Link></div>}
       </section>
     </div>
 

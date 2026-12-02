@@ -135,7 +135,9 @@ named in the last column.
 | V12 | Teixeira, Jung & Savvides (2010). Tasking networked CCTV cameras and mobile phones to identify and localize multiple people. *UbiComp* | core | vest-to-track association |
 | V13 | Edwards, S. *The Heart Rate Monitor Book*. Polar Electro, 1993: summated heart-rate zone training load (TRIMP) | core | `trimp_weight` in `catapult.py`, load indicator |
 | V14 | Tanaka, H., Monahan, K. D. & Seals, D. R. "Age-predicted maximal heart rate revisited." JACC 37(1), 2001: HRmax = 208 - 0.7 x age | core | `sensors/wearer.py` heart-rate zones |
-| V15 | Published professional pass completion by distance (about 90 % short, about 60 % past 40 m; e.g. StatsBomb and Opta open data) | context | `decision.execution` |
+| V15 | StatsBomb. *StatsBomb Open Data*, UEFA Euro 2024 event data, github.com/statsbomb/open-data | data | pass completion by length, `training/fit_pass_model.py` |
+| V16 | Lövdal, S., den Hartigh, R. & Azzopardi, G. "Injury prediction in competitive runners with machine learning." IJSPP 16(10), 2021; data doi:10.34894/UWU9PV (CC0) | core | `training/train_load_models.py` |
+| V17 | Midoglu, C. et al. "SoccerMon: a large-scale multivariate soccer athlete health, performance and position monitoring dataset." Scientific Data 11, 2024; zenodo 10033832 (CC BY 4.0) | core | `training/train_load_models.py` |
 
 ## Fatigue, load and player identity
 

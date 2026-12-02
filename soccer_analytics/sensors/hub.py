@@ -27,6 +27,7 @@ from collections import deque
 from contextlib import asynccontextmanager
 from dataclasses import dataclass
 from pathlib import Path
+from typing import Optional
 from urllib.parse import urlencode, urlparse, urlunparse
 
 import numpy as np
@@ -38,7 +39,7 @@ from websockets.asyncio.client import connect
 
 from soccer_analytics.sensors.ecg import ECGProcessor
 from soccer_analytics.sensors.wearer import WearerFile, hr_max as wearer_hr_max
-from soccer_analytics.catapult import TERRAIN_KT, energy_cost
+from soccer_analytics.sensors.vest_session import VestSession
 from soccer_analytics.sensors.calibration import AccelAutoCal, GpsKalman, GyroBias, battery_state
 
 G = 9.80665
@@ -82,55 +83,6 @@ def heart_zones(seconds: np.ndarray, profile: dict) -> dict:
     out["seconds"] = [round(x, 1) for x in zs]
     out["trimp"] = round(sum(z / 60.0 * (k + 1) for k, z in enumerate(zs)), 1)
     return out
-
-
-class GpsLoad:
-    """Running load from the vest's own GPS (Kalman-filtered speed, 5 a second):
-    distance above 19.8 km/h, sprints above 25.2 km/h held a second, top speed,
-    hardest braking over a second, and metabolic energy per kg (di Prampero's
-    equivalent slope on grass). Energy in kcal needs the wearer's body mass."""
-
-    HIGH, SPRINT, HOLD_S, MAX_GAP_S, MAX_DECEL = 5.5, 7.0, 1.0, 1.5, 9.0
-
-    def __init__(self):
-        self.reset()
-
-    def reset(self):
-        self.t = None
-        self.v = 0.0
-        self.high_m = self.energy_jkg = self.top = self.max_decel = 0.0
-        self.sprints = 0
-        self._sprint_from = None
-        self._counted = False
-        self._hist = deque(maxlen=12)                 # (t, v) for one-second changes
-
-    def update(self, t: float, v: float) -> None:
-        if self.t is not None:
-            dt = t - self.t
-            if 0 < dt <= self.MAX_GAP_S:
-                mid = 0.5 * (v + self.v)
-                old = [(tt, vv) for tt, vv in self._hist if t - tt >= 0.9]
-                acc = (v - old[-1][1]) / (t - old[-1][0]) if old else 0.0
-                if -self.MAX_DECEL <= acc < 0:
-                    self.max_decel = max(self.max_decel, -acc)
-                self.energy_jkg += energy_cost(max(-self.MAX_DECEL, acc), TERRAIN_KT["grass"]) * mid * dt
-                if mid >= self.HIGH:
-                    self.high_m += mid * dt
-        if v >= self.SPRINT:
-            if self._sprint_from is None:
-                self._sprint_from, self._counted = t, False
-            if not self._counted and t - self._sprint_from >= self.HOLD_S:
-                self.sprints, self._counted = self.sprints + 1, True
-        else:
-            self._sprint_from = None
-        self.top = max(self.top, v)
-        self.t, self.v = t, v
-        self._hist.append((t, v))
-
-    def summary(self, mass_kg) -> dict:
-        return {"high_speed_m": round(self.high_m), "sprints": self.sprints, "top_kmh": round(self.top * 3.6, 1),
-                "max_decel": round(self.max_decel, 1), "energy_jkg": round(self.energy_jkg),
-                "energy_kcal": round(self.energy_jkg * mass_kg / 4184.0) if mass_kg else None}
 
 
 @dataclass
@@ -413,7 +365,8 @@ class TelemetryEngine:
         self.gyro_cal = GyroBias(fs=50.0)
         self.accel_cal = AccelAutoCal()
         self.gps_kf = GpsKalman()
-        self.gps_load = GpsLoad()
+        self.session = VestSession()
+        self.session_meta = {"id": None, "name": None, "started_unix": None}
         self.battery_hist = deque(maxlen=1000)          # 30 min of 2 s status packets
         self.player_load_total = 0.0
         # Session measures from the vest itself: impacts (jolts of 5 g or more,
@@ -675,10 +628,6 @@ class TelemetryEngine:
         if g_now >= 5.0 and t_now - self._last_impact >= 0.3:
             self.impacts += 1
             self._last_impact = t_now
-        if self._last_accel_g is not None:
-            self.player_load_total += float(np.linalg.norm(accel_g - self._last_accel_g)) / 100.0
-        self._last_accel_g = accel_g
-        self.player_load_window.append((int(p["host_mono_ns"]) / 1e9, self.player_load_total))
 
         q = self.filter.update(gyro, accel, dt)
         R = q_rotation_matrix(q)
@@ -702,6 +651,13 @@ class TelemetryEngine:
         self._amag_window.append(float(np.linalg.norm(accel)))
         steady = len(self._amag_window) == self._amag_window.maxlen and float(np.std(self._amag_window)) < 0.06
         stationary = gyro_mag < 0.25 and (linear_mag < 0.60 or steady)
+
+        # a vest lying still does no work: sensor noise alone came to 6 units of load an hour
+        if self._last_accel_g is not None and not stationary:
+            self.player_load_total += float(np.linalg.norm(accel_g - self._last_accel_g)) / 100.0
+        self._last_accel_g = accel_g
+        self.player_load_window.append((int(p["host_mono_ns"]) / 1e9, self.player_load_total))
+        self.session.add_imu(int(p["host_mono_ns"]) / 1e9, tuple(float(x) for x in accel_g), still=bool(stationary))
 
         row = {
             "host_mono_ns": int(p["host_mono_ns"]),
@@ -759,8 +715,8 @@ class TelemetryEngine:
         if kf is not None:
             self.distance_total_m = kf["distance_m"]
             out["filtered"] = kf
-            self.gps_load.update(now_ns / 1e9, float(kf["speed_mps"]))
-        out["load"] = self.gps_load.summary(self.wearer.get(self.state.get("player_id") or 1).get("mass_kg"))
+            lat, lon = self.gps_kf.latlon()
+            self.session.add_gps(now_ns / 1e9, float(kf["speed_mps"]), lat, lon)
         if fix and speed is not None:
             speed = float(speed)
             if self.prev_gps is not None:
@@ -830,6 +786,9 @@ class TelemetryEngine:
                     if 0 <= b < HR_BINS:
                         self.hr_seconds[b] += t_hr - self._last_hr_t
                 self._last_hr_t = t_hr
+                self.session.add_hr(t_hr, float(result["bpm"]))
+            else:
+                self.session.clear_hr()
             self.state["heart_zones"] = heart_zones(self.hr_seconds, self.wearer.get(self.state.get("player_id") or 1))
             self.state["vitals"]["live"] = {
                 "valid": bool(result.get("valid")),
@@ -857,6 +816,66 @@ class TelemetryEngine:
             else:
                 self.state["vitals"]["stable_15s"] = {"valid": False, "reason": "need_more_valid_windows",
                                                      "n": len(self.stable_vitals), "medical_calibrated": False}
+
+    async def start_session(self, name: Optional[str] = None) -> dict:
+        async with self.lock:
+            started = time.time()
+            self.session.reset(time.perf_counter_ns() / 1e9)
+            self.hr_seconds[:] = 0
+            self._last_hr_t = None
+            self.gps_kf.distance_m = 0.0
+            self.session_meta = {"id": time.strftime("%Y%m%dT%H%M%S", time.localtime(started)),
+                                 "name": (name or "").strip()[:40] or None, "started_unix": started}
+        return dict(self.session_meta)
+
+    async def stop_session(self) -> Optional[dict]:
+        async with self.lock:
+            if self.session_meta["id"] is None:
+                return None
+            prof = self.wearer.get(self.state.get("player_id") or 1)
+            out = {**self.session_meta, "player_id": self.state.get("player_id"), "player": prof.get("name"),
+                   "ended_unix": time.time(), "totals": self.session.totals(prof.get("mass_kg")),
+                   "heart_zones": heart_zones(self.hr_seconds, prof), "timeline": self.session.timeline(),
+                   "trail": [list(x) for x in self.session.trail]}
+            self.session_meta = {"id": None, "name": None, "started_unix": None}
+        return out
+
+    async def vest_view(self, since: float = -1.0) -> dict:
+        """Everything the vest dashboard draws, with only the new part of the path."""
+        async with self.lock:
+            st, v = self.state, self.session
+            prof = self.wearer.get(st.get("player_id") or 1)
+            gps, imu, dev = st.get("gps") or {}, st.get("imu") or {}, st.get("device") or {}
+            kf = gps.get("filtered") or {}
+            # GPS answers about five times a second, so an old fix is not a live speed
+            live_fix = bool(gps.get("fix") and kf and time.perf_counter_ns() - int(gps.get("host_mono_ns") or 0) < 4_000_000_000)
+            hz = heart_zones(self.hr_seconds, prof)
+            live = (st.get("vitals") or {}).get("live") or {}
+            lin = imu.get("linear_accel_world_mps2") or [0.0, 0.0, 0.0]
+            pos = None
+            if live_fix and self.gps_kf.x is not None:
+                lat, lon = self.gps_kf.latlon()
+                pos = {"lat": round(lat, 7), "lon": round(lon, 7), "sigma_m": round(kf.get("pos_sigma_m") or 0.0, 1),
+                       "course_deg": round(kf.get("course_deg") or 0.0)}
+            return {
+                "player_id": st.get("player_id"), "wearer": prof,
+                "session": {**self.session_meta, "running": self.session_meta["id"] is not None},
+                "now": {
+                    "speed_kmh": round(kf["speed_mps"] * 3.6, 1) if live_fix else None,
+                    "power_wkg": None if not live_fix or v.power is None else round(v.power, 1),
+                    "position": pos, "satellites": gps.get("sat"), "hdop": gps.get("hdop"),
+                    "bpm": round(live["bpm"]) if live.get("valid") and live.get("bpm") else None,
+                    "rmssd_ms": live.get("rmssd_ms") if live.get("valid") else None,
+                    "hr_reason": None if live.get("valid") else live.get("reason"),
+                    "accel_g": [round(float(x) / G, 3) for x in lin], "still": imu.get("stationary"),
+                    "load_rate": v.load_rate(), "cadence": v.cadence,
+                },
+                "totals": v.totals(prof.get("mass_kg")), "heart_zones": hz, "timeline": v.timeline(),
+                "accel_trace": [list(x) for x in v.accel_trace],
+                "trail": [list(x) for x in v.trail if x[0] > since],
+                "device": {"battery": dev.get("battery"), "rssi_dbm": dev.get("rssi_dbm"),
+                           "ecg_lead_off": (st.get("ecg") or {}).get("lead_off"), "gps_rx": dev.get("gps_rx")},
+            }
 
     async def ecg_trace(self, seconds: float = 4.0):
         async with self.lock:
@@ -1199,6 +1218,25 @@ async def ecg_trace(seconds: float = 4.0):
     return JSONResponse(await ENGINE.ecg_trace(min(max(seconds, 1.0), 10.0)))
 
 
+@app.get("/api/vest")
+async def vest(since: float = -1.0):
+    out = await ENGINE.vest_view(since)
+    last = ENGINE.state["device"].get("last_packet_mono_ns")
+    out["connected"] = bool(last and time.perf_counter_ns() - last < 15_000_000_000)
+    return out
+
+
+@app.post("/api/session/start")
+async def session_start(body: dict):
+    return await ENGINE.start_session(body.get("name"))
+
+
+@app.post("/api/session/stop")
+async def session_stop():
+    out = await ENGINE.stop_session()
+    return JSONResponse(out if out else {"error": "no session is running"}, status_code=200 if out else 409)
+
+
 @app.get("/api/vitals")
 async def vitals():
     s = await ENGINE.snapshot()
@@ -1304,7 +1342,7 @@ def main():
         print("  ", route)
     print()
 
-    uvicorn.run(app, host="0.0.0.0", port=ARGS.http_port, log_level="info")
+    uvicorn.run(app, host=os.environ.get("CPG44_HUB_HOST", "127.0.0.1"), port=ARGS.http_port, log_level="warning")
 
 
 if __name__ == "__main__":

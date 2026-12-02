@@ -170,7 +170,12 @@ class GpsKalman:
             self.x, self.t = np.r_[z, 0.0, 0.0], t
             return self.state()
         dt = t - self.t
-        if not (0.0 < dt <= 5.0):
+        if dt <= 0.0:
+            return self.state()
+        if dt > 5.0:
+            # out of sight for a while (tunnel, indoors): start again from this fix.
+            # Keeping the old time would reject every later fix as well.
+            self.x, self.P, self.t = np.r_[z, 0.0, 0.0], np.eye(4) * 100.0, t
             return self.state()
         F = np.eye(4); F[0, 2] = F[1, 3] = dt
         q = self.ACCEL_SIGMA ** 2
@@ -206,6 +211,11 @@ class GpsKalman:
             self.distance_m += mean_speed * dt
         self.x, self.P, self.t = x, P, t
         return self.state()
+
+    def latlon(self) -> Tuple[float, float]:
+        lat0, lon0 = self.origin
+        k = 111_320.0
+        return float(lat0 + self.x[1] / k), float(lon0 + self.x[0] / (k * math.cos(math.radians(lat0))))
 
     def state(self) -> dict:
         e, n, ve, vn = self.x

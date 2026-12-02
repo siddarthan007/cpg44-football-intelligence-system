@@ -53,6 +53,9 @@ from .sensors import FusionEngine, HeuristicInjuryModel, RecommendationEngine, S
 from .sensors.source import SensorSource
 
 
+FUSED_LOG_LIMIT = 200_000_000        # bytes per session
+
+
 class TimedFrameQueue:
     """Frames in capture order, released a fixed delay after capture.
 
@@ -556,6 +559,7 @@ class RealtimePipeline:
 
         writer = None   # created lazily once we know the composite size
         fused_fh = None
+        self._fused_at = 0.0
         if fused_out:
             fused_path = Path(fused_out)
             fused_path.parent.mkdir(parents=True, exist_ok=True)
@@ -808,8 +812,12 @@ class RealtimePipeline:
                         vision_state, ball_pitch, injuries, recs, bound,
                     )
                     self.publisher.publish(live_snapshot)
-                    if fused_fh is not None:
-                        fused_fh.write(json.dumps(live_snapshot, allow_nan=False) + "\n")
+                    if fused_fh is not None and time.time() - self._fused_at >= 1.0 and fused_fh.tell() < FUSED_LOG_LIMIT:
+                        # once a second, without the drawing aids: every frame in full
+                        # came to more than a gigabyte an hour
+                        self._fused_at = time.time()
+                        row = {k: v for k, v in live_snapshot.items() if k not in ("heatmap", "coach_insights", "pass_options")}
+                        fused_fh.write(json.dumps(row, allow_nan=False) + "\n")
                         fused_fh.flush()
                 if fi % 200 == 0:
                     kbank.prune()

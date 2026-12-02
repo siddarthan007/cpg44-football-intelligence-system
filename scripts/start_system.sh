@@ -100,6 +100,7 @@ mkdir -p "$SESSION_DIR"
 cd "$ROOT_DIR"
 export PYTHONPATH="$ROOT_DIR/backend/src:$ROOT_DIR${PYTHONPATH:+:$PYTHONPATH}"
 export CPG44_HUB_URL="http://127.0.0.1:$HUB_PORT"
+export CPG44_RELAY_TOKEN    # read from the environment, so it never shows in the process list
 export CPG44_PRODUCT_API="http://127.0.0.1:$API_PORT"
 
 RELAY_URL="${CPG44_RELAY_URL:-}"
@@ -119,7 +120,6 @@ HUB_CMD=(python -m soccer_analytics.sensors.hub
   --player-id "$PLAYER_ID"
   --match-id "$MATCH_ID"
   --relay-url "$RELAY_URL"
-  --relay-token "$RELAY_TOKEN"
   --record "$SESSION_DIR/wearable_raw.ndjson")
 if [[ -n "$IMU_CALIBRATION" ]]; then
   [[ -f "$IMU_CALIBRATION" ]] || {

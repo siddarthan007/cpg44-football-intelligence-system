@@ -1,5 +1,6 @@
 import { useMemo } from 'react';
 import { PitchLines } from './BoardPitch';
+import { heatPicture } from '../lib/heat';
 import { TEAM_HEX } from '../lib/analysis';
 import type { HeatmapGrid, LivePlayer } from '../lib/types';
 
@@ -19,8 +20,8 @@ export function LiveBoard({ L, W, kind, players, ball, heat, mode, selected, onS
   const shown = players.filter(placed);
   const cells = useMemo(() => {
     if (mode !== 'heat' || !heat?.cells?.length) return null;
-    const max = Math.max(...heat.cells, 1e-9);
-    return heat.cells.map((v, n) => ({ i: n % heat.cols, j: Math.floor(n / heat.cols), v: v / max })).filter(c => c.v > 0.04);
+    const max = Math.max(...heat.cells, 1e-9), rows = Array.from({ length: heat.rows }, (_, j) => heat.cells.slice(j * heat.cols, (j + 1) * heat.cols).map(v => v / max));
+    return heatPicture(rows);
   }, [heat, mode]);
   return <svg className="board-pitch" viewBox={`${-M} ${-M} ${L + 2 * M} ${W + 2 * M}`} role="img"
     aria-label={`Live pitch: ${shown.length} players placed`}>
@@ -31,8 +32,7 @@ export function LiveBoard({ L, W, kind, players, ball, heat, mode, selected, onS
     </defs>
     <rect x={-M} y={-M} width={L + 2 * M} height={W + 2 * M} className="board-surround" />
     <rect x={0} y={0} width={L} height={W} fill="url(#mow-live)" />
-    {cells && heat && cells.map(c => <rect key={`${c.i}-${c.j}`} x={(c.i * L) / heat.cols} y={(c.j * W) / heat.rows}
-      width={L / heat.cols} height={W / heat.rows} className="heat-cell" style={{ opacity: Math.min(0.85, 0.12 + c.v * 0.8) }} />)}
+    {cells && <image href={cells} x={0} y={0} width={L} height={W} preserveAspectRatio="none" />}
     <PitchLines L={L} W={W} kind={kind} />
     {mode === 'positions' && shown.map(p => <g key={p.track_id} transform={`translate(${p.x},${p.y}) scale(${k})`}
       className={`chip ${selected === p.track_id ? 'selected' : ''}`} onClick={() => onSelect?.(p.track_id)} role="button"

@@ -32,6 +32,7 @@ from cpg44_api.calibration import CalibrationStudio
 from cpg44_api.usb_bridge import ensure_esp32_usb_attached
 from soccer_analytics.modes import EngineManager
 from soccer_analytics.sensors import wearer
+from cpg44_api.vest import make_router as vest_router
 
 ROOT = Path(__file__).resolve().parents[3]
 SESSION_ID = re.compile(r"^\d{8}T\d{6}Z$")
@@ -1172,6 +1173,8 @@ def create_app() -> FastAPI:
                 return [sample_to_observation(sample, match_id=hub_data.get("match_id") or "live")]
         return STORE.wearable_log[-100:]
 
+    app.include_router(vest_router(lambda: STORE.hub_url, ROOT))
+
     @app.get("/api/v1/wearables/status")
     async def wearable_status():
         state = await fetch_hub_async()
@@ -1205,7 +1208,7 @@ def create_app() -> FastAPI:
             "rssi_dbm": device.get("rssi_dbm"),
             "parts": {"imu": device.get("mpu6050"), "magnetometer": device.get("magnetometer"),
                       "ecg": device.get("ecg"), "gnss": device.get("gps_rx")},
-            "gps": {k: (state.get("gps") or {}).get(k) for k in ("fix", "sat", "hdop", "filtered", "load")},
+            "gps": {k: (state.get("gps") or {}).get(k) for k in ("fix", "sat", "hdop", "filtered")},
             "imu": {k: imu.get(k) for k in ("accel_cal_poses", "accel_calibrated", "player_load", "player_load_per_min",
                                             "stationary", "temperature_c", "impacts", "peak_g")},
             "heart_zones": state.get("heart_zones"),

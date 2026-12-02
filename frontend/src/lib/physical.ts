@@ -5,11 +5,11 @@
 import type { Analysis } from './analysis';
 
 export const ZONES = [
-  { key: 'walk', label: 'Walk', from: 0, to: 7.2, colour: '#c9d8b6' },
-  { key: 'jog', label: 'Jog', from: 7.2, to: 14.4, colour: '#9fbb83' },
-  { key: 'run', label: 'Run', from: 14.4, to: 19.8, colour: '#6f9a55' },
-  { key: 'high', label: 'High speed', from: 19.8, to: 25.2, colour: '#447436' },
-  { key: 'sprint', label: 'Sprint', from: 25.2, to: Infinity, colour: '#1f4a22' },
+  { key: 'walk', label: 'Walk', from: 0, to: 7.2, colour: '#d3ecc4' },
+  { key: 'jog', label: 'Jog', from: 7.2, to: 14.4, colour: '#f5dc6b' },
+  { key: 'run', label: 'Run', from: 14.4, to: 19.8, colour: '#f5a742' },
+  { key: 'high', label: 'High speed', from: 19.8, to: 25.2, colour: '#e2582d' },
+  { key: 'sprint', label: 'Sprint', from: 25.2, to: Infinity, colour: '#a51e3c' },
 ] as const;
 
 const ACCEL = 2.0;          // m/s², an acceleration or deceleration effort

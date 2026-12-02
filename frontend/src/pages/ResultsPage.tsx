@@ -8,7 +8,7 @@ interface Row { label: string; before: number; after: number; unit?: string; not
 /** Two-series horizontal bars on one 0..100 scale: before in grey, now in ink. HTML, so text stays readable. */
 function BeforeAfter({ rows }: { rows: Row[] }) {
   return <figure className="ev-chart" style={{ margin: 0 }}>
-    <div className="ev-legend"><span><i style={{ background: '#b9b3a5' }} />before</span><span><i style={{ background: 'var(--ink)' }} />now</span></div>
+    <div className="ev-legend"><span><i style={{ background: '#b9c4bf' }} />before</span><span><i style={{ background: 'var(--ink)' }} />now</span></div>
     <div className="ba">
       {rows.map(r => <div key={r.label} className="ba-row" title={`${r.label}: ${r.before.toFixed(1)} to ${r.after.toFixed(1)} (${r.note})`}>
         <span className="ba-label">{r.label}</span>
@@ -25,6 +25,27 @@ function BeforeAfter({ rows }: { rows: Row[] }) {
   </figure>;
 }
 
+type Model = { auc: number; roc: [number, number][]; brier: number; average_precision: number };
+const LINE = ['#0f5c46', '#e2582d', '#8a9a92', '#c9a227'];
+
+/** How well each model ranks a risky week above a safe one: further above the diagonal is better. */
+function Roc({ models }: { models: Record<string, Model> }) {
+  const S = 250, P = 30, x = (v: number) => P + v * (S - P - 8), y = (v: number) => S - P - v * (S - P - 8), rows = Object.entries(models).sort((a, b) => b[1].auc - a[1].auc);
+  return <figure className="roc"><svg viewBox={`0 0 ${S} ${S}`} role="img" aria-label={rows.map(([n, m]) => `${n} ${m.auc}`).join(', ')}>
+    {[0, 0.5, 1].map(v => <g key={v}><line x1={x(v)} x2={x(v)} y1={y(0)} y2={y(1)} className="gl" /><line x1={x(0)} x2={x(1)} y1={y(v)} y2={y(v)} className="gl" /><text x={x(v)} y={S - 14} textAnchor="middle">{v}</text><text x={P - 6} y={y(v) + 4} textAnchor="end">{v}</text></g>)}
+    <line x1={x(0)} y1={y(0)} x2={x(1)} y2={y(1)} className="chance" />
+    {rows.map(([n, m], i) => <path key={n} d={m.roc.map((p, k) => `${k ? 'L' : 'M'}${x(p[0]).toFixed(1)},${y(p[1]).toFixed(1)}`).join('')} fill="none" stroke={LINE[i]} strokeWidth={i ? 1.6 : 3} />)}</svg>
+    <ul>{rows.map(([n, m], i) => <li key={n}><i style={{ background: LINE[i] }} />{n}<b>{m.auc.toFixed(3)}</b></li>)}</ul></figure>;
+}
+
+function Calibration({ rows }: { rows: { predicted: number; observed: number; n: number }[] }) {
+  const S = 250, P = 34, top = Math.max(...rows.flatMap(r => [r.predicted, r.observed])) * 1.1, x = (v: number) => P + (v / top) * (S - P - 8), y = (v: number) => S - P - (v / top) * (S - P - 8);
+  return <svg viewBox={`0 0 ${S} ${S}`} className="roc-cal" role="img" aria-label="Predicted against observed share"><line x1={x(0)} y1={y(0)} x2={x(top)} y2={y(top)} className="chance" />
+    {[0, top / 2, top].map(v => <g key={v}><text x={x(v)} y={S - 14} textAnchor="middle">{(v * 100).toFixed(1)}%</text><text x={P - 5} y={y(v) + 4} textAnchor="end">{(v * 100).toFixed(1)}</text></g>)}
+    <path d={rows.map((r, i) => `${i ? 'L' : 'M'}${x(r.predicted)},${y(r.observed)}`).join('')} fill="none" stroke="#0f5c46" strokeWidth={2} />
+    {rows.map((r, i) => <circle key={i} cx={x(r.predicted)} cy={y(r.observed)} r={4.5} fill="#0f5c46"><title>{`predicted ${(r.predicted * 100).toFixed(2)}%, seen ${(r.observed * 100).toFixed(2)}%`}</title></circle>)}</svg>;
+}
+
 function Tile({ g, value, label }: { g: Parameters<typeof Glyph>[0]['g']; value: string; label: string }) {
   return <div className="panel" style={{ display: 'flex', gap: 12, alignItems: 'center' }}>
     <span className="muted"><Glyph g={g} size={22} /></span>
@@ -32,7 +53,7 @@ function Tile({ g, value, label }: { g: Parameters<typeof Glyph>[0]['g']; value:
   </div>;
 }
 
-export const EvidencePage = () => {
+export const ResultsPage = () => {
   const [e, setE] = useState<J>();
   const [err, setErr] = useState<string>();
   useEffect(() => { fetch(apiUrl('/api/v1/evidence')).then(r => r.json()).then(setE).catch(x => setErr(String(x))); }, []);
@@ -65,7 +86,7 @@ export const EvidencePage = () => {
   const maxE = Math.max(6, ...noise.map(n => n.ground));
 
   return <div className="page">
-    <div className="top"><h1>Evidence</h1><span className="muted">held-out data and known ground truth</span></div>
+    <div className="top"><h1>Test results</h1></div>
 
     {old && now && <div className="ev-grid" style={{ gridTemplateColumns: 'repeat(auto-fit, minmax(200px, 1fr))' }}>
       <Tile g="squad" value={`${Math.round((1 - now.IDSW / old.IDSW) * 100)}% fewer`} label={`ID switches (${old.IDSW} to ${now.IDSW})`} />
@@ -78,7 +99,7 @@ export const EvidencePage = () => {
       <section className="panel"><div className="panel-head"><h2>Before and after</h2></div><BeforeAfter rows={rows} /></section>
 
       {noise.length > 0 && <section className="panel ev-chart"><div className="panel-head"><h2>Ball height from one camera</h2></div>
-        <div className="ev-legend"><span><i style={{ background: 'var(--ink)' }} />physics fit</span><span><i style={{ background: '#b9b3a5' }} />ground projection</span></div>
+        <div className="ev-legend"><span><i style={{ background: 'var(--ink)' }} />physics fit</span><span><i style={{ background: '#b9c4bf' }} />ground projection</span></div>
         <svg viewBox="0 0 420 210" role="img" aria-label="3D ball error by pixel noise">
           {[0, 2, 4, 6].map(v => <g key={v}><line x1={40} x2={410} y1={180 - (v / maxE) * 160} y2={180 - (v / maxE) * 160} className="gl" /><text x={34} y={184 - (v / maxE) * 160} textAnchor="end">{v} m</text></g>)}
           {noise.map((n, i) => { const cx = 70 + i * 92; return <g key={n.k}>
@@ -97,6 +118,11 @@ export const EvidencePage = () => {
           <Tile g="run" value={`${phys.ecg_heart_rate.hard_running_mae_bpm} bpm`} label="error while sprinting" />
           <Tile g="x" value={`${phys.ecg_heart_rate.naive_peak_mae_bpm} bpm`} label="simple peak counting" />
         </div></section>}
+
+      {e.load_models && <section className="panel res-wide"><div className="panel-head"><h2>Injury indicator</h2><span className="muted">{e.load_models.injury.athletes} athletes, {e.load_models.injury.injuries} injuries, tested on athletes not seen in training</span></div>
+        <div className="res-pair"><Roc models={e.load_models.injury.models} /><figure><Calibration rows={e.load_models.injury.reliability} /><figcaption>predicted chance against what happened</figcaption></figure></div></section>}
+      {e.load_models && <section className="panel res-wide"><div className="panel-head"><h2>Soreness tomorrow</h2><span className="muted">{e.load_models.soreness.rows_test} player days of the following season</span></div>
+        <div className="res-pair"><Roc models={e.load_models.soreness.models} /><figure><Calibration rows={e.load_models.soreness.reliability} /><figcaption>predicted chance against what happened</figcaption></figure></div></section>}
 
       {vest && <section className="panel"><div className="panel-head"><h2>Vest delivery</h2>
         <span className="muted">first prototype{today ? ' against today' : ''}</span></div>
