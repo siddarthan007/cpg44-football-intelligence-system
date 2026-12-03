@@ -24,7 +24,7 @@
 #include <Arduino.h>
 #include "driver/gpio.h"
 
-const int GPS_TX_WIRE = 16;   // GPS TX -> ESP32 GPIO 16
+const int GPS_TX_WIRE = 16;   // GPS TX -> ESP32 GPIO 16 (BUILD_GUIDE section 3)
 const int GPS_RX_WIRE = 17;   // ESP32 GPIO 17 -> 1 kOhm -> GPS RX
 const int SPARE_TX = 47;      // UART TX parked here when listening on GPIO 17
 

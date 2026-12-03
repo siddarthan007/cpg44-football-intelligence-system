@@ -1,15 +1,15 @@
 {
   "frame_vote": {
-    "accuracy": 0.7581874647092038,
+    "accuracy": 0.7678675993893386,
     "coverage": 0.9675764895330112
   },
   "identity_cluster": {
-    "accuracy": 1.0,
-    "coverage": 0.8721881339272644
+    "accuracy": 0.9726715779347358,
+    "coverage": 0.881463496246105
   },
-  "live": {
-    "accuracy": 0.9640859158080607,
-    "coverage": 0.9350420654152095
+  "reid_cluster": {
+    "accuracy": 0.7040941175952617,
+    "coverage": 0.8896356944183031
   },
   "per_clip": {
     "SNMOT-071": {
@@ -23,10 +23,10 @@
         "coverage": 0.7916666666666666,
         "identities": 24
       },
-      "live": {
-        "accuracy": 0.871413390010627,
-        "coverage": 0.9160379654417133,
-        "identities": 4109
+      "reid_cluster": {
+        "accuracy": 0.6,
+        "coverage": 0.8333333333333334,
+        "identities": 24
       }
     },
     "SNMOT-076": {
@@ -40,10 +40,10 @@
         "coverage": 0.9545454545454546,
         "identities": 22
       },
-      "live": {
-        "accuracy": 0.9868748585652862,
-        "coverage": 0.9546338302009073,
-        "identities": 4629
+      "reid_cluster": {
+        "accuracy": 0.6818181818181818,
+        "coverage": 1.0,
+        "identities": 22
       }
     },
     "SNMOT-099": {
@@ -53,48 +53,48 @@
         "identities": 23
       },
       "identity_cluster": {
-        "accuracy": 1.0,
-        "coverage": 0.8695652173913043,
+        "accuracy": 0.9047619047619048,
+        "coverage": 0.9130434782608695,
         "identities": 23
       },
-      "live": {
-        "accuracy": 0.9160700079554495,
-        "coverage": 0.9215542521994134,
-        "identities": 2728
+      "reid_cluster": {
+        "accuracy": 0.6666666666666666,
+        "coverage": 0.9130434782608695,
+        "identities": 23
       }
     },
     "SNMOT-102": {
       "frame_vote": {
-        "accuracy": 0.875,
+        "accuracy": 0.9166666666666666,
         "coverage": 0.96,
         "identities": 25
       },
       "identity_cluster": {
-        "accuracy": 1.0,
-        "coverage": 0.84,
+        "accuracy": 0.9545454545454546,
+        "coverage": 0.88,
         "identities": 25
       },
-      "live": {
-        "accuracy": 0.9624724061810155,
-        "coverage": 0.9326470588235294,
-        "identities": 3400
+      "reid_cluster": {
+        "accuracy": 0.8695652173913043,
+        "coverage": 0.92,
+        "identities": 25
       }
     },
     "SNMOT-112": {
       "frame_vote": {
-        "accuracy": 0.9523809523809523,
+        "accuracy": 0.9047619047619048,
         "coverage": 0.875,
         "identities": 24
       },
       "identity_cluster": {
-        "accuracy": 1.0,
+        "accuracy": 0.8947368421052632,
         "coverage": 0.7916666666666666,
         "identities": 24
       },
-      "live": {
-        "accuracy": 0.9443298969072165,
-        "coverage": 0.9273422562141491,
-        "identities": 3138
+      "reid_cluster": {
+        "accuracy": 0.5714285714285714,
+        "coverage": 0.875,
+        "identities": 24
       }
     },
     "SNMOT-115": {
@@ -108,15 +108,15 @@
         "coverage": 0.8636363636363636,
         "identities": 22
       },
-      "live": {
-        "accuracy": 0.9976133651551312,
-        "coverage": 0.9290465631929047,
-        "identities": 3608
+      "reid_cluster": {
+        "accuracy": 0.9473684210526315,
+        "coverage": 0.8636363636363636,
+        "identities": 22
       }
     },
     "SNMOT-165": {
       "frame_vote": {
-        "accuracy": 0.5,
+        "accuracy": 0.5454545454545454,
         "coverage": 0.9565217391304348,
         "identities": 23
       },
@@ -125,15 +125,15 @@
         "coverage": 0.8695652173913043,
         "identities": 23
       },
-      "live": {
-        "accuracy": 1.0,
-        "coverage": 0.9144474034620506,
-        "identities": 3004
+      "reid_cluster": {
+        "accuracy": 0.5,
+        "coverage": 0.8695652173913043,
+        "identities": 23
       }
     },
     "SNMOT-166": {
       "frame_vote": {
-        "accuracy": 0.5238095238095238,
+        "accuracy": 0.5714285714285714,
         "coverage": 1.0,
         "identities": 21
       },
@@ -142,10 +142,10 @@
         "coverage": 0.9523809523809523,
         "identities": 21
       },
-      "live": {
-        "accuracy": 0.9994052928932501,
-        "coverage": 0.9776162790697674,
-        "identities": 3440
+      "reid_cluster": {
+        "accuracy": 0.5,
+        "coverage": 0.8571428571428571,
+        "identities": 21
       }
     },
     "SNMOT-169": {
@@ -159,10 +159,10 @@
         "coverage": 0.9166666666666666,
         "identities": 24
       },
-      "live": {
-        "accuracy": 0.9985940246045695,
-        "coverage": 0.9420529801324503,
-        "identities": 3020
+      "reid_cluster": {
+        "accuracy": 1.0,
+        "coverage": 0.875,
+        "identities": 24
       }
     }
   }

@@ -233,16 +233,12 @@ void configureGPS() {
   for (const auto &m : off) sendUBX(0x06, 0x01, m, 3);
   const uint8_t rate[] = {200, 0, 1, 0, 1, 0};  // CFG-RATE: 200 ms, 1 cycle, GPS time
   sendUBX(0x06, 0x08, rate, sizeof(rate));
-  // CFG-NAV5: pedestrian model, three-dimensional fixes only, satellites above 10
-  // degrees, and no fix at all when the geometry or the estimated error is bad.
-  // A missing position is better than one that wanders beside a wall.
+  // CFG-NAV5: pedestrian platform model (3). It filters for slow, low-acceleration
+  // movement like a player's and still allows 30 m/s; only the model is changed
+  // (mask bit 0), every other navigation setting keeps the module default.
   uint8_t nav5[36] = {0};
-  nav5[0] = 0x01 | 0x02 | 0x04 | 0x10;   // apply: model, elevation, fix mode, position limits
-  nav5[2] = 3;                           // pedestrian
-  nav5[3] = 2;                           // 3D only
-  nav5[12] = 10;                         // degrees
-  nav5[14] = 60;                         // position DOP limit 6.0
-  nav5[18] = 30;                         // position accuracy limit, m
+  nav5[0] = 0x01;
+  nav5[2] = 3;
   sendUBX(0x06, 0x24, nav5, sizeof(nav5));
 }
 
@@ -828,37 +824,6 @@ void ecgTask(void *) {
   }
 }
 
-uint16_t imuMisses = 0, imuSinceCheck = 0;
-uint32_t imuRecoveries = 0;
-
-void configureIMU() {
-  // Football kicks, tackles and landings exceed 8 g at the upper back, so use
-  // the full +/-16 g and +/-2000 deg/s ranges to avoid clipped impacts.
-  mpu.setAccelerometerRange(MPU6050_RANGE_16_G);
-  mpu.setGyroRange(MPU6050_RANGE_2000_DEG);
-  // The sketch reads at 50 Hz (Nyquist 25 Hz). The on-chip low-pass must sit
-  // below Nyquist or impact and vibration energy aliases into the stride
-  // band; 21 Hz is the closest setting.
-  mpu.setFilterBandwidth(MPU6050_BAND_21_HZ);
-  // Internal rate 1 kHz / (1 + 9) = 100 Hz with the filter on; polled at 50 Hz.
-  mpu.setSampleRateDivisor(9);
-}
-
-// Start the motion chip again after a lost contact or a supply dip.
-void recoverIMU() {
-  static uint32_t lastTryMS = 0;
-  if (millis() - lastTryMS < 500) return;                 // never hold up GPS and ECG for long
-  lastTryMS = millis();
-  imuMisses = 0;
-  bindI2C();
-  if (!probeI2C(0x68)) return;
-  writeReg8(0x68, 0x6B, 0x01);                            // wake, clock from the gyro
-  configureIMU();
-  if (magChip != MagChip::None) setupMagnetometer();
-  ++imuRecoveries;
-  Serial.printf("Motion sensor restarted (%lu)\n", static_cast<unsigned long>(imuRecoveries));
-}
-
 void serviceIMU() {
   if (!mpuOK) return;
   const uint64_t nowUS = deviceTimeUS();
@@ -867,42 +832,23 @@ void serviceIMU() {
   lastIMUScheduleUS += IMU_PERIOD_US;
   if (nowUS - lastIMUScheduleUS > 5ULL * IMU_PERIOD_US) lastIMUScheduleUS = nowUS;
 
-  // The registers are read directly. The library's getEvent() does not report a
-  // failed transfer, and its buffer then holds old or stray bytes: on the vest of
-  // 2 December 2026 a loose wire came through as a steady 13 g.
-  uint8_t r[14];
+  sensors_event_t a, g, temp;
   const uint64_t t0 = deviceTimeUS();
-  const bool ok = readBytes(0x68, 0x3B, r, sizeof(r));
+  const bool ok = mpu.getEvent(&a, &g, &temp);
   const uint64_t t1 = deviceTimeUS();
-  bool zero = true;
-  for (uint8_t i = 0; i < sizeof(r) && zero; ++i) zero = r[i] == 0;
-  if (!ok || zero) {                                      // no answer, or a chip that has lost power
-    if (++imuMisses >= 10) recoverIMU();
-    return;
-  }
-  // Once a second, check that the chip still has our settings. A short supply dip
-  // returns it to sleep at +-2 g, where every number would be wrong by a factor of 8.
-  if (++imuSinceCheck >= 50) {
-    imuSinceCheck = 0;
-    uint8_t pwr = 0xFF, acc = 0xFF, gyr = 0xFF;
-    const bool read = readBytes(0x68, 0x6B, &pwr, 1) && readBytes(0x68, 0x1C, &acc, 1) && readBytes(0x68, 0x1B, &gyr, 1);
-    if (!read || (pwr & 0x40) || (acc & 0x18) != 0x18 || (gyr & 0x18) != 0x18) {
-      recoverIMU();
-      return;
-    }
-  }
-  imuMisses = 0;
-  const auto word = [&r](uint8_t i) { return static_cast<int16_t>((r[i] << 8) | r[i + 1]); };
+  if (!ok) return;
 
   SampleRecord sample{};
   sample.type = SampleType::Imu;
   sample.sequence = imuSeq++;
   sample.deviceUS = t0 + (t1 - t0) / 2ULL;
-  for (uint8_t i = 0; i < 3; ++i) {
-    sample.accel[i] = word(2 * i) / 2048.0f * 9.80665f;                    // +-16 g: 2048 counts per g
-    sample.gyro[i] = word(8 + 2 * i) / 16.4f * 0.017453293f;               // +-2000 deg/s: 16.4 counts per deg/s
-  }
-  sample.temperatureC = word(6) / 340.0f + 36.53f;                         // data sheet, register 0x41
+  sample.accel[0] = a.acceleration.x;
+  sample.accel[1] = a.acceleration.y;
+  sample.accel[2] = a.acceleration.z;
+  sample.gyro[0] = g.gyro.x;
+  sample.gyro[1] = g.gyro.y;
+  sample.gyro[2] = g.gyro.z;
+  sample.temperatureC = temp.temperature;
   sample.magValid = magChip != MagChip::None && readMagnetometer(sample.mag);
   lastAccelMps2 = sqrtf(sample.accel[0] * sample.accel[0] + sample.accel[1] * sample.accel[1] + sample.accel[2] * sample.accel[2]);
   lastMagValid = sample.magValid;
@@ -1150,10 +1096,8 @@ void serviceGPS() {
   }
 
   // Send each new fix as it arrives (5 Hz); without a fix, one heartbeat a second.
-  // RMC and GGA both carry the position. RMC also carries the speed, so it decides;
-  // a module that sends no speed is still heard after 400 ms.
   const uint32_t nowMS = millis();
-  const bool fresh = gps.location.isUpdated() && (gps.speed.isUpdated() || nowMS - lastGPSPacketMS >= 400);
+  const bool fresh = gps.location.isUpdated();
   if (!fresh && nowMS - lastGPSPacketMS < 1000) return;
   lastGPSPacketMS = nowMS;
   if (fresh) ++gpsFixCount;
@@ -1273,7 +1217,16 @@ void setup() {
   mpuOK = mpu.begin(0x68, &Wire);
   bindI2C();
   if (mpuOK) {
-    configureIMU();
+    // Football kicks, tackles and landings exceed 8 g at the upper back, so use
+    // the full +/-16 g and +/-2000 deg/s ranges to avoid clipped impacts.
+    mpu.setAccelerometerRange(MPU6050_RANGE_16_G);
+    mpu.setGyroRange(MPU6050_RANGE_2000_DEG);
+    // The sketch reads at 50 Hz (Nyquist 25 Hz). The on-chip DLPF must sit
+    // below Nyquist or impact and vibration energy aliases into the stride
+    // band; 21 Hz is the closest setting.
+    mpu.setFilterBandwidth(MPU6050_BAND_21_HZ);
+    // Internal rate 1 kHz / (1 + 9) = 100 Hz with DLPF on; polled at 50 Hz.
+    mpu.setSampleRateDivisor(9);
     Serial.println("MPU6050 ready");
     bindI2C();
     setupMagnetometer();

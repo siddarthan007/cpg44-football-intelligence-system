@@ -1,4 +1,4 @@
-"""Fuse the vision and wearable streams into per-player load.
+"""Fuse the vision and wearable streams into per-player Catapult-style load.
 
 The vision pipeline supplies, per frame, each track's **Kalman-smoothed velocity
 and acceleration** (not raw positions, accuracy matters for metabolic power).
@@ -13,7 +13,7 @@ from __future__ import annotations
 
 from typing import Dict, Optional, Tuple
 
-from ..workload import LoadEngine
+from ..catapult import LoadEngine
 from .sync import SensorVideoSync
 
 

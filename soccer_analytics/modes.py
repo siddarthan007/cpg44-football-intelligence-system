@@ -169,10 +169,6 @@ class EngineManager:
             command.extend(["--calibration", str(calibration)])
         if source_kind == "file":
             command.append("--loop")
-        elif os.environ.get("CPG44_SESSION_DIR"):
-            # what camera and vest measured together, kept beside the vest's own log
-            stamp = time.strftime("%H%M%S")
-            command.extend(["--fused-out", str(Path(os.environ["CPG44_SESSION_DIR"]) / f"camera_{stamp}.ndjson")])
         sensor_hub = os.environ.get("CPG44_HUB_URL", "").strip()
         if sensor_hub:
             command.extend(["--sensor-hub", sensor_hub])
@@ -404,7 +400,7 @@ def active_detector(root: Path) -> Optional[Path]:
         configured = Path(os.environ["CPG44_MODEL_PATH"]).expanduser()
     candidates = [
         configured,
-        # Ordered by measured held-out SoccerNet test mAP.
+        # Ordered by measured held-out SoccerNet test mAP (docs/TRACKING_BENCHMARK.md).
         # soccernet_v2 scored 0.27 mAP50-95 vs 0.42 for soccernet, so it is last.
         root / "runs" / "detect" / "soccernet" / "weights" / "best.pt",
         root / "runs" / "detect" / "soccernet_v3_s1" / "weights" / "best.pt",

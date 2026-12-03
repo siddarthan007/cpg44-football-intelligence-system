@@ -23,13 +23,10 @@ from .core import BALL, GOALKEEPER, PLAYER, REFEREE, Detections
 
 
 class Detector:
-    fast = None               # shared-frame GPU path (gpu_frame.FastDetector), when asked for
-    gpu_frame = None          # the last frame on the GPU, for the stages after detection
-
     def __init__(self, weights: str, imgsz: int = 1280, device: str = "",
                  person_conf: float = 0.3, ball_conf: float = 0.1,
                  remap_goalkeeper: bool = True, half: bool = False,
-                 track_low_conf: float = 0.1, fast: bool = False):
+                 track_low_conf: float = 0.1):
         self.model = YOLO(weights)
         self.class_map = canonical_class_map(self.model.names)
         self.imgsz = imgsz
@@ -39,21 +36,6 @@ class Detector:
         self.remap_goalkeeper = remap_goalkeeper
         self.half = bool(half)
         self.track_low_conf = min(float(track_low_conf), float(person_conf))
-        self.fast = self._make_fast(weights) if fast else None
-
-    def _make_fast(self, weights: str):
-        """Shared-frame GPU path, with the TensorRT build of the weights when present."""
-        import os
-        if not self.device or not str(self.device).startswith("cuda") or not self.half:
-            return None
-        engine = os.path.splitext(str(weights))[0] + ".engine"
-        for path in ((engine,) if os.path.exists(engine) else ()) + (str(weights),):
-            try:
-                from .gpu_frame import FastDetector
-                return FastDetector(path, self.imgsz, str(self.device))
-            except Exception as exc:              # engine from another card or driver
-                print(f"[detector] {os.path.basename(path)} not usable here ({type(exc).__name__}); trying the next")
-        return None
 
     def _precision_args(self) -> dict:
         # Current Ultralytics uses quantize=16 for FP16 inference. Omitting the
@@ -61,14 +43,6 @@ class Detector:
         return {"quantize": 16} if self.half else {}
 
     def detect(self, frame) -> Detections:
-        self.gpu_frame = None
-        if self.fast is not None and self.fast.fits(frame.shape[:2]):
-            from .gpu_frame import GpuFrame
-            self.gpu_frame = GpuFrame(frame, self.fast.device)
-            out = self.fast(self.gpu_frame, min(self.track_low_conf, self.ball_conf))
-            if not len(out):
-                return Detections.empty()
-            return self._filter(out[:, :4], self._canonical_ids(out[:, 5].astype(int)), out[:, 4])
         # predict at the lower of the two thresholds, then filter per-class so the
         # ball can survive a much lower confidence than the people.
         res = self.model.predict(frame, imgsz=self.imgsz, device=self.device,
@@ -79,9 +53,7 @@ class Detector:
         xyxy = res.boxes.xyxy.cpu().numpy()
         cls = self._canonical_ids(res.boxes.cls.cpu().numpy().astype(int))
         conf = res.boxes.conf.cpu().numpy()
-        return self._filter(xyxy, cls, conf)
 
-    def _filter(self, xyxy, cls, conf) -> Detections:
         # ByteTrack must receive weak people boxes to recover established tracks.
         # New-track activation is gated separately inside SoccerTracker.
         keep = np.where(cls == BALL, conf >= self.ball_conf, conf >= self.track_low_conf)
@@ -109,18 +81,6 @@ class Detector:
         x2, y2 = min(Ww, int(cx + radius)), min(Hh, int(cy + radius))
         if x2 - x1 < 8 or y2 - y1 < 8:
             return None
-        if self.fast is not None:
-            # a crop of the detector's own shape, so nothing is wasted on padding
-            from .gpu_frame import GpuFrame
-            th, tw = self.fast.size_for((Hh, Ww))
-            half_w = min(int(radius * tw / th), Ww // 2)
-            x1, x2 = int(max(0, cx - half_w)), int(min(Ww, cx + half_w))
-            out = self.fast(GpuFrame(np.ascontiguousarray(frame[y1:y2, x1:x2]), self.fast.device), self.ball_conf)
-            ball = out[self._canonical_ids(out[:, 5].astype(int)) == BALL] if len(out) else out
-            if not len(ball):
-                return None
-            b = ball[int(np.argmax(ball[:, 4]))]
-            return np.array([x1 + b[0], y1 + b[1], x1 + b[2], y1 + b[3]])
         crop = cv2.resize(frame[y1:y2, x1:x2], None, fx=up, fy=up,
                           interpolation=cv2.INTER_LINEAR)
         # NOTE 1: do NOT pass classes=[BALL], ultralytics persists that filter on
@@ -172,7 +132,7 @@ class SoccerTracker:
         if self.backend not in {"bytetrack", "botsort", "imm"}:
             raise ValueError("tracker must be bytetrack, botsort or imm")
         if self.backend == "imm":
-            # Measured best on SoccerNet: expansion
+            # Measured best on SoccerNet (docs/TRACKING_BENCHMARK.md): expansion
             # IoU + masked camera-motion compensation + football ReID veto.
             from .imm_tracker import CameraMotion, IMMTracker
             from .reid_model import ReIDEncoder
@@ -223,11 +183,10 @@ class SoccerTracker:
                 minimum_consecutive_frames=consecutive, frame_rate=fps,
             )
 
-    def _update_imm(self, det: Detections, frame, gpu=None) -> Detections:
+    def _update_imm(self, det: Detections, frame) -> Detections:
         from .imm_tracker import appearance_embedding
         people = det.of_class(PLAYER, REFEREE)
-        warp = self._cmc.update(frame, people.xyxy, gpu) if frame is not None else None
-        feats = None
+        warp = self._cmc.update(frame, people.xyxy) if frame is not None else None
         self._frame_no += 1
         use_app = self._frame_no % self.reid_every == 0
         boxes, roles, scores, ids = [], [], [], []
@@ -235,12 +194,7 @@ class SoccerTracker:
             d = det.of_class(role)
             emb = None
             if frame is not None and len(d) and use_app:
-                if self._reid.available and gpu is not None:
-                    if feats is None:             # one pass for everyone on the pitch
-                        feats = self._reid.from_gpu(gpu, people.xyxy)
-                    emb = feats[people.class_id == role]
-                else:
-                    emb = self._reid(frame, d.xyxy) if self._reid.available else appearance_embedding(frame, d.xyxy)
+                emb = self._reid(frame, d.xyxy) if self._reid.available else appearance_embedding(frame, d.xyxy)
             for local_id, box, score in tr.update(d.xyxy, d.confidence, emb, warp):
                 key = (role, int(local_id))
                 if key not in self._ids:
@@ -250,20 +204,10 @@ class SoccerTracker:
         return Detections(np.asarray(boxes, float).reshape(-1, 4), np.asarray(roles, int),
                           np.asarray(scores, float), np.asarray(ids, int))
 
-    @property
-    def camera_warp(self):
-        """Last frame to this one, 2 x 3, from the tracker's own camera estimate."""
-        return self._cmc.warp if self.backend == "imm" else None
-
-    @property
-    def background_pairs(self):
-        """Background points followed into the last frame (for the pitch mapping)."""
-        return self._cmc.pairs if self.backend == "imm" else None
-
-    def update(self, det: Detections, frame=None, gpu=None) -> Detections:
+    def update(self, det: Detections, frame=None) -> Detections:
         """Track the people in ``det``; returns people-only Detections with ids."""
         if self.backend == "imm":
-            return self._update_imm(det, frame, gpu)
+            return self._update_imm(det, frame)
         if self.backend == "botsort" and frame is None:
             raise ValueError("BoT-SORT requires the source frame for camera motion compensation")
         boxes, roles, scores, ids = [], [], [], []

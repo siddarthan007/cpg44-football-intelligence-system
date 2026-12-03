@@ -24,9 +24,7 @@ the edge of the camera footprint are marked lower-confidence by the caller.
 
 from __future__ import annotations
 
-import json
 from dataclasses import dataclass
-from pathlib import Path
 from typing import Dict, List, Sequence, Tuple
 
 import numpy as np
@@ -35,25 +33,15 @@ REACTION_S = 0.7
 VMAX = 5.0          # m/s, model running speed (Spearman uses ~5 m/s)
 SIGMA_T = 0.45      # s, temporal uncertainty of arrival
 BALL_SPEED = 15.0   # m/s, typical ground pass
-
-
-def _pass_length_model() -> dict:
-    try:
-        return json.loads((Path(__file__).resolve().parents[1] / "models" / "pass_length.json").read_text())
-    except (OSError, ValueError):
-        return {"intercept": 2.5004, "length": 0.00569, "length2_per_100": -0.10427}
-
-
-PASS_LENGTH = _pass_length_model()
+# Even an unopposed pass can go astray: completion in professional football falls
+# from about nine in ten for short passes to about six in ten past 40 m. This is
+# the chance the pass itself is good enough, before any defender is involved.
+EXEC_BEST, EXEC_PER_M, EXEC_FLOOR = 0.96, 0.008, 0.55
 
 
 def execution(dist: float) -> float:
-    """Chance that a pass of this length arrives when the passer is not pressed:
-    a logistic curve fitted on 15,764 open-play passes of UEFA Euro 2024
-    (StatsBomb open data; see training/fit_pass_model.py)."""
-    m = PASS_LENGTH
-    z = m["intercept"] + m["length"] * dist + m["length2_per_100"] * dist * dist / 100.0
-    return float(1.0 / (1.0 + np.exp(-z)))
+    """Chance an unopposed pass of this length is struck well enough to arrive."""
+    return float(np.clip(EXEC_BEST - EXEC_PER_M * dist, EXEC_FLOOR, EXEC_BEST))
 
 
 def arrival_times(players: np.ndarray, vels: np.ndarray, pts: np.ndarray) -> np.ndarray:

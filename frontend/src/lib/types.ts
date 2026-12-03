@@ -47,7 +47,6 @@ export interface LivePlayer {
   x: number | null;
   y: number | null;
   speed_mps?: number | null;
-  speed_error_mps?: number | null;
   top_speed_mps?: number | null;
   distance_m?: number | null;
   hsr_m?: number | null;
@@ -123,7 +122,7 @@ export interface LivePayload {
   mode?: string;
   metric?: boolean;
   players: LivePlayer[];
-  ball: { x: number; y: number; speed_kmh?: number | null } | null;
+  ball: { x: number; y: number } | null;
   possession_pct: Record<string, number>;
   passes: Record<string, number>;
   events?: LiveEvent[];

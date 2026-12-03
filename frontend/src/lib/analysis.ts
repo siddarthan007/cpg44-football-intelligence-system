@@ -59,10 +59,7 @@ export interface AnalysisEvent {
     goal_angle_deg: number;
     players_in_the_way: number | null;
     peak_height_m: number | null;
-    outcome?: 'in' | 'stopped' | null;
   };
-  distance_m?: number;
-  speed_kmh?: number | null;
   decision?: { decision: string; note: string; at: number };
 }
 
@@ -114,9 +111,8 @@ export interface Analysis {
   team_stats: Record<'1' | '2', { players_seen: number; passes: number; distance_m: number; hsr_m: number; length_m: number | null; width_m: number | null; centroid_x_m: number | null }>;
   insights: Insight[];
   load?: LoadReport;
-  /** every frame: [t, x, y, z, observed, km/h] */
-  ball_track?: [number, number, number, number, number, (number | null)?][];
-  ball_speed?: { top_kmh: number | null; top_t: number | null; moving_kmh: number | null; seen_s: number };
+  /** every frame: [t, x, y, z, observed] */
+  ball_track?: [number, number, number, number, number][];
   vests?: VestLink[];
   squad_issues?: string[];
   plan?: { teams: Record<'1' | '2', {
@@ -194,7 +190,7 @@ export function pitchControl(sample: TimelineSample, team: number, L: number, W:
 }
 
 /* ---------------- interpolation, shared by the 2D board and the 3D replay ---------------- */
-export type BallRow = [number, number, number, number, number, (number | null)?];
+export type BallRow = [number, number, number, number, number];
 
 /** Rows of the full-rate ball track with t0 < t <= t1 (binary search, no full scan). */
 export function trackWindow(track: BallRow[], t0: number, t1: number): BallRow[] {

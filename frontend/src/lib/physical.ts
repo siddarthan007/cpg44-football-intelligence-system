@@ -5,11 +5,11 @@
 import type { Analysis } from './analysis';
 
 export const ZONES = [
-  { key: 'walk', label: 'Walk', from: 0, to: 7.2, colour: '#d3ecc4' },
-  { key: 'jog', label: 'Jog', from: 7.2, to: 14.4, colour: '#f5dc6b' },
-  { key: 'run', label: 'Run', from: 14.4, to: 19.8, colour: '#f5a742' },
-  { key: 'high', label: 'High speed', from: 19.8, to: 25.2, colour: '#e2582d' },
-  { key: 'sprint', label: 'Sprint', from: 25.2, to: Infinity, colour: '#a51e3c' },
+  { key: 'walk', label: 'Walk', from: 0, to: 7.2, colour: '#c9d8b6' },
+  { key: 'jog', label: 'Jog', from: 7.2, to: 14.4, colour: '#9fbb83' },
+  { key: 'run', label: 'Run', from: 14.4, to: 19.8, colour: '#6f9a55' },
+  { key: 'high', label: 'High speed', from: 19.8, to: 25.2, colour: '#447436' },
+  { key: 'sprint', label: 'Sprint', from: 25.2, to: Infinity, colour: '#1f4a22' },
 ] as const;
 
 const ACCEL = 2.0;          // m/s², an acceleration or deceleration effort
@@ -90,9 +90,7 @@ function speeds(t: number[], x: number[], y: number[]): number[] {
     const w = [raw[i - 1], raw[i], raw[i + 1]].filter(Number.isFinite).sort((a, b) => a - b);
     return w.length ? w[Math.floor(w.length / 2)] : 0;
   });
-  // faster than a footballer can run is a tracking error, not a top speed: take the last sound value
-  const out: number[] = [];
-  med.forEach((v, i) => out.push(v <= MAX_SPEED ? v : i && t[i] - t[i - 1] <= GAP_S ? out[i - 1] : 0));
+  const out = med.map(v => Math.min(v, MAX_SPEED));
   for (let i = 1; i < n; i++) {
     const dt = t[i] - t[i - 1];
     if (dt > 0 && dt <= GAP_S) out[i] = Math.min(Math.max(out[i], out[i - 1] - MAX_ACCEL * dt), out[i - 1] + MAX_ACCEL * dt);
@@ -152,7 +150,7 @@ export function physicalReport(a: Analysis, massOf: MassOf = () => SQUAD_MASS_KG
         blocks[Math.min(blockCount - 1, Math.floor(t[i] / blockS))] += step;
       }
       cum.push(distance);
-      if (i >= 2 && t[i] - t[i - 2] <= 2 * GAP_S) top = Math.max(top, Math.min(s[i], s[i - 1], s[i - 2]) * 3.6);   // held, not touched
+      top = Math.max(top, s[i] * 3.6);
     }
     // accelerations over a one-second span, so single-frame noise is not an effort
     const acc = s.map((_, i) => {
