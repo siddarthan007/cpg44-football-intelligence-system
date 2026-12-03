@@ -189,8 +189,7 @@ class ESP32Flasher:
         """List real serial ports only.
 
         Inside WSL the kernel also exposes the motherboard's legacy 8250 UARTs
-        as /dev/ttyS0..15 with no hardware behind them, which used to fill the
-        flasher page with dead entries. Those are filtered out. When WSL has no
+        as /dev/ttyS0..15 with no hardware behind them. Those are filtered out. When WSL has no
         USB pass-through but Windows shows the ESP32 on a COM port, the Windows
         port is listed as a hint so the operator knows to run the usbipd
         attach command instead of seeing an empty page."""

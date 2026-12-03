@@ -33,6 +33,7 @@ M_PER_DEG = 111_320.0
 
 class VestSession:
     MAX_GAP_S, MAX_ACC = 1.5, 9.0
+    WEAK_FLOOR = 1.5                # m/s: below this a weak fix cannot tell walking from standing
 
     def __init__(self):
         self.reset()
@@ -43,7 +44,7 @@ class VestSession:
         # position and speed
         self.trail: Deque[Tuple[float, float, float, float, Optional[float]]] = deque(maxlen=10_800)
         self.zone_m, self.zone_s = [0.0] * 5, [0.0] * 5
-        self.distance = self.top = self.energy_jkg = self.moving_s = self.gps_s = 0.0
+        self.distance = self.top = self.energy_jkg = self.moving_s = self.gps_s = self.weak_s = 0.0
         self.max_acc = self.max_dec = 0.0
         self.acc_bands, self.dec_bands = [0, 0, 0], [0, 0, 0]
         self.sprints = 0
@@ -96,7 +97,7 @@ class VestSession:
         return self.bins[k]
 
     # ------------------------------------------------------------------- GPS
-    def add_gps(self, t: float, speed: float, lat: Optional[float] = None, lon: Optional[float] = None) -> None:
+    def add_gps(self, t: float, speed: float, lat: Optional[float] = None, lon: Optional[float] = None, weak: bool = False) -> None:
         b = self._bin(t)
         if b is None:
             return
@@ -106,8 +107,9 @@ class VestSession:
         if prev and 0 < t - prev[0] <= self.MAX_GAP_S:
             dt, mid = t - prev[0], 0.5 * (speed + prev[1])
             z = max(i for i, lo in enumerate(ZONE_KMH) if mid * 3.6 >= lo)
-            # standing still on GPS still reads a few tenths of a m/s
-            step = mid * dt if mid >= 0.3 else 0.0
+            # standing still on GPS reads a few tenths of a m/s, and over 1 m/s with few satellites
+            step = mid * dt if mid >= (self.WEAK_FLOOR if weak else 0.3) else 0.0
+            self.weak_s += dt if weak else 0.0
             self.distance += step
             self.zone_m[z] += step
             self.zone_s[z] += dt
@@ -291,7 +293,7 @@ class VestSession:
             "fast_m": round(sum(self.zone_m[2:4]), 1), "high_speed_m": round(sum(self.zone_m[3:]), 1), "sprint_m": round(self.zone_m[4], 1),
             "sprints": self.sprints, "acc_bands": list(self.acc_bands), "dec_bands": list(self.dec_bands),
             "max_acc": round(self.max_acc, 1), "max_dec": round(self.max_dec, 1),
-            "work_ratio": round(self.moving_s / self.gps_s, 3), "energy_jkg": round(self.energy_jkg, 1),
+            "work_ratio": round(self.moving_s / self.gps_s, 3), "gps_weak_share": round(self.weak_s / self.gps_s, 3), "energy_jkg": round(self.energy_jkg, 1),
             "energy_kcal": round(self.energy_jkg * mass_kg / 4184) if mass_kg else None,
         } if has_gps else {"distance_m": None})
         return out

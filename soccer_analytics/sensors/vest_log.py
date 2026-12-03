@@ -30,6 +30,7 @@ class VestLog:
     player_load: np.ndarray      # cumulative
     gps_t: np.ndarray
     gps_latlon: np.ndarray       # (n,2), NaN without fix
+    gps_speed: np.ndarray        # m/s, NaN without fix
     calibration: dict
 
 
@@ -38,7 +39,7 @@ def load(path: str, vitals_every_s: float = 1.0) -> VestLog:
 
     async def run():
         eng = TelemetryEngine()
-        imu_t, acc, hr_t, hr, q, lt, pl, gt, gl = [], [], [], [], [], [], [], [], []
+        imu_t, acc, hr_t, hr, q, lt, pl, gt, gl, gs = [], [], [], [], [], [], [], [], [], []
         last_v = None
         pid = None
         for line in Path(path).read_text().splitlines():
@@ -56,7 +57,7 @@ def load(path: str, vitals_every_s: float = 1.0) -> VestLog:
             await eng.ingest(p, int(src), int(src))
             t = int(src) / 1e9
             kind = p.get("t")
-            if kind == "imu":
+            if kind == "imu" and eng.state["imu"].get("accel_body_mps2"):
                 imu_t.append(t)
                 acc.append(eng.state["imu"]["accel_body_mps2"])
                 lt.append(t)
@@ -72,8 +73,10 @@ def load(path: str, vitals_every_s: float = 1.0) -> VestLog:
                 gt.append(t)
                 gl.append([p.get("lat", np.nan) if p.get("fix") else np.nan,
                            p.get("lon", np.nan) if p.get("fix") else np.nan])
+                kf = (eng.state.get("gps") or {}).get("filtered") if p.get("fix") else None
+                gs.append(kf["speed_mps"] if kf else np.nan)
         cal = {"gyro_bias_rads": [float(x) for x in eng.gyro_cal.bias], "accel_calibrated": eng.accel_cal.calibrated}
         f = lambda x, d=1: np.asarray(x, float).reshape(-1, d) if d > 1 else np.asarray(x, float)
-        return VestLog(pid, f(imu_t), f(acc, 3), f(hr_t), f(hr), f(q), f(lt), f(pl), f(gt), f(gl, 2), cal)
+        return VestLog(pid, f(imu_t), f(acc, 3), f(hr_t), f(hr), f(q), f(lt), f(pl), f(gt), f(gl, 2), f(gs), cal)
 
     return asyncio.run(run())

@@ -9,6 +9,7 @@ import { SessionsPage, SessionPageVest } from './vest/SessionsPage';
 import { GroundPage } from './vest/GroundPage';
 import { RiskPage } from './vest/RiskPage';
 import { VestCheckPage } from './vest/VestCheckPage';
+import { FieldTestPage } from './vest/FieldTestPage';
 
 // the camera pages carry the 3D replay and are only fetched when opened
 const page = <T extends string>(load: () => Promise<Record<T, React.ComponentType>>, name: T) => lazy(() => load().then(m => ({ default: m[name] })));
@@ -77,6 +78,7 @@ export const App: React.FC = () => {
             <Route path="risk" element={<RiskPage />} />
             <Route path="pitch" element={<GroundPage />} />
             <Route path="check" element={<VestCheckPage />} />
+            <Route path="field" element={<FieldTestPage />} />
             <Route path="setup" element={<Navigate to="/setup/vest" replace />} />
           </Route>
           <Route path="/live" element={<LivePage />} />

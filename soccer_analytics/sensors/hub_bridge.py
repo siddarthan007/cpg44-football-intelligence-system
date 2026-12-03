@@ -150,8 +150,9 @@ def sample_to_observation(sample: SensorSample, match_id: str = "live") -> Dict[
     speed_val = getattr(sample, "speed_mps", None)
     if speed_val is None and getattr(sample, "speed", None) is not None:
         speed_val = sample.speed
-    if speed_val is None or load == 0.0:
-        speed_val = 0.0
+    if accel_mag is not None and load == 0.0:
+        speed_val = 0.0                 # the motion sensor says still
+    speed_val = speed_val or 0.0
 
     return {
         "match_id": match_id,
@@ -174,7 +175,7 @@ def sample_to_observation(sample: SensorSample, match_id: str = "live") -> Dict[
             "speed_mps": speed_val,
             "speed": speed_val,
             "gps": list(sample.gps) if sample.gps else None,
-            "signal_quality": sample.signal_quality if sample.signal_quality is not None else 0.88,
+            "signal_quality": sample.signal_quality,
             "clock_synced": sample.clock_synced,
             "transport_delay_ms": sample.transport_delay_ms,
             "sample_age_ms": sample.sample_age_ms,

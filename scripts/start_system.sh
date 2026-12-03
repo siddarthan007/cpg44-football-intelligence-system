@@ -57,6 +57,7 @@ Usage: scripts/start_system.sh [options]
   --match-id ID       Match tag flashed to the wearable (default: live)
   --roster MAP        Stable track:player pairs, comma-separated
   --jerseys MAP       Jersey:player pairs, comma-separated
+  --field              Field session: no demo video; the camera is chosen on the Live page
   --headless           Disable the OpenCV desktop window
   --loop               Repeat a recorded source until stopped
   -h, --help           Show this help
@@ -80,6 +81,7 @@ while [[ $# -gt 0 ]]; do
     --match-id) MATCH_ID="$2"; shift 2 ;;
     --roster) ROSTER="$2"; shift 2 ;;
     --jerseys) ROSTER_NUMBERS="$2"; shift 2 ;;
+    --field) VIDEO_SOURCE=""; CALIBRATION=""; HEADLESS=1; shift ;;
     --headless) HEADLESS=1; shift ;;
     --loop) LOOP_FILE=1; shift ;;
     -h|--help) usage; exit 0 ;;
@@ -102,6 +104,7 @@ export PYTHONPATH="$ROOT_DIR/backend/src:$ROOT_DIR${PYTHONPATH:+:$PYTHONPATH}"
 export CPG44_HUB_URL="http://127.0.0.1:$HUB_PORT"
 export CPG44_RELAY_TOKEN    # read from the environment, so it never shows in the process list
 export CPG44_PRODUCT_API="http://127.0.0.1:$API_PORT"
+export CPG44_SESSION_DIR="$SESSION_DIR"
 
 RELAY_URL="${CPG44_RELAY_URL:-}"
 RELAY_URL="${RELAY_URL%/}"
@@ -179,7 +182,7 @@ if [[ -n "$VIDEO_SOURCE" ]]; then
   PIDS+=("$!")
   echo "Vision/fusion source: $VIDEO_SOURCE"
 else
-  echo "Vision/fusion: not started; provide --video for live markings and metrics."
+  echo "No video source given: start a camera on the Live page."
 fi
 
 (

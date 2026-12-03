@@ -16,8 +16,11 @@ const WHY_NO_HR: Record<string, string> = {
 
 /** At most two short cues, each from a measured change. */
 function cues(v: VestLive): { tone: number; text: string }[] {
-  if (v.now.imu_fault) return [{ tone: 4, text: 'Motion sensor not working: check its wires' }];
-  const out: { tone: number; text: string }[] = [], t = v.timeline, max = v.heart_zones.hr_max;
+  const out: { tone: number; text: string }[] = [];
+  if (v.now.imu_fault) out.push({ tone: 4, text: v.now.imu_missing ? 'Motion sensor not found: check its wires' : 'Motion sensor not working: check its wires' });
+  if (v.now.gps_weak) out.push({ tone: 2, text: 'Few satellites: speed is rough' });
+  if (v.now.imu_fault) return out;
+  const t = v.timeline, max = v.heart_zones.hr_max;
   if (t.length >= 10) {
     const mean = t.reduce((a, b) => a + b.load, 0) / t.length, last = t.slice(-4).reduce((a, b) => a + b.load, 0) / 4;
     if (mean > 0.5 && last > 1.4 * mean) out.push({ tone: 3, text: 'Load is climbing' });

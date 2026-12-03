@@ -7,7 +7,7 @@ import type { Wearer } from './types';
 type Status = {
   connected?: boolean; gyro_calibrated?: boolean; accel_scale_calibrated?: boolean; transport_delay_ms?: number | null; dropped_samples?: number | null;
   rates_hz?: Record<string, number>; expected_hz?: Record<string, number | null | undefined>; gps?: { fix?: boolean }; parts?: { gnss?: boolean | null }; battery?: { pct: number; volts: number; charging: boolean; ohm: number } | null;
-  imu?: { accel_cal_poses?: number; fault?: boolean }; player_id?: number | null; wearer?: Wearer;
+  imu?: { accel_cal_poses?: number; fault?: boolean; missing?: boolean }; player_id?: number | null; wearer?: Wearer;
 };
 const DESIGN = { imu: 50, ecg: 5, gps: 5 };
 
@@ -56,12 +56,13 @@ export const VestCheckPage = () => {
   if (!s.connected) return <div className="vest-wait"><Glyph g="vest" size={40} /><h2>No vest heard from</h2><p className="muted">Switch the vest on near the Wi-Fi it knows.</p><Link className="btn ghost" to="/setup/vest">Set up a vest</Link></div>;
   return <div className="checkgrid">
     <section className="tile" aria-label="Readings arriving"><h2>Readings arriving</h2>
-      <div className="rates"><Rate kind="Movement" got={s.imu?.fault ? 0 : s.rates_hz?.imu} want={want.imu} off={s.imu?.fault ? 'check wires' : undefined} /><Rate kind="Heart" got={s.rates_hz?.ecg} want={want.ecg} />
-        <Rate kind="GPS" got={s.gps?.fix ? s.rates_hz?.gps : 0} want={want.gps} off={s.parts?.gnss === false ? 'off' : s.gps?.fix ? undefined : 'no fix'} /></div></section>
+      <div className="rates"><Rate kind="Movement" got={s.imu?.fault || s.imu?.missing ? 0 : s.rates_hz?.imu} want={want.imu} off={s.imu?.missing ? 'not found' : s.imu?.fault ? 'check wires' : undefined} /><Rate kind="Heart" got={s.rates_hz?.ecg} want={want.ecg} />
+        <Rate kind="GPS" got={s.gps?.fix ? s.rates_hz?.gps : 0} want={want.gps} off={s.parts?.gnss === false ? 'off' : s.gps?.fix ? undefined : 'no fix'} /></div>
+      {s.imu?.missing && <p className="state-bad">The motion board does not answer. Switch the vest off, press its four wires home (3V3, GND, SDA to 4, SCL to 5) and switch it on again.</p>}</section>
     <section className="tile" aria-label="Calibration"><h2>Calibration</h2>
       <div className="cal-rows">
-        <div className="cal-row"><Glyph g={s.gyro_calibrated ? 'check' : 'warn'} size={18} /><div><b>Turning</b><span>{s.gyro_calibrated ? 'done' : 'lay the vest still for two seconds'}</span></div></div>
-        <div className="cal-row"><Glyph g={s.accel_scale_calibrated ? 'check' : 'warn'} size={18} /><div><b>Acceleration</b><span>{s.accel_scale_calibrated ? 'done' : 'rest the vest on each of its six sides for two seconds'}</span>
+        <div className="cal-row"><Glyph g={s.gyro_calibrated ? 'check' : 'warn'} size={18} /><div><b>Turning</b><span>{s.imu?.missing ? 'needs the motion board' : s.gyro_calibrated ? 'done' : 'lay the vest still for two seconds'}</span></div></div>
+        <div className="cal-row"><Glyph g={s.accel_scale_calibrated ? 'check' : 'warn'} size={18} /><div><b>Acceleration</b><span>{s.imu?.missing ? 'needs the motion board' : s.accel_scale_calibrated ? 'done' : 'rest the vest on each of its six sides for two seconds'}</span>
           {!s.accel_scale_calibrated && <div className="poses" aria-label={`${poses} of 6 sides`}>{Array.from({ length: 6 }, (_, k) => <i key={k} className={k < poses ? 'got' : ''} />)}</div>}</div></div>
       </div></section>
     {s.battery && <section className="tile" aria-label="Battery"><h2>Battery</h2><Battery b={s.battery} /></section>}

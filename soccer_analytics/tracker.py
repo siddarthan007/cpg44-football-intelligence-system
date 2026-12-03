@@ -172,7 +172,7 @@ class SoccerTracker:
         if self.backend not in {"bytetrack", "botsort", "imm"}:
             raise ValueError("tracker must be bytetrack, botsort or imm")
         if self.backend == "imm":
-            # Measured best on SoccerNet (docs/TRACKING_BENCHMARK.md): expansion
+            # Measured best on SoccerNet: expansion
             # IoU + masked camera-motion compensation + football ReID veto.
             from .imm_tracker import CameraMotion, IMMTracker
             from .reid_model import ReIDEncoder

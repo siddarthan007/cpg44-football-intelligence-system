@@ -195,7 +195,7 @@ def ball_eval(dets, n, gt_ball, **kw):
 def run(args):
     from soccer_analytics.mot_eval import evaluate, combine
     tag = f"{Path(args.weights).parts[-3]}_{args.imgsz}"
-    # Operating points were selected on the 9 validation clips (docs/TRACKING_BENCHMARK.md).
+    # Operating points were selected on the 9 validation clips.
     variants = {
         "bytetrack (production)": (lambda d, e, r, w, n: run_bytetrack(d, n), None),
         "imm-eiou+cmc+hist": (lambda d, e, r, w, n: run_imm(d, n, e, w, use_imm=False)[0],

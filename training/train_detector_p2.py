@@ -1,6 +1,6 @@
 """Train a small-object detector for football: YOLO26 with a stride-4 (P2) head.
 
-Why this architecture (see docs/TRACKING_BENCHMARK.md, section 6):
+Why this architecture:
 - the ball is 6-15 px at 1280 px input; a stride-8 head (YOLOv8/11 default)
   places it on a coarse grid where it often vanishes, while the extra P2/4
   head keeps a 4 px grid for it;

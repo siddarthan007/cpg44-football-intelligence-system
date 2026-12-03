@@ -25,8 +25,8 @@ export const GroundPage = () => {
   useEffect(() => {
     if (hold == null || !pos) return;
     samples.current.push({ lat: pos.lat, lon: pos.lon });
-    const left = HOLD_S - (Date.now() - hold) / 1000;
-    if (left > 0) return;
+    // eight seconds, and at least two seconds' worth of positions if the signal came and went
+    if (Date.now() - hold < HOLD_S * 1000 || samples.current.length < 8) return;
     const s = samples.current, mid = (k: 'lat' | 'lon') => { const v = s.map(p => p[k]).sort((a, b) => a - b); return v[v.length >> 1]; };
     setHold(null); samples.current = [];
     const next = [...spots, { lat: mid('lat'), lon: mid('lon') }];
@@ -54,9 +54,11 @@ export const GroundPage = () => {
     <aside className="tile ground-steps"><h2>Mark the pitch</h2>
       <div className="ground-size">{[0, 1].map(i => <label key={i}>{i ? 'Width' : 'Length'}<input type="number" value={size[i]} disabled={n > 0} onChange={e => setSize(i ? [size[0], e.target.value] : [e.target.value, size[1]])} /><i>m</i></label>)}</div>
       <ol>{CORNERS.map((c, i) => <li key={c} className={i < n ? 'done' : i === n ? 'now' : ''}>{c}{i < n && <Glyph g="check" size={14} />}</li>)}</ol>
-      {!pos ? <p className="muted">Waiting for a GPS fix. Go outside and give it a minute.</p>
+      {!pos ? <p className={hold != null ? 'state-warn' : 'muted'}>{hold != null ? 'The signal dropped. Stay on the corner.' : `Waiting for a GPS fix${live?.now.satellites ? `, ${live.now.satellites} of 5 satellites` : ''}. Stand under open sky for a minute.`}</p>
         : <button className="btn" disabled={hold != null} onClick={begin}>{hold != null ? `Stand still, ${Math.max(0, Math.ceil(HOLD_S - (Date.now() - hold) / 1000))}` : `Mark ${CORNERS[n].toLowerCase()}`}</button>}
       {hold != null && speed > 1.5 && <p className="state-warn">Moving: stand on the corner.</p>}
+      {pos && live?.now.gps_weak && <p className="state-warn">Few satellites: wait for more before marking.</p>}
+      {n > 0 && hold == null && <button className="link-btn" onClick={() => setSpots(spots.slice(0, -1))}>Mark {CORNERS[n - 1].toLowerCase()} again</button>}
       {note && <p className="state-bad">{note}</p>}
       {again && <button className="link-btn" onClick={() => { setAgain(false); setSpots([]); }}>Keep the old one</button>}
       <p className="muted">Corners as seen from the touchline you stand on.</p></aside>

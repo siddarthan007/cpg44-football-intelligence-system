@@ -157,7 +157,7 @@ def test_pressing_and_thirds():
 
 
 def test_line_height_both_directions():
-    # regression for the defensive-line-height sign bug: a deep line must read as
+    # a deep line must read as
     # a small metres-from-own-goal for BOTH attack directions.
     from soccer_analytics.tactical_engine import TacticalEngine
     pc = PitchConfig()  # 105 x 68
@@ -326,7 +326,7 @@ def test_jersey_vote_tracker():
 
 
 def test_team_assign_shadow_invariant():
-    # regression for the team-mixing bug: a white jersey in SHADOW (low Lab-L) must
+    # a white jersey in SHADOW (low Lab-L) must
     # be assigned to the same team as a bright white jersey, clustering on chroma
     # (a,b), not lightness. Colours are (L, a, b).
     from soccer_analytics.team_assign import TeamAssigner
@@ -343,7 +343,7 @@ def test_team_assign_shadow_invariant():
 def test_line_circle_constrained_homography():
     # synthesize a camera H, generate: 2 exact points, points on pitch lines
     # (touchline y=0, halfway x=52.5), and points ON the centre circle, the
-    # constrained fit must recover the mapping (sideline-compression regression).
+    # constrained fit must recover the mapping.
     from soccer_analytics.view import fit_homography_lines, apply_homography
     Hcam = np.array([[8.0, 2.0, 300.0], [0.5, 10.0, 150.0], [0.0005, 0.001, 1.0]])
     P = lambda pts: apply_homography(Hcam, np.asarray(pts, float))

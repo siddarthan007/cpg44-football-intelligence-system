@@ -1146,8 +1146,10 @@ void serviceGPS() {
   }
 
   // Send each new fix as it arrives (5 Hz); without a fix, one heartbeat a second.
+  // RMC and GGA both carry the position. RMC also carries the speed, so it decides;
+  // a module that sends no speed is still heard after 400 ms.
   const uint32_t nowMS = millis();
-  const bool fresh = gps.location.isUpdated();
+  const bool fresh = gps.location.isUpdated() && (gps.speed.isUpdated() || nowMS - lastGPSPacketMS >= 400);
   if (!fresh && nowMS - lastGPSPacketMS < 1000) return;
   lastGPSPacketMS = nowMS;
   if (fresh) ++gpsFixCount;

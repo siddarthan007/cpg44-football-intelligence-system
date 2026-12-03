@@ -24,8 +24,7 @@ Optional appearance (``emb``) is a colour-histogram embedding that acts as a
 veto against matching across very different kits; it is *not* a trained ReID
 model and is only used to break geometric ties.
 
-Benchmark it with ``evaluation/benchmark_tracking.py`` on cached detections before
-promoting it over ByteTrack; the numbers live in docs/TRACKING_BENCHMARK.md.
+Compare trackers on cached detections with ``evaluation/benchmark_tracking.py``.
 """
 
 from __future__ import annotations

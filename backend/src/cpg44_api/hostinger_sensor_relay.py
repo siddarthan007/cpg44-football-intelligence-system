@@ -159,7 +159,6 @@ def _raw_payload(sample_type: Optional[str], value: Any) -> Optional[Dict[str, A
         "ecg": bool(value.get("ecg")),
         "magnetometer": bool(value.get("magnetometer")),
     })
-    # battery and GNSS rate were silently dropped here before: keep them
     for key, low, high in (("battery_v", 2.5, 4.5), ("battery_pct", 0.0, 100.0), ("gps_rate_hz", 0.0, 20.0),
                            ("ecg_rate_hz", 0.0, 1000.0)):
         number = _float(value.get(key), low, high)

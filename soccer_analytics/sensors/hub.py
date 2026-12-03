@@ -414,6 +414,7 @@ class TelemetryEngine:
         self.short_delta_v = np.zeros(3, dtype=np.float64)
 
         self.prev_gps = None
+        self._gps_seen = None
         self.distance_total_m = 0.0
         self.gps_speed_accel = None
 
@@ -630,9 +631,8 @@ class TelemetryEngine:
                 dt = 0.02
         self.last_imu_device_us = device_us
 
-        # Gyro bias from genuinely still windows only (the old code kept
-        # sampling once it had started, so motion leaked into the bias), and
-        # accelerometer offset/scale from still poses in different orientations.
+        # Gyro bias comes from still windows only, accelerometer offset and scale
+        # from still poses in different orientations.
         self._still_accel.append(a_raw.copy())
         accel = self.accel_cal.apply(a_raw)
         # Until the accelerometer's own scale is fitted, "gravity only" is judged
@@ -673,8 +673,7 @@ class TelemetryEngine:
         # Still = no rotation and either no linear acceleration or, when the
         # accelerometer is not yet calibrated (an offset of a few tenths of a
         # m/s2 then shows up as constant "motion"), a magnitude that has barely
-        # varied for a second. Lying on a desk upside down read 10.5 m/s2 and
-        # was never counted as still before this.
+        # varied for a second.
         self._amag_window.append(float(np.linalg.norm(accel)))
         steady = len(self._amag_window) == self._amag_window.maxlen and float(np.std(self._amag_window)) < 0.06
         stationary = gyro_mag < 0.25 and (linear_mag < 0.60 or steady)
@@ -724,6 +723,22 @@ class TelemetryEngine:
             "yaw_note": "relative only; MPU6050 has no magnetometer",
         }
 
+    def _imu_fresh(self, now_ns: Optional[int] = None, max_age_ns: int = 3_000_000_000) -> bool:
+        ts = ((self.state.get("imu") or {}).get("timestamp") or {}).get("host_mono_ns")
+        return bool(ts) and (now_ns or time.perf_counter_ns()) - int(ts) < max_age_ns
+
+    def _imu_missing(self) -> bool:
+        """The vest is talking but its motion sensor is not."""
+        dev = self.state.get("device") or {}
+        last = dev.get("last_packet_mono_ns")
+        heard = bool(last) and time.perf_counter_ns() - int(last) < 15_000_000_000
+        return heard and not self._imu_fresh() and dev.get("mpu6050") is False
+
+    @staticmethod
+    def _gps_weak(p) -> bool:
+        sat, hdop = p.get("sat"), p.get("hdop")
+        return (sat is not None and sat < 6) or (hdop is not None and float(hdop) > 2.5)
+
     def _process_gps(self, p):
         out = dict(p)
         fix = bool(p.get("fix"))
@@ -731,19 +746,28 @@ class TelemetryEngine:
         course = p.get("course_deg")
         now_ns = int(p["host_mono_ns"])
 
+        # older firmware sends every position twice, once per NMEA sentence
+        same = (p.get("lat"), p.get("lon"), speed)
+        if fix and self._gps_seen and same == self._gps_seen[1] and 0 <= now_ns - self._gps_seen[0] < 150_000_000:
+            if self.state["gps"].get("fix"):
+                self.state["gps"].update({k: p[k] for k in ("hdop", "sat", "alt_m") if p.get(k) is not None})
+            return
+        self._gps_seen = (now_ns, same)
+
         kf = None
         if fix and p.get("lat") is not None and p.get("lon") is not None:
             kf = self.gps_kf.update(now_ns / 1e9, float(p["lat"]), float(p["lon"]),
                                     None if speed is None else float(speed),
                                     None if course is None else float(course),
                                     None if p.get("hdop") is None else float(p["hdop"]), p.get("sat"))
-        if kf is not None and (self.state.get("imu") or {}).get("stationary") and kf["speed_mps"] < 1.0:
+        if kf is not None and self._imu_fresh(now_ns) and self.state["imu"].get("stationary") and kf["speed_mps"] < 1.0:
             kf = self.gps_kf.hold()                    # the motion sensor says still: GPS wander is not walking
+        weak = kf is not None and self._gps_weak(p)
         if kf is not None:
             self.distance_total_m = kf["distance_m"]
-            out["filtered"] = kf
+            out["filtered"], out["weak"] = kf, weak
             lat, lon = self.gps_kf.latlon()
-            self.session.add_gps(now_ns / 1e9, float(kf["speed_mps"]), lat, lon)
+            self.session.add_gps(now_ns / 1e9, float(kf["speed_mps"]), lat, lon, weak)
         if fix and speed is not None:
             speed = float(speed)
             if self.prev_gps is not None:
@@ -879,22 +903,29 @@ class TelemetryEngine:
             hz = heart_zones(self.hr_seconds, prof)
             live = (st.get("vitals") or {}).get("live") or {}
             lin = imu.get("linear_accel_world_mps2") or [0.0, 0.0, 0.0]
+            missing = self._imu_missing()
+            # with few satellites a standing player reads up to walking pace
+            drift = bool(gps.get("weak")) and (kf.get("speed_mps") or 0.0) < v.WEAK_FLOOR
             pos = None
             if live_fix and self.gps_kf.x is not None:
                 lat, lon = self.gps_kf.latlon()
-                pos = {"lat": round(lat, 7), "lon": round(lon, 7), "sigma_m": round(kf.get("pos_sigma_m") or 0.0, 1),
+                # neighbouring fixes share their error, so the filter alone is too sure of itself
+                sigma = max(kf.get("pos_sigma_m") or 0.0, self.gps_kf.UERE_M * float(gps.get("hdop") or 1.0))
+                pos = {"lat": round(lat, 7), "lon": round(lon, 7), "sigma_m": round(sigma, 1),
                        "course_deg": round(kf.get("course_deg") or 0.0)}
             return {
                 "player_id": st.get("player_id"), "wearer": prof,
                 "session": {**self.session_meta, "running": self.session_meta["id"] is not None},
                 "now": {
-                    "speed_kmh": round(kf["speed_mps"] * 3.6, 1) if live_fix else None,
-                    "power_wkg": None if not live_fix or v.power is None else round(v.power, 1),
+                    "speed_kmh": (0.0 if drift else round(kf["speed_mps"] * 3.6, 1)) if live_fix else None,
+                    "power_wkg": None if not live_fix or v.power is None or drift else round(v.power, 1),
                     "position": pos, "satellites": gps.get("sat"), "hdop": gps.get("hdop"),
                     "bpm": round(live["bpm"]) if live.get("valid") and live.get("bpm") else None,
                     "rmssd_ms": live.get("rmssd_ms") if live.get("valid") else None,
                     "hr_reason": None if live.get("valid") else live.get("reason"),
-                    "accel_g": None if imu.get("fault") else [round(float(x) / G, 3) for x in lin], "still": imu.get("stationary"), "imu_fault": bool(imu.get("fault")),
+                    "gps_weak": bool(live_fix and gps.get("weak")),
+                    "accel_g": None if imu.get("fault") or missing else [round(float(x) / G, 3) for x in lin],
+                    "still": None if missing else imu.get("stationary"), "imu_fault": bool(imu.get("fault")) or missing, "imu_missing": missing,
                     "load_rate": v.load_rate(), "cadence": v.cadence,
                 },
                 "totals": v.totals(prof.get("mass_kg")), "heart_zones": hz, "timeline": v.timeline(),
@@ -911,6 +942,13 @@ class TelemetryEngine:
     async def snapshot(self):
         async with self.lock:
             state = json.loads(json.dumps(self.state))
+            now = time.perf_counter_ns()
+            # a part that fell silent keeps no rate from when it was alive
+            rates = state["device"].get("rates_hz") or {}
+            for kind, q in self._rates.items():
+                if kind in rates and (not q or now - q[-1] > 5_000_000_000):
+                    rates[kind] = 0.0
+            state["imu"]["missing"] = self._imu_missing()
         last = state["device"].get("last_packet_mono_ns")
         state["device"]["connected"] = bool(last and (time.perf_counter_ns() - last) < 15_000_000_000)
         state["server"] = {

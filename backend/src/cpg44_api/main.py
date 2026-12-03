@@ -32,6 +32,7 @@ from cpg44_api.calibration import CalibrationStudio
 from cpg44_api.usb_bridge import ensure_esp32_usb_attached
 from soccer_analytics.modes import EngineManager
 from soccer_analytics.sensors import wearer
+from cpg44_api.field import make_router as field_router
 from cpg44_api.vest import make_router as vest_router
 
 ROOT = Path(__file__).resolve().parents[3]
@@ -1174,6 +1175,7 @@ def create_app() -> FastAPI:
         return STORE.wearable_log[-100:]
 
     app.include_router(vest_router(lambda: STORE.hub_url, ROOT))
+    app.include_router(field_router(ROOT))
 
     @app.get("/api/v1/wearables/status")
     async def wearable_status():
@@ -1210,7 +1212,7 @@ def create_app() -> FastAPI:
                       "ecg": device.get("ecg"), "gnss": device.get("gps_rx")},
             "gps": {k: (state.get("gps") or {}).get(k) for k in ("fix", "sat", "hdop", "filtered")},
             "imu": {k: imu.get(k) for k in ("accel_cal_poses", "accel_calibrated", "player_load", "player_load_per_min",
-                                            "stationary", "temperature_c", "impacts", "peak_g", "fault")},
+                                            "stationary", "temperature_c", "impacts", "peak_g", "fault", "missing")},
             "heart_zones": state.get("heart_zones"),
             "player_id": state.get("player_id"),
             "wearer": wearer.load(int(state.get("player_id") or 1), SQUAD_FILE),

@@ -2,6 +2,7 @@
 
 import importlib.util
 import sys
+import re
 from pathlib import Path
 
 spec = importlib.util.spec_from_file_location("check_vest_circuit", Path(__file__).resolve().parents[1] / "scripts" / "check_vest_circuit.py")
@@ -16,7 +17,9 @@ def test_no_electrical_or_pin_failures():
     assert len(rep.rows) >= 40
 
 
-def test_build_guide_pin_table_matches_the_wiring():
-    guide = (Path(__file__).resolve().parents[1] / "docs" / "hardware" / "BUILD_GUIDE.md").read_text()
+def test_readme_pin_table_matches_the_wiring():
+    readme = (Path(__file__).resolve().parents[1] / "README.md").read_text()
+    table = readme.split("## Vest wiring")[1].split("## Tests")[0]
+    pins = {int(n) for n in re.findall(r"\b\d+\b", re.sub(r"[A-Z]+-?\d+\w*", "", table))}
     for _, gpio, _, _, _ in check.WIRES:
-        assert f"GPIO {gpio} " in guide or f"GPIO{gpio} " in guide, gpio
+        assert gpio in pins, gpio

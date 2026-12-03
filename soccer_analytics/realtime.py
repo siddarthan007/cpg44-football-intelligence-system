@@ -964,8 +964,12 @@ class RealtimePipeline:
                 if self.sensor_source is not None:
                     batch = self.sensor_source.drain()
                     for smp in batch:
-                        if smp.accel is not None and smp.player_id not in self._manual_players:
+                        if smp.player_id in self._manual_players:
+                            continue
+                        if smp.accel is not None:
                             self.associator.add_vest(smp.player_id, smp.t, smp.accel)
+                        if smp.gps is not None and getattr(smp, "speed", None) is not None:
+                            self.associator.add_gps_speed(smp.player_id, smp.t, smp.speed)
                     self.fusion.ingest_sensors(batch)
                     if vt is not None:
                         for sid, (vel, _acc) in vision_state.items():

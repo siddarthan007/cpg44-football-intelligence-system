@@ -14,8 +14,7 @@ video and writes ``analysis.json`` (schema ``cpg44.match_analysis/1``):
     -> coach decision cards (coach_engine), optionally fused with a vest log
 
 Everything that is inferred rather than observed carries a flag, and metric
-outputs exist only when the pitch is calibrated. See docs/TRACKING_BENCHMARK.md
-for how each component was chosen.
+outputs exist only when the pitch is calibrated.
 """
 
 from __future__ import annotations
@@ -800,7 +799,7 @@ def _read_numbers(video, boxes_out, n, lens_k1, device, every: int = 3, max_crop
 def _link_vests(paths, pos, velocity, fps, video_start_unix, video):
     """Find the wearer of each vest log and put its pulse on the match clock."""
     from .sensors import vest_log
-    from .sensors.association import associate, imu_envelope, track_envelope
+    from .sensors.association import associate, imu_envelope, speed_envelope, track_envelope
     start = video_start_unix if video_start_unix is not None else _video_start_unix(video)
     # a clock we set ourselves (live capture) is good to a second; container
     # metadata from a phone only to a few seconds
@@ -816,10 +815,11 @@ def _link_vests(paths, pos, velocity, fps, video_start_unix, video):
     for k, path in enumerate(paths):
         log = vest_log.load(path)
         vid = int(log.player_id or k + 1)
-        if start is None or not len(log.imu_t):
+        if start is None or len(log.imu_t) < 1000 and len(log.gps_t) < 50:
             links.append({"vest": vid, "track": None, "confident": False, "reason": "no recording start time; pass --video-start"})
             continue
-        m = associate({vid: imu_envelope(log.imu_t - start, log.accel)}, tracks, max_lag_s=max_lag)[vid]
+        moved = imu_envelope(log.imu_t - start, log.accel) if len(log.imu_t) >= 1000 else speed_envelope(log.gps_t - start, log.gps_speed)
+        m = associate({vid: moved}, tracks, max_lag_s=max_lag)[vid]
         links.append({"vest": vid, "track": m.track, "score": m.score, "margin": m.margin, "lag_s": m.lag_s,
                       "overlap_s": m.overlap_s, "confident": m.confident, "candidates": m.candidates,
                       "calibration": log.calibration})
