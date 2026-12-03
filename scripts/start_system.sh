@@ -22,7 +22,7 @@ MATCH_ID="${CPG44_MATCH_ID:-live}"
 ROSTER="${CPG44_ROSTER:-}"
 ROSTER_NUMBERS="${CPG44_ROSTER_NUMBERS:-}"
 LOOP_FILE="${CPG44_LOOP_FILE:-0}"
-IMGSZ="${CPG44_IMGSZ:-960}"
+IMGSZ="${CPG44_IMGSZ:-1280}"
 ANALYTICS_EVERY="${CPG44_ANALYTICS_EVERY:-10}"
 SNAPSHOT_EVERY="${CPG44_SNAPSHOT_EVERY:-2}"
 LATENCY_BUDGET_MS="${CPG44_LATENCY_BUDGET_MS:-240}"
@@ -49,14 +49,15 @@ usage() {
 Usage: scripts/start_system.sh [options]
 
   --video SOURCE      Camera index, stream URL, or match video path
-  --weights PATH      Detection weights (default: local TensorRT engine)
-  --imgsz PX          Inference input size (default: 960)
+  --weights PATH      Detection weights (default: best measured; its TensorRT build is used when present)
+  --imgsz PX          Inference input size (default: 1280)
   --calibration PATH  Pitch homography YAML; required for metric analytics
   --imu-calibration PATH  Wearable IMU calibration JSON
   --player-id ID      Wearable roster ID (default: 7)
   --match-id ID       Match tag flashed to the wearable (default: live)
   --roster MAP        Stable track:player pairs, comma-separated
   --jerseys MAP       Jersey:player pairs, comma-separated
+  --field              Field session: no demo video; the camera is chosen on the Live page
   --headless           Disable the OpenCV desktop window
   --loop               Repeat a recorded source until stopped
   -h, --help           Show this help
@@ -80,6 +81,7 @@ while [[ $# -gt 0 ]]; do
     --match-id) MATCH_ID="$2"; shift 2 ;;
     --roster) ROSTER="$2"; shift 2 ;;
     --jerseys) ROSTER_NUMBERS="$2"; shift 2 ;;
+    --field) VIDEO_SOURCE=""; CALIBRATION=""; HEADLESS=1; shift ;;
     --headless) HEADLESS=1; shift ;;
     --loop) LOOP_FILE=1; shift ;;
     -h|--help) usage; exit 0 ;;
@@ -100,7 +102,9 @@ mkdir -p "$SESSION_DIR"
 cd "$ROOT_DIR"
 export PYTHONPATH="$ROOT_DIR/backend/src:$ROOT_DIR${PYTHONPATH:+:$PYTHONPATH}"
 export CPG44_HUB_URL="http://127.0.0.1:$HUB_PORT"
+export CPG44_RELAY_TOKEN    # read from the environment, so it never shows in the process list
 export CPG44_PRODUCT_API="http://127.0.0.1:$API_PORT"
+export CPG44_SESSION_DIR="$SESSION_DIR"
 
 RELAY_URL="${CPG44_RELAY_URL:-}"
 RELAY_URL="${RELAY_URL%/}"
@@ -119,7 +123,6 @@ HUB_CMD=(python -m soccer_analytics.sensors.hub
   --player-id "$PLAYER_ID"
   --match-id "$MATCH_ID"
   --relay-url "$RELAY_URL"
-  --relay-token "$RELAY_TOKEN"
   --record "$SESSION_DIR/wearable_raw.ndjson")
 if [[ -n "$IMU_CALIBRATION" ]]; then
   [[ -f "$IMU_CALIBRATION" ]] || {
@@ -179,7 +182,7 @@ if [[ -n "$VIDEO_SOURCE" ]]; then
   PIDS+=("$!")
   echo "Vision/fusion source: $VIDEO_SOURCE"
 else
-  echo "Vision/fusion: not started; provide --video for live markings and metrics."
+  echo "No video source given: start a camera on the Live page."
 fi
 
 (

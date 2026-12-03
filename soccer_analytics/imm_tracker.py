@@ -24,8 +24,7 @@ Optional appearance (``emb``) is a colour-histogram embedding that acts as a
 veto against matching across very different kits; it is *not* a trained ReID
 model and is only used to break geometric ties.
 
-Benchmark it with ``scripts/benchmark_tracking.py`` on cached detections before
-promoting it over ByteTrack; the numbers live in docs/TRACKING_BENCHMARK.md.
+Compare trackers on cached detections with ``evaluation/benchmark_tracking.py``.
 """
 
 from __future__ import annotations
@@ -36,7 +35,7 @@ from typing import List, Optional, Tuple
 import numpy as np
 from scipy.optimize import linear_sum_assignment
 
-# --------------------------------------------------------------------------- #
+# #
 # geometry helpers
 
 
@@ -71,7 +70,7 @@ def expanded_iou(a_cxcywh: np.ndarray, ea: np.ndarray,
     return np.where(union > 0, inter / np.maximum(union, 1e-9), 0.0)
 
 
-# --------------------------------------------------------------------------- #
+# #
 # camera motion (optional, needs OpenCV)
 
 
@@ -82,34 +81,58 @@ class CameraMotion:
     Returns a 2x3 matrix mapping previous-frame pixels to current-frame pixels.
     """
 
-    def __init__(self, scale: float = 0.25, max_corners: int = 400):
+    def __init__(self, scale: float = 0.25, max_corners: int = 400, refresh: int = 4):
         self.scale = scale
         self.max_corners = max_corners
         self._prev = None
         self._prev_pts = None
+        self.refresh, self._age, self._wanted = max(1, refresh), 0, 0
+        self.warp = np.eye(2, 3)
+        self.pairs = None             # points followed into this frame, full-size pixels
 
-    def update(self, frame, boxes_xyxy: Optional[np.ndarray] = None) -> np.ndarray:
+    def update(self, frame, boxes_xyxy: Optional[np.ndarray] = None, gpu=None) -> np.ndarray:
         import cv2
-        gray = cv2.cvtColor(frame, cv2.COLOR_BGR2GRAY) if frame.ndim == 3 else frame
-        small = cv2.resize(gray, None, fx=self.scale, fy=self.scale, interpolation=cv2.INTER_AREA)
+        if gpu is not None:
+            small = gpu.small_gray(self.scale)
+        else:
+            gray = cv2.cvtColor(frame, cv2.COLOR_BGR2GRAY) if frame.ndim == 3 else frame
+            small = cv2.resize(gray, None, fx=self.scale, fy=self.scale, interpolation=cv2.INTER_AREA)
         mask = np.full(small.shape, 255, np.uint8)
         if boxes_xyxy is not None and len(boxes_xyxy):
             for x1, y1, x2, y2 in (np.asarray(boxes_xyxy) * self.scale).astype(int):
                 mask[max(0, y1 - 2):max(0, y2 + 2), max(0, x1 - 2):max(0, x2 + 2)] = 0
         warp = np.eye(2, 3)
+        kept = None
+        self.pairs = None
         if self._prev is not None and self._prev_pts is not None and len(self._prev_pts) >= 8:
             nxt, status, _ = cv2.calcOpticalFlowPyrLK(self._prev, small, self._prev_pts, None,
                                                       winSize=(15, 15), maxLevel=3)
             ok = status.reshape(-1) == 1
             if ok.sum() >= 8:
+                self.pairs = (self._prev_pts[ok].reshape(-1, 2) / self.scale, nxt[ok].reshape(-1, 2) / self.scale)
                 m, inliers = cv2.estimateAffinePartial2D(self._prev_pts[ok], nxt[ok],
                                                          method=cv2.RANSAC,
                                                          ransacReprojThreshold=1.5)
                 if m is not None and inliers is not None and inliers.sum() >= 8:
                     warp = m.copy()
                     warp[:, 2] /= self.scale
+                # points that moved with the camera are followed on
+                if inliers is not None and kept is None:
+                    kept = nxt[ok][inliers.ravel() == 1]
         self._prev = small
-        self._prev_pts = cv2.goodFeaturesToTrack(small, self.max_corners, 0.01, 6, mask=mask)
+        self._age += 1
+        if kept is None or len(kept) < 0.45 * self._wanted or self._age >= self.refresh:
+            self._prev_pts = cv2.goodFeaturesToTrack(small, self.max_corners, 0.01, 6, mask=mask)
+            self._wanted = 0 if self._prev_pts is None else len(self._prev_pts)
+            self._age = 0
+        else:
+            h, w = small.shape
+            q = kept.reshape(-1, 2)
+            inside = (q[:, 0] >= 1) & (q[:, 0] < w - 1) & (q[:, 1] >= 1) & (q[:, 1] < h - 1)
+            q = q[inside]
+            q = q[mask[q[:, 1].astype(int), q[:, 0].astype(int)] > 0]
+            self._prev_pts = q.reshape(-1, 1, 2).astype(np.float32)
+        self.warp = warp
         return warp
 
 
@@ -148,7 +171,7 @@ def appearance_embedding(frame, boxes_xyxy: np.ndarray) -> np.ndarray:
     return out
 
 
-# --------------------------------------------------------------------------- #
+# #
 # vectorised IMM Kalman bank
 
 
@@ -217,7 +240,7 @@ class IMMTracker:
         # Diagnostics for the review queue: (frame, id_a, id_b) close calls.
         self.ambiguous_pairs: List[Tuple[int, int, int]] = []
 
-    # ---------------- Kalman primitives (batched over tracks) ---------------- #
+    # Kalman primitives (batched over tracks) ---------------- #
     def _Q(self, wh: np.ndarray) -> np.ndarray:
         """Process noise per track and mode: (N, M, 8, 8)."""
         N = len(wh)
@@ -316,7 +339,7 @@ class IMMTracker:
             t.x[:, 0:2] += tvec
             t.P = np.einsum("ij,mjk,lk->mil", T, t.P, T)
 
-    # ---------------- association helpers ---------------- #
+    # association helpers ---------------- #
     def _boxes_and_expansion(self, tracks: List[_Track]):
         if not tracks:
             return np.zeros((0, 4)), np.zeros(0)
@@ -361,14 +384,14 @@ class IMMTracker:
         return matches, [r for r in range(cost.shape[0]) if r not in mr], \
             [c for c in range(cost.shape[1]) if c not in mc]
 
-    # ---------------- main step ---------------- #
+    # main step ---------------- #
     def update(self, xyxy: np.ndarray, scores: np.ndarray, emb: Optional[np.ndarray] = None,
                warp: Optional[np.ndarray] = None) -> List[Tuple[int, np.ndarray, float]]:
         self.frame += 1
         xyxy = np.asarray(xyxy, float).reshape(-1, 4)
         scores = np.asarray(scores, float).reshape(-1)
         if emb is not None:
-            emb = np.asarray(emb, float).reshape(len(xyxy), -1)
+            emb = np.asarray(emb, float).reshape(len(xyxy), -1) if len(xyxy) else None
         keep = scores >= self.low
         xyxy, scores = xyxy[keep], scores[keep]
         emb = emb[keep] if emb is not None else None

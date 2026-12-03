@@ -32,9 +32,9 @@ K_IN, H_OUT = 15, 10          # observe 15 frames, predict 10
 IMW, IMH = 1920.0, 1080.0     # SoccerNet frame size for normalisation
 
 
-# --------------------------------------------------------------------------- #
+# #
 # model
-# --------------------------------------------------------------------------- #
+# #
 class TrajectoryLSTM(nn.Module):
     """Encode K velocity steps to predict H future velocity steps."""
 
@@ -62,9 +62,9 @@ class TrajectoryLSTM(nn.Module):
         return xy[-1] + np.cumsum(pred_vel, axis=0)
 
 
-# --------------------------------------------------------------------------- #
+# #
 # dataset from SoccerNet gt
-# --------------------------------------------------------------------------- #
+# #
 def _tracklet_positions(gt_path: str) -> List[np.ndarray]:
     """Return per-id arrays of (frame-ordered) normalised centre positions."""
     by_id: dict = {}
@@ -110,9 +110,9 @@ def build_windows(src: str, max_seqs: int = 0) -> Tuple[np.ndarray, np.ndarray, 
     return np.asarray(Xv, np.float32), np.asarray(Yp, np.float32), np.asarray(P0, np.float32)
 
 
-# --------------------------------------------------------------------------- #
+# #
 # train / eval
-# --------------------------------------------------------------------------- #
+# #
 def _ade_fde(pred_off: np.ndarray, true_off: np.ndarray) -> Tuple[float, float]:
     # de-normalise to metres-ish via pitch scale (approx: full frame ≈ pitch), in px
     d = np.linalg.norm(pred_off - true_off, axis=-1)      # (N, H) normalised units

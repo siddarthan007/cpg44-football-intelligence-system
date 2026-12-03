@@ -5,7 +5,7 @@ from collections import deque
 
 import numpy as np
 
-from soccer_analytics.sensors.calibration import (G, AccelAutoCal, GpsKalman, GyroBias, battery_state, player_load)
+from soccer_analytics.sensors.calibration import (G, AccelAutoCal, GpsKalman, GyroBias, player_load)
 
 
 def test_gyro_bias_learnt_only_when_still():
@@ -58,26 +58,116 @@ def test_gps_kalman_speed_and_distance_with_doppler():
     assert abs(st["distance_m"] - 6.0 * 19.8) < 8.0               # no jitter distance while standing
 
 
-def test_battery_time_left_starts_from_the_vests_draw():
-    """A flat stretch of the LiPo curve must not promise 25 hours."""
-    h = deque()
+def _gauge_run(gauge, seconds, volts, t0):
     out = None
-    for i in range(40):                                          # 13 min reading only 1.7 %/h
-        out = battery_state(h, i * 20.0, 42.7 - 1.7 * i * 20 / 3600, 3.78)
-    assert out["estimate"] == "typical draw" and 350 < out["minutes_left"] < 420   # about 6.5 h, not 25
+    for k in range(int(seconds / 2)):
+        out = gauge.update(t0 + 2 * k, volts(2 * k) if callable(volts) else volts)
+    return out, t0 + seconds
 
 
-def test_battery_uses_the_measured_slope_once_it_is_long_and_plausible():
-    h = deque()
-    out = None
-    for i in range(80):                                          # 26 min at 8 %/h
-        out = battery_state(h, i * 20.0, 80 - 8 * i * 20 / 3600, 3.9)
-    assert out["estimate"] == "measured" and abs(out["rate_pct_h"] + 8) < 0.5
-    flat = deque()
-    for i in range(80):                                          # 26 min that looks like 1 %/h: not trusted
-        out = battery_state(flat, i * 20.0, 60 - 1 * i * 20 / 3600, 3.8)
-    assert out["estimate"] == "typical draw"
-    assert battery_state(deque(), 0.0, 10.0, 3.5)["level"] == "low"
+def test_battery_reads_the_same_on_and_off_the_charger():
+    """Voltages from the vest's log of 26 November 2026: 3.77 V, plugged in 4.09 V, out again 3.785 V."""
+    from soccer_analytics.sensors.calibration import BatteryGauge
+    g = BatteryGauge()
+    before, t = _gauge_run(g, 120, 3.772, 0)
+    on, t = _gauge_run(g, 420, lambda k: 4.083 + 0.00003 * k, t)
+    assert on["charging"] and on["minutes_to_full"] > 60 and abs(on["pct"] - before["pct"]) < 8
+    off, t = _gauge_run(g, 120, 3.785, t)
+    assert not off["charging"] and abs(off["pct"] - on["pct"]) < 4
+    assert 0.2 < off["ohm"] < 0.4
+    assert 8 < off["minutes_left"] / 60 < 9.5                     # about half of 3 Ah at 0.19 A
+
+
+def test_battery_notices_the_charger_was_removed_during_a_gap():
+    from soccer_analytics.sensors.calibration import BatteryGauge
+    g = BatteryGauge()
+    _, t = _gauge_run(g, 60, 3.772, 0)
+    on, t = _gauge_run(g, 300, 4.085, t)
+    off, t = _gauge_run(g, 60, 3.785, t + 480)                    # eight minutes without readings
+    assert on["charging"] and not off["charging"] and abs(off["pct"] - on["pct"]) < 8
+
+
+def test_battery_falls_at_the_vests_own_draw_and_warns():
+    from soccer_analytics.sensors.calibration import BatteryGauge
+    g = BatteryGauge()
+    first, t = _gauge_run(g, 60, 3.80, 0)
+    last, _ = _gauge_run(g, 3600, lambda k: 3.80 - 0.018 * k / 3600, t)   # an hour on the flat of the curve
+    assert 3 < first["pct"] - last["pct"] < 8                     # 0.19 A of 3 Ah is 6.3 % an hour
+    low = BatteryGauge()
+    assert _gauge_run(low, 20, 3.50, 0)[0]["level"] == "low"
+    assert BatteryGauge().update(0.0, None) is None               # on USB there is no cell reading
+
+
+def test_battery_survives_a_restart_on_the_charger_and_takes_a_meter_reading(tmp_path):
+    from soccer_analytics.sensors.calibration import BatteryGauge
+    f = str(tmp_path / "battery_vest1.json")
+    g = BatteryGauge(f)
+    for k in range(100):
+        g.update(2.0 * k, 3.78, 1000.0 + 2 * k)
+    again = BatteryGauge(f)
+    out = again.update(0.0, 4.09, 1000.0 + 1500)                  # started again 25 min later, plugged in meanwhile
+    assert out["charging"] and abs(out["pct"] - g.soc) < 12
+    meter = BatteryGauge()
+    for k in range(10):
+        meter.update(2.0 * k, 3.70)
+    assert abs(meter.set_meter(3.774) - 1.02) < 1e-6
+    assert abs(meter.update(30.0, 3.70)["volts"] - 3.774) < 1e-3
+
+
+def test_body_load_matches_the_hundred_hertz_definition():
+    from soccer_analytics.sensors.calibration import player_load
+    rng = np.random.default_rng(2)
+    t = np.arange(0, 60, 0.01)
+    a = np.zeros((len(t), 3))
+    for f in (1.4, 2.8, 5.6, 8.4, 11.2):                          # strides and their harmonics, under the 21 Hz filter
+        for ax in range(3):
+            a[:, ax] += rng.uniform(0.1, 0.8) / f * 2.8 * np.sin(2 * np.pi * f * t + rng.uniform(0, 6.28))
+    a[:, 2] += 1.0
+    true = np.sum(np.linalg.norm(np.diff(a, axis=0), axis=1)) / 100
+    plain = np.sum(np.linalg.norm(np.diff(a[::2], axis=0), axis=1)) / 100
+    ours = player_load(a[::2])
+    assert abs(ours / true - 1) < 0.02 and abs(ours / true - 1) < abs(plain / true - 1)
+
+
+def test_two_still_poses_already_remove_what_they_can_see():
+    """The vest rested at 0.96 g: inside the data sheet's error, so correctable at once."""
+    cal = AccelAutoCal()
+    bias, scale = np.array([0.2, -0.3, 0.45]), np.array([1.01, 0.985, 1.02])
+    true = [np.array([0, 0, G]), np.array([G, 0, 0]), np.array([0, -G, 0])]
+    raw = [v / scale + bias for v in true]
+    assert abs(np.linalg.norm(raw[0]) - G) > 0.2
+    for r in raw[:2]:
+        cal.add_still_mean(r)
+    assert not cal.calibrated                                     # six sides are still needed for the full fit
+    for r in raw[:2]:
+        assert abs(np.linalg.norm(cal.apply(r)) - G) < 0.03
+    assert not cal.add_still_mean(np.array([0, 0, 2 * G]))        # a faulty reading is not a pose
+
+
+def test_orientation_starts_upright_and_is_not_thrown_by_impacts():
+    from soccer_analytics.sensors.hub import Mahony6D, q_rotation_matrix
+    f = Mahony6D()
+    tilt = np.radians(30)
+    g_body = np.array([0.0, np.sin(tilt) * G, np.cos(tilt) * G])
+    q = f.update(np.zeros(3), g_body, 0.02)
+    up = q_rotation_matrix(q) @ g_body
+    assert np.allclose(up, [0, 0, G], atol=0.05)                  # right from the first sample
+    for k in range(100):                                          # two seconds of 5 g knocks from the side
+        q = f.update(np.zeros(3), np.array([5 * G * np.sin(k), 0.0, G]), 0.02)
+    up = q_rotation_matrix(q) @ g_body
+    assert np.degrees(np.arccos(up[2] / G)) < 6
+
+
+def test_gps_wander_is_not_walking_while_the_vest_is_still():
+    rng = np.random.default_rng(3)
+    free, held = GpsKalman(), GpsKalman()
+    for k in range(1500):                                         # five minutes on a bench
+        lat, lon = 30.35 + rng.normal(0, 2e-5), 76.36 + rng.normal(0, 2e-5)
+        v, c = abs(rng.normal(0, 0.35)), rng.uniform(0, 360)
+        free.update(k * 0.2, lat, lon, v, c, 1.2, 7)
+        held.update(k * 0.2, lat, lon, v, c, 1.2, 7)
+        held.hold()
+    assert held.distance_m < 12 and held.distance_m < free.distance_m
 
 
 def _running_profiles(n=20, secs=150, seed=0):
@@ -201,17 +291,35 @@ def test_vest_counts_impacts_once_per_jolt():
     import numpy as np
     from soccer_analytics.sensors.hub import TelemetryEngine
     engine = TelemetryEngine()
-    t0 = 10_000_000_000
+    t0, rng = 10_000_000_000, np.random.default_rng(0)           # a real sensor's noise: exact repeats mean a fault
 
     def feed(k, g):
-        engine._process_imu({"a": [0.0, 0.0, 9.81 * g], "g": [0.0, 0.0, 0.0], "m": [20.0, 0.0, -30.0],
+        engine._process_imu({"a": [*rng.normal(0, 0.02, 2), 9.81 * g + rng.normal(0, 0.005)], "g": [0.0, 0.0, 0.0], "m": [20.0, 0.0, -30.0],
                              "device_us": 1_000_000 + k * 20_000, "host_mono_ns": t0 + k * 20_000_000,
                              "host_unix_ns": 1_800_000_000_000_000_000 + k * 20_000_000, "clock_synced": True,
                              "transport_delay_ms": 100.0, "temp_c": 30.0})
-    for k in range(100):
+    for k in range(110):
         g = 2.5 if k % 25 == 0 else 1.0           # running footstrikes: not impacts
         g = 6.0 if k in (50, 52) else g           # one tackle, ringing for two samples
         g = 7.5 if k == 80 else g                 # a second, harder jolt later
         feed(k, g)
     imu = engine.state["imu"]
     assert imu["impacts"] == 2 and imu["peak_g"] == 7.5
+
+
+def test_a_broken_motion_sensor_is_refused_and_a_hard_effort_is_not():
+    """Values taken from the vest on 2 December 2026 when its motion board lost contact."""
+    from soccer_analytics.sensors.calibration import ImuFault
+    rng = np.random.default_rng(1)
+    f = ImuFault()
+    stuck = [(0.0, 111.24, -60.99), (7.36, 111.24, -60.99), (7.36, 0.0, 0.0)]
+    flags = [f.update(stuck[k % 5 % 3], (0.0, 12.24, 14.92)) for k in range(200)]
+    assert all(flags[5:])                                            # within a tenth of a second
+    assert f.update((0.0, 0.0, 0.0), (0.0, 0.0, 0.0))                    # a dead chip reads zeros
+    clean = [f.update(rng.normal((0, 0, 9.8), 0.03), rng.normal(0, 0.01, 3)) for _ in range(300)]
+    assert not any(clean[200:])                                          # trusted again after two clean seconds
+    run = ImuFault()
+    hard = [run.update(rng.normal((0, 0, 9.8), 0.1) + np.array([0, 0, 25 * np.sin(k * 0.35)]), rng.normal(0, 3, 3)) for k in range(1500)]
+    assert not any(hard)                                                 # sprinting is not a fault
+    still = ImuFault()
+    assert not any(still.update(np.round(rng.normal((0, 0, 9.4), 0.004), 2), (0, 0, 0)) for _ in range(500))

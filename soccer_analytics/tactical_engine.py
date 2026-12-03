@@ -29,9 +29,9 @@ from .config import PitchConfig
 from .tactics import estimate_formation, team_shape
 
 
-# --------------------------------------------------------------------------- #
+# #
 # spatial algorithms
-# --------------------------------------------------------------------------- #
+# #
 def pitch_control(team_positions: Dict[int, List[Tuple[float, float]]],
                   pc: PitchConfig, cell: float = 3.0):
     """Voronoi space control. Returns ({team: pct}, grid) where grid[gy,gx] ∈
@@ -83,9 +83,9 @@ def thirds_count(positions: List[Tuple[float, float]], pc: PitchConfig,
     return out
 
 
-# --------------------------------------------------------------------------- #
+# #
 # engine
-# --------------------------------------------------------------------------- #
+# #
 @dataclass
 class TacticalSnapshot:
     """Current-frame tactical state, for the live dashboard."""
@@ -232,7 +232,7 @@ class TacticalEngine:
         base = 0 if adir > 0 else self.pc.length
         return float(np.mean(np.abs(base + deepest)))
 
-    # ------------------------------------------------------------------ #
+    # #
     def report(self, team: int, possession_pct: float) -> TeamTacticalReport:
         a = self._acc[team]
         mean = lambda k: float(np.mean(a[k])) if a[k] else 0.0

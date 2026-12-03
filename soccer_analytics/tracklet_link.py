@@ -2,7 +2,7 @@
 
 Online trackers must decide identity frame by frame. A recorded match can be
 revisited with full context, the strategy behind GTA (Sun et al., ACCV-W 2024)
-and the offline merge stage of ARC-SORT/McByte++, and Replayfield's
+and the offline merge stage of ARC-SORT/McByte++, and
 "forward-backward" post-processing. This module:
 
 1. Builds tracklets from per-frame tracker output.
@@ -11,7 +11,7 @@ and the offline merge stage of ARC-SORT/McByte++, and Replayfield's
    two linked pieces to overlap in time. Linking is a min-cost assignment over
    endpoint pairs, repeated until no admissible link remains.
 3. Optionally caps the number of simultaneous identities per role/team
-   (closed-set cardinality, as Replayfield does with A1..A5/B1..B5 slots).
+   (closed-set cardinality: a side has a fixed number of players).
 4. Linearly interpolates short gaps inside a linked identity. Interpolated boxes
    are flagged so analytics can keep them out of *observed* occupancy.
 
@@ -125,7 +125,7 @@ class TrackletLinker:
         self.uncertain_margin = uncertain_margin
         self.max_identities = max_identities
 
-    # -------------------------------------------------------------- #
+    # #
     def _pair_cost(self, a: Tracklet, b: Tracklet) -> Tuple[float, float, Optional[float]]:
         gap = b.start - a.end
         if gap <= 0 or gap > self.max_gap:

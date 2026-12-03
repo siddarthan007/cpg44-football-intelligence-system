@@ -1,5 +1,6 @@
 import { useMemo } from 'react';
 import type { Analysis, TimelineSample } from '../lib/analysis';
+import { controlPicture, heatPicture } from '../lib/heat';
 import { ballAt, interpolateAt, pitchControl, TEAM_HEX, trackWindow } from '../lib/analysis';
 
 export type BoardMode = 'moment' | 'options' | 'shape' | 'heat' | 'links';
@@ -109,7 +110,7 @@ export function BoardPitch({ analysis, t, mode, team, selected, onSelect }: Prop
     const grid = Array.from({ length: gy }, () => new Array(gx).fill(0));
     for (const p of rows) p.heat.forEach((r, j) => r.forEach((v, i) => { grid[j][i] += v * p.observed_s; }));
     const max = Math.max(...grid.flat(), 1e-9);
-    return { grid: grid.map(r => r.map(v => v / max)), gx, gy };
+    return heatPicture(grid.map(r => r.map(v => v / max)));
   }, [analysis, mode, team, selected]);
 
   const links = useMemo(() => {
@@ -133,7 +134,7 @@ export function BoardPitch({ analysis, t, mode, team, selected, onSelect }: Prop
   const view = now?.v;
   // Options: the side on the ball, its control surface, and the passes the model rates.
   const onBall = now?.d?.team ?? (now?.pos || 0);
-  const control = useMemo(() => (mode === 'options' && now && onBall ? pitchControl(now, onBall, L, W) : null), [mode, now, onBall, L, W]);
+  const control = useMemo(() => { const c = mode === 'options' && now && onBall ? pitchControl(now, onBall, L, W) : null; return c ? controlPicture(c, TEAM_HEX[onBall], TEAM_HEX[onBall === 1 ? 2 : 1]) : null; }, [mode, now, onBall, L, W]);
   const carrier = now?.d ? now.p.find(p => p[0] === now.d!.carrier) : undefined;
   // Control is only drawn where the camera sees: players outside the frame are
   // unknown, so shading there would be invented.
@@ -141,7 +142,7 @@ export function BoardPitch({ analysis, t, mode, team, selected, onSelect }: Prop
   return <svg className="board-pitch" viewBox={`${-M} ${-M} ${L + 2 * M} ${W + 2 * M}`} role="img"
     aria-label={`Pitch at ${t.toFixed(1)} s: ${live.length} players in camera view`}>
     <defs>
-      <marker id="arrow" viewBox="0 0 6 6" refX="5" refY="3" markerWidth="4" markerHeight="4" orient="auto-start-reverse"><path d="M0,0 L6,3 L0,6 z" fill="var(--ink)" /></marker>
+      <marker id="arrow" viewBox="0 0 6 6" refX="5" refY="3" markerWidth="4" markerHeight="4" orient="auto-start-reverse"><path d="M0,0 L6,3 L0,6 z" fill="#fff" /></marker>
       <pattern id="mow" width={L / 12} height={W} patternUnits="userSpaceOnUse">
         <rect width={L / 24} height={W} className="mow-a" /><rect x={L / 24} width={L / 24} height={W} className="mow-b" />
       </pattern>
@@ -150,13 +151,9 @@ export function BoardPitch({ analysis, t, mode, team, selected, onSelect }: Prop
     <rect x={0} y={0} width={L} height={W} fill="url(#mow)" />
     {mode === 'moment' && view && view.length > 2 && <polygon className="cam-view" points={view.map(p => p.join(',')).join(' ')} />}
     {control && seen && <clipPath id="seen-area"><polygon points={seen} /></clipPath>}
-    {control && <g clipPath={seen ? 'url(#seen-area)' : undefined}>{control.map((row, j) => row.map((v, i) => <rect key={`c${i}-${j}`} x={(i * L) / row.length} y={(j * W) / control.length}
-      width={L / row.length + 0.05} height={W / control.length + 0.05} fill={v >= 0.5 ? TEAM_HEX[onBall] : TEAM_HEX[onBall === 1 ? 2 : 1]}
-      opacity={Math.abs(v - 0.5) * 0.7} />))}</g>}
+    {control && <image href={control} x={0} y={0} width={L} height={W} preserveAspectRatio="none" clipPath={seen ? 'url(#seen-area)' : undefined} />}
     {control && seen && <polygon points={seen} className="seen-edge" />}
-    {heat && heat.grid.map((row, j) => row.map((v, i) => v > 0.04 && <rect key={`${i}-${j}`}
-      x={(i * L) / heat.gx} y={(j * W) / heat.gy} width={L / heat.gx} height={W / heat.gy}
-      className="heat-cell" style={{ opacity: Math.min(0.85, 0.12 + v * 0.8) }} />))}
+    {heat && <image href={heat} x={0} y={0} width={L} height={W} preserveAspectRatio="none" />}
     <PitchLines L={L} W={W} kind={analysis.match.pitch_kind} />
 
     {mode === 'shape' && now && [1, 2].filter(k => !team || team === k).map(k => {
@@ -188,18 +185,18 @@ export function BoardPitch({ analysis, t, mode, team, selected, onSelect }: Prop
     {mode === 'options' && carrier && now?.o?.map(([to, x, y, p]) => {
       const best = now.d?.call !== 'shoot' && now.d?.to === to;
       return <g key={`o${to}`} className="option">
-        <line x1={carrier[1]} y1={carrier[2]} x2={x} y2={y} stroke={best ? 'var(--ink)' : 'var(--ink-3)'} strokeWidth={best ? 0.6 : 0.3}
+        <line x1={carrier[1]} y1={carrier[2]} x2={x} y2={y} stroke={best ? '#fff' : 'rgba(255,255,255,.75)'} strokeWidth={best ? 0.6 : 0.3}
           strokeDasharray={best ? undefined : '1 .7'} markerEnd="url(#arrow)" opacity={0.35 + 0.65 * p} />
         <g transform={`translate(${(carrier[1] + x) / 2},${(carrier[2] + y) / 2 - 1.2 * k}) scale(${k})`}>
-          <rect x={-2.6} y={-1.15} width={5.2} height={2.1} rx={0.6} fill={best ? 'var(--ink)' : 'var(--sheet)'} stroke="var(--ink)" strokeWidth={0.12} />
-          <text textAnchor="middle" y={0.45} style={{ font: '700 1.35px var(--mono)', fill: best ? 'var(--paper)' : 'var(--ink)' }}>{Math.round(p * 100)}%</text>
+          <rect x={-2.6} y={-1.15} width={5.2} height={2.1} rx={0.6} fill={best ? 'var(--ball)' : '#fff'} />
+          <text textAnchor="middle" y={0.45} style={{ font: '700 1.35px var(--mono)', fill: 'var(--ink)' }}>{Math.round(p * 100)}%</text>
         </g>
       </g>;
     })}
     {mode === 'options' && carrier && now?.d?.call === 'shoot' && (() => {
       const gx = analysis.teams[String(now.d!.team) as '1' | '2'].attack_dir > 0 ? L : 0;
       return <g><polygon points={`${carrier[1]},${carrier[2]} ${gx},${W / 2 - 3.66} ${gx},${W / 2 + 3.66}`} fill="var(--ball)" opacity={0.35} />
-        <text x={carrier[1]} y={carrier[2] - 3} textAnchor="middle" style={{ font: '700 1.6px var(--mono)', fill: 'var(--ink)' }}>xG {now.d!.xg.toFixed(2)}</text></g>;
+        <text x={carrier[1]} y={carrier[2] - 3} textAnchor="middle" style={{ font: '700 1.6px var(--mono)', fill: '#fff' }}>xG {now.d!.xg.toFixed(2)}</text></g>;
     })()}
     {(mode === 'moment' || mode === 'shape' || mode === 'options') && refs.map(([id, x, y]) => <g key={`r${id}`} className="ref" transform={`translate(${x},${y}) scale(${k})`}>
       <circle r={0.8} /><title>Match official</title></g>)}
@@ -218,7 +215,7 @@ export function BoardPitch({ analysis, t, mode, team, selected, onSelect }: Prop
     </g>}
     <g transform={`translate(${L / 2 + (analysis.teams['1'].attack_dir > 0 ? 6 : -6) * k},${-1.6 * k}) scale(${k})`}>
       <path d={analysis.teams['1'].attack_dir > 0 ? 'M-3,0 H3 M1.5,-1 L3,0 L1.5,1' : 'M3,0 H-3 M-1.5,-1 L-3,0 L-1.5,1'}
-        stroke={TEAM_HEX[1]} strokeWidth={0.4} fill="none" />
+        stroke="#fff" strokeWidth={0.6} fill="none" />
     </g>
   </svg>;
 }

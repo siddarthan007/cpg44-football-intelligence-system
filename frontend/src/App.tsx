@@ -1,31 +1,44 @@
-import React, { useEffect, useState } from 'react';
+import React, { Suspense, lazy, useEffect, useState } from 'react';
 import { flushSync } from 'react-dom';
-import { Navigate, NavLink, Route, Routes, useLocation, useNavigate } from 'react-router-dom';
-import { LivePage } from './pages/LivePage';
-import { WearablePage } from './pages/WearablePage';
-import { TrainingHubPage } from './pages/TrainingHubPage';
-import { MatchUploadPage } from './pages/MatchUploadPage';
-import { CameraNetworkPage } from './pages/CameraNetworkPage';
-import { PlayerMappingPage } from './pages/PlayerMappingPage';
-import { HardwareFlasherPage } from './pages/HardwareFlasherPage';
-import { PlayerTaggingPage } from './pages/PlayerTaggingPage';
-import { ReviewPage } from './pages/ReviewPage';
-import { SessionPage } from './pages/SessionPage';
-import { CameraCheckPage } from './pages/CameraCheckPage';
-import { EvidencePage } from './pages/EvidencePage';
-import { PitchSetupPage } from './pages/PitchSetupPage';
-import { AdaptPage } from './pages/AdaptPage';
-import { Glyph, type GlyphName } from './components/Glyph';
+import { Navigate, NavLink, Outlet, Route, Routes, useLocation, useNavigate } from 'react-router-dom';
+import { HomePage } from './pages/HomePage';
 import { listAnalyses } from './lib/analysis';
+import { VestPage } from './vest/VestPage';
+import { VestLivePage } from './vest/VestLivePage';
+import { SessionsPage, SessionPageVest } from './vest/SessionsPage';
+import { GroundPage } from './vest/GroundPage';
+import { RiskPage } from './vest/RiskPage';
+import { VestCheckPage } from './vest/VestCheckPage';
+import { FieldTestPage } from './vest/FieldTestPage';
 
-type Item = { to: string; label: string; g: GlyphName; badge?: number };
+// the camera pages carry the 3D replay and are only fetched when opened
+const page = <T extends string>(load: () => Promise<Record<T, React.ComponentType>>, name: T) => lazy(() => load().then(m => ({ default: m[name] })));
+const LivePage = page(() => import('./pages/LivePage'), 'LivePage');
+const ReviewPage = page(() => import('./pages/ReviewPage'), 'ReviewPage');
+const MatchUploadPage = page(() => import('./pages/MatchUploadPage'), 'MatchUploadPage');
+const PlayerMappingPage = page(() => import('./pages/PlayerMappingPage'), 'PlayerMappingPage');
+const CameraNetworkPage = page(() => import('./pages/CameraNetworkPage'), 'CameraNetworkPage');
+const CameraCheckPage = page(() => import('./pages/CameraCheckPage'), 'CameraCheckPage');
+const PitchSetupPage = page(() => import('./pages/PitchSetupPage'), 'PitchSetupPage');
+const PlayerTaggingPage = page(() => import('./pages/PlayerTaggingPage'), 'PlayerTaggingPage');
+const HardwareFlasherPage = page(() => import('./pages/HardwareFlasherPage'), 'HardwareFlasherPage');
+const AdaptPage = page(() => import('./pages/AdaptPage'), 'AdaptPage');
+const TrainingHubPage = page(() => import('./pages/TrainingHubPage'), 'TrainingHubPage');
+const ResultsPage = page(() => import('./pages/ResultsPage'), 'ResultsPage');
+
+const SETUP = [['cameras', 'Cameras'], ['position', 'Camera position'], ['pitch', 'Pitch'], ['kits', 'Kits'], ['vest', 'Flash a vest'], ['adapt', 'Adapt'], ['models', 'Models'], ['results', 'Test results']] as const;
+
+const Setup = () => <div className="setup-wrap">
+  <nav className="subnav wide" aria-label="Setup">{SETUP.map(([to, label]) => <NavLink key={to} to={`/setup/${to}`}>{label}</NavLink>)}</nav>
+  <Outlet />
+</div>;
 
 export const App: React.FC = () => {
   const loc = useLocation();
   const navigate = useNavigate();
   const [open, setOpen] = useState(0);
-  // Same-document view transition on rail clicks; plain navigation where the
-  // API is missing, for modified clicks and when motion is reduced.
+  // Same-document view transition on clicks in the bar; plain navigation where
+  // the browser has none, for modified clicks, and when motion is reduced.
   const go = (e: React.MouseEvent<HTMLAnchorElement>, to: string) => {
     const d = document as Document & { startViewTransition?: (cb: () => void) => unknown };
     if (e.button !== 0 || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey || !d.startViewTransition
@@ -33,92 +46,60 @@ export const App: React.FC = () => {
     e.preventDefault();
     d.startViewTransition(() => flushSync(() => navigate(to)));
   };
-  // After a navigation, move focus to the new page's heading so keyboard and
-  // screen-reader users land on the new content, not on a vanished link.
-  const prevPath = React.useRef(loc.pathname);
+  // keyboard and screen-reader users land on the new page's heading
+  const prev = React.useRef(loc.pathname);
   useEffect(() => {
-    if (prevPath.current === loc.pathname) return;
-    prevPath.current = loc.pathname;
-    const id = requestAnimationFrame(() => {
-      const h = document.querySelector<HTMLElement>('#main h1');
-      if (h) { h.tabIndex = -1; h.focus({ preventScroll: true }); }
-    });
+    if (prev.current === loc.pathname) return;
+    prev.current = loc.pathname;
+    const id = requestAnimationFrame(() => { const h = document.querySelector<HTMLElement>('#main h1'); if (h) { h.tabIndex = -1; h.focus({ preventScroll: true }); } });
     return () => cancelAnimationFrame(id);
   }, [loc.pathname]);
-  useEffect(() => {
-    listAnalyses().then(rows => setOpen(rows.reduce((n, r) => n + (r.checks_pending ?? 0), 0))).catch(() => setOpen(0));
-  }, [loc.pathname]);
+  useEffect(() => { listAnalyses().then(rows => setOpen(rows.reduce((n, r) => n + (r.checks_pending ?? 0), 0))).catch(() => setOpen(0)); }, [loc.pathname]);
 
-  const groups: Item[][] = [
-    [{ to: '/', label: 'Home', g: 'home' }],
-    // in the order a coach works: set up, play, the vest, then the lab
-    [
-      { to: '/workshop/cameras', label: 'Cameras', g: 'sources' },
-      { to: '/prepare/camera', label: 'Camera position', g: 'camera' },
-      { to: '/prepare/pitch', label: 'Pitch setup', g: 'pitch' },
-      { to: '/prepare/kits', label: 'Kits', g: 'kits' },
-      { to: '/squad', label: 'Squad and vests', g: 'squad' },
-    ],
-    [
-      { to: '/live', label: 'Live', g: 'live' },
-      { to: '/review', label: 'Matches', g: 'review', badge: open },
-      { to: '/ingest', label: 'Add footage', g: 'upload' },
-    ],
-    [
-      { to: '/vest', label: 'Vest readings', g: 'vest' },
-      { to: '/vest/setup', label: 'Flash a vest', g: 'chip' },
-    ],
-    [
-      { to: '/workshop/adapt', label: 'Adapt to ground', g: 'snap' },
-      { to: '/workshop/training', label: 'Models', g: 'model' },
-      { to: '/evidence', label: 'Evidence', g: 'evidence' },
-    ],
+  const items: { to: string; label: string; badge?: number }[] = [
+    { to: '/', label: 'Home' }, { to: '/vest', label: 'Vest' }, { to: '/live', label: 'Live match' },
+    { to: '/review', label: 'Matches', badge: open }, { to: '/squad', label: 'Squad' }, { to: '/setup', label: 'Setup' },
   ];
-
-  return <div className="shell">
+  return <div className="app">
     <a className="skip" href="#main">Skip to content</a>
-    <aside className="rail" aria-label="Workspace">
-      <NavLink to="/" className="brand"><span className="brand-mark" aria-hidden="true">44</span><b>CPG44</b></NavLink>
-      <nav>
-        {groups.map((items, i) => <div className="rail-group" key={i}>
-          {items.map(item => <NavLink key={item.to} to={item.to} end={item.to === '/' || item.to === '/vest'} onClick={e => go(e, item.to)}
-            className={({ isActive }) => `rail-link ${isActive ? 'on' : ''}`}>
-            <Glyph g={item.g} /><span>{item.label}</span>
-            {item.badge ? <span className="badge" aria-label={`${item.badge} to check`}>{item.badge}</span> : null}
-          </NavLink>)}
-        </div>)}
-      </nav>
-    </aside>
+    <header className="topbar">
+      <NavLink to="/" className="brand" onClick={e => go(e, '/')}><b>CPG-44</b><span>Touchline</span></NavLink>
+      <nav aria-label="Main">{items.map(i => <NavLink key={i.to} to={i.to} end={i.to === '/'} onClick={e => go(e, i.to)}>
+        {i.label}{i.badge ? <em aria-label={`${i.badge} to check`}>{i.badge}</em> : null}</NavLink>)}</nav>
+    </header>
     <main id="main" className="desk">
-      <Routes>
-        <Route path="/" element={<SessionPage />} />
-        <Route path="/prepare/camera" element={<CameraCheckPage />} />
-        <Route path="/prepare/pitch" element={<PitchSetupPage />} />
-        <Route path="/prepare/kits" element={<PlayerTaggingPage />} />
-        <Route path="/squad" element={<PlayerMappingPage />} />
-        <Route path="/live" element={<LivePage />} />
-        <Route path="/review" element={<ReviewPage />} />
-        <Route path="/review/:id" element={<ReviewPage />} />
-        <Route path="/ingest" element={<MatchUploadPage />} />
-        <Route path="/evidence" element={<EvidencePage />} />
-        <Route path="/vest" element={<WearablePage />} />
-        <Route path="/vest/setup" element={<HardwareFlasherPage />} />
-        <Route path="/workshop/adapt" element={<AdaptPage />} />
-        <Route path="/workshop/training" element={<TrainingHubPage />} />
-        <Route path="/workshop/cameras" element={<CameraNetworkPage />} />
-        <Route path="/workshop/runtime" element={<Navigate to="/workshop/training" replace />} />
-        <Route path="/prepare/calibrate" element={<Navigate to="/prepare/pitch" replace />} />
-        <Route path="/recordings" element={<Navigate to="/live" replace />} />
-        <Route path="/biometrics" element={<Navigate to="/vest" replace />} />
-        <Route path="/analytics" element={<Navigate to="/review" replace />} />
-        <Route path="/roster" element={<Navigate to="/squad" replace />} />
-        <Route path="/tagging" element={<Navigate to="/prepare/kits" replace />} />
-        <Route path="/flasher" element={<Navigate to="/vest/setup" replace />} />
-        <Route path="/training" element={<Navigate to="/workshop/training" replace />} />
-        <Route path="/cameras" element={<Navigate to="/workshop/cameras" replace />} />
-        <Route path="/settings" element={<Navigate to="/workshop/training" replace />} />
-        <Route path="*" element={<Navigate to="/" replace />} />
-      </Routes>
+      <Suspense fallback={<div className="page"><progress className="spinner" aria-label="Loading" /></div>}>
+        <Routes>
+          <Route path="/" element={<HomePage />} />
+          <Route path="/vest" element={<VestPage />}>
+            <Route index element={<VestLivePage />} />
+            <Route path="sessions" element={<SessionsPage />} />
+            <Route path="sessions/:id" element={<SessionPageVest />} />
+            <Route path="risk" element={<RiskPage />} />
+            <Route path="pitch" element={<GroundPage />} />
+            <Route path="check" element={<VestCheckPage />} />
+            <Route path="field" element={<FieldTestPage />} />
+            <Route path="setup" element={<Navigate to="/setup/vest" replace />} />
+          </Route>
+          <Route path="/live" element={<LivePage />} />
+          <Route path="/review" element={<ReviewPage />} />
+          <Route path="/review/:id" element={<ReviewPage />} />
+          <Route path="/ingest" element={<MatchUploadPage />} />
+          <Route path="/squad" element={<PlayerMappingPage />} />
+          <Route path="/setup" element={<Setup />}>
+            <Route index element={<Navigate to="/setup/cameras" replace />} />
+            <Route path="cameras" element={<CameraNetworkPage />} />
+            <Route path="position" element={<CameraCheckPage />} />
+            <Route path="pitch" element={<PitchSetupPage />} />
+            <Route path="kits" element={<PlayerTaggingPage />} />
+            <Route path="vest" element={<HardwareFlasherPage />} />
+            <Route path="adapt" element={<AdaptPage />} />
+            <Route path="models" element={<TrainingHubPage />} />
+            <Route path="results" element={<ResultsPage />} />
+          </Route>
+          <Route path="*" element={<Navigate to="/" replace />} />
+        </Routes>
+      </Suspense>
     </main>
   </div>;
 };

@@ -180,8 +180,17 @@ export const PitchSetupPage = () => {
       <aside className="panel" aria-label="Setup controls">
         {step <= 1 && <>
           <div className="panel-head"><h2>Pitch size</h2></div>
-          <div className="seg seg-wrap" role="group" aria-label="Pitch size preset" style={{ marginBottom: 10 }}>
-            {PRESETS.map(p => <button key={p.label} aria-pressed={size.l === p.l && size.w === p.w && size.kind === p.kind} onClick={() => setSize({ l: p.l, w: p.w, kind: p.kind })}>{p.label}</button>)}
+          <div className="pitch-sizes" role="group" aria-label="Pitch size preset">
+            {PRESETS.map(p => <button key={p.label} aria-pressed={size.l === p.l && size.w === p.w && size.kind === p.kind} onClick={() => setSize({ l: p.l, w: p.w, kind: p.kind })}>
+              <svg viewBox="-2 -2 109 72" aria-hidden="true"><g transform={`translate(${(105 - p.l) / 2} ${(68 - p.w) / 2})`}>
+                <rect width={p.l} height={p.w} rx="2" /><path d={`M${p.l / 2} 0V${p.w}`} /><circle cx={p.l / 2} cy={p.w / 2} r={p.w * .135} />
+              </g></svg>
+              <b>{p.label}</b><small>{p.l} × {p.w}</small>
+            </button>)}
+            <button aria-pressed={!PRESETS.some(p => size.l === p.l && size.w === p.w && size.kind === p.kind)} onClick={() => document.getElementById('pl')?.focus()}>
+              <svg viewBox="-2 -2 109 72" aria-hidden="true"><rect width="105" height="68" rx="2" strokeDasharray="8 7" /></svg>
+              <b>Custom</b><small>your own</small>
+            </button>
           </div>
           <div className="kv">
             <label htmlFor="pl">Length (m)</label><input id="pl" type="number" min={20} max={130} value={size.l} onChange={e => setSize({ ...size, l: Number(e.target.value) })} />

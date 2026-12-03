@@ -16,9 +16,9 @@ from typing import Dict, List, Optional, Tuple
 import numpy as np
 
 
-# --------------------------------------------------------------------------- #
+# #
 # geometry (NumPy only)
-# --------------------------------------------------------------------------- #
+# #
 def convex_hull_area(points: np.ndarray) -> float:
     """Area (m²) of the convex hull of 2-D points via Andrew's monotone chain."""
     pts = np.asarray([p for p in points if not np.isnan(p).any()], dtype=float)
@@ -85,7 +85,7 @@ def estimate_formation(player_mean_x: List[float], player_mean_y: List[float],
     counts = [int((lines == i).sum()) for i in range(3)]
     # order lines back-to-front by centroid depth
     centroids = [d[lines == i].mean() if counts[i] else -1e9 for i in range(3)]
-    front_to_back = np.argsort(centroids)   # ascending depth = def→att
+    front_to_back = np.argsort(centroids)   # ascending depth = def->att
     ordered = [counts[i] for i in front_to_back]
     ordered = [c for c in ordered if c > 0]
     return "-".join(str(c) for c in ordered)
@@ -108,9 +108,9 @@ def _kmeans_1d(x: np.ndarray, k: int = 3, iters: int = 25) -> np.ndarray:
     return labels
 
 
-# --------------------------------------------------------------------------- #
+# #
 # match-level tactical report + recommendations
-# --------------------------------------------------------------------------- #
+# #
 @dataclass
 class TacticalReport:
     team: int
@@ -190,7 +190,7 @@ class TacticalAnalyzer:
             return 0.0
         depth = np.sort(np.array(list(mean_x.values())) * adir)  # ascending
         deepest = depth[1:5] if len(depth) > 5 else depth[:max(1, len(depth) // 2)]
-        # metres from own goal: adir=+1 → 0 + x = x; adir=-1 → L + (-x) = L - x.
+        # metres from own goal: adir=+1 -> 0 + x = x; adir=-1 -> L + (-x) = L - x.
         # (deepest already equals x*adir, so add it directly, do NOT re-apply adir.)
         base = 0 if adir > 0 else self.L
         return float(np.mean(np.abs(base + deepest)))

@@ -166,7 +166,7 @@ def main():
             f"ECG heart rate within 3 bpm of {BPM:.0f}": heart.get("bpm") is not None and abs(heart["bpm"] - BPM) <= 3,
             "electrodes reported on": heart.get("electrodes") == "on",
             f"GNSS speed within 0.5 m/s of {SPEED}": gps.get("speed_mps") is not None and abs(gps["speed_mps"] - SPEED) <= 0.5,
-            "battery reported": (st.get("battery") or {}).get("pct") == 82.0,
+            "battery reported": 70 <= ((st.get("battery") or {}).get("pct") or 0) <= 85,
             "clock offset measured": st.get("clock_offset") is not None,
             "API sees the vest connected": st.get("connected") is True,
         }

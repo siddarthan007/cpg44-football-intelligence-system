@@ -15,9 +15,9 @@ import cv2
 import numpy as np
 
 
-# --------------------------------------------------------------------------- #
+# #
 # Homography (normalised DLT, no OpenCV needed)
-# --------------------------------------------------------------------------- #
+# #
 def _normalise(pts: np.ndarray) -> Tuple[np.ndarray, np.ndarray]:
     """Hartley normalisation: translate to centroid, scale to mean dist √2."""
     c = pts.mean(axis=0)
@@ -207,9 +207,9 @@ class ViewTransformer:
         return out
 
 
-# --------------------------------------------------------------------------- #
+# #
 # Camera-motion compensation (optical flow; OpenCV lazy)
-# --------------------------------------------------------------------------- #
+# #
 class CameraMotionEstimator:
     """Estimate per-frame camera translation (px) via Lucas, Kanade optical flow
     on static regions (sidelines / stands), so player speeds aren't corrupted by

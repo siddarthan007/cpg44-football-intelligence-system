@@ -79,7 +79,7 @@ class MetricsEngine:
         self._last_exit = None
         self._last_restart_frame = -1e9
 
-    # ------------------------------------------------------------------ #
+    # #
     def update(self, frame_idx: int,
                players: Dict[int, Tuple[float, float]],
                teams: Dict[int, int],
@@ -247,7 +247,7 @@ class MetricsEngine:
             self._last_exit = None
         self._last_ball_in = (float(ball[0]), float(ball[1]))
 
-    # ------------------------------------------------------------------ #
+    # #
     @property
     def possessing_team(self) -> int:
         """Team (1/2) currently deemed in possession, 0 if none yet."""

@@ -14,8 +14,7 @@ video and writes ``analysis.json`` (schema ``cpg44.match_analysis/1``):
     -> coach decision cards (coach_engine), optionally fused with a vest log
 
 Everything that is inferred rather than observed carries a flag, and metric
-outputs exist only when the pitch is calibrated. See docs/TRACKING_BENCHMARK.md
-for how each component was chosen.
+outputs exist only when the pitch is calibrated.
 """
 
 from __future__ import annotations
@@ -42,10 +41,13 @@ from .fatigue import assess as assess_fatigue
 from .metrics import MetricsEngine
 from .reid_model import ReIDEncoder
 from .shots import XGModel
-from .team_assign import TeamAssigner
+from .team_assign import TeamAssigner, players_called_officials, split_sides
 from .tracker import Detector
 from .tracklet_link import TrackletLinker, tracklets_from_frames
-from .view import PitchHomographyTracker, ViewTransformer, apply_homography
+from .pitch import remember_camera_position
+from .ptz_camera import calibrate_clip, decompose
+from .video_file import usable
+from .view import ViewTransformer, apply_homography
 
 SCHEMA = "cpg44.match_analysis/1"
 REFEREE_TEAM = 3          # timeline code for match officials (drawn, never counted)
@@ -64,7 +66,7 @@ def _progress(i, n):
         print(f"[analyze] {i}/{n or '?'} frames", flush=True)
 
 
-STAGE1_VERSION = 1
+STAGE1_VERSION = 9
 
 
 def _stage1_cache_path(video, cfg, view, lens_k1, camera_mode, max_frames) -> Path:
@@ -89,7 +91,8 @@ def _load_stage1(path: Path):
         return None
     try:
         with open(path, "rb") as fh:
-            return pickle.load(fh)
+            frames, *rest = pickle.load(fh)
+        return ([_RawFrame(*f) for f in frames], *rest)
     except Exception:
         return None
 
@@ -99,8 +102,11 @@ def _save_stage1(path: Path, payload) -> None:
     try:
         path.parent.mkdir(parents=True, exist_ok=True)
         tmp = path.with_suffix(".tmp")
+        frames, *rest = payload
+        # plain tuples: a class saved by `python -m` cannot be read back by the app
+        frames = [(f.tracks, f.balls, f.H) for f in frames]
         with open(tmp, "wb") as fh:
-            pickle.dump(payload, fh, protocol=pickle.HIGHEST_PROTOCOL)
+            pickle.dump((frames, *rest), fh, protocol=pickle.HIGHEST_PROTOCOL)
         tmp.replace(path)
     except OSError:
         pass
@@ -119,6 +125,7 @@ def build_analysis(video: str, cfg: PipelineConfig, view: ViewTransformer, out_d
     t_start = time.time()
     out = Path(out_dir)
     out.mkdir(parents=True, exist_ok=True)
+    video = usable(video)
     cap = cv2.VideoCapture(video)
     if not cap.isOpened():
         raise FileNotFoundError(video)
@@ -135,8 +142,7 @@ def build_analysis(video: str, cfg: PipelineConfig, view: ViewTransformer, out_d
     tracker = IMMTracker(use_imm=False, **_tracker_params(reid.available))
     cam = CameraMotion()
     fixed = camera_mode == "fixed"
-    pitch = PitchHomographyTracker(view.H, (Hh, W), pitch_length=cfg.pitch.length,
-                                   pitch_width=cfg.pitch.width) if (view.is_metric and not fixed) else None
+    moving = view.is_metric and not fixed
     static_H = np.asarray(view.H, float).copy() if (view.is_metric and fixed) else None
     team = TeamAssigner()
     metric = view.is_metric
@@ -147,12 +153,12 @@ def build_analysis(video: str, cfg: PipelineConfig, view: ViewTransformer, out_d
     cache_file = _stage1_cache_path(video, cfg, view, lens_k1, camera_mode, max_frames)
     cached = _load_stage1(cache_file)
     if cached is not None:
-        (raw, emb_sum, emb_n, colours, roles, line_refinements, line_recoveries) = cached
+        (raw, emb_sum, emb_n, colours, roles, line_refinements, camera_report) = cached
         print(f"[analyze] reused detections and tracks from {cache_file.name}", flush=True)
     else:
         raw: List[_RawFrame] = []
-        last_good = None
-        line_refinements = line_recoveries = 0
+        line_refinements = 0
+        camera_report: dict = {}
         emb_sum: Dict[int, np.ndarray] = {}
         emb_n: Dict[int, int] = {}
         colours: Dict[int, List[np.ndarray]] = {}
@@ -169,22 +175,6 @@ def build_analysis(video: str, cfg: PipelineConfig, view: ViewTransformer, out_d
             warp = cam.update(frame, P.xyxy)
             emb = reid(frame, P.xyxy) if reid.available else appearance_embedding(frame, P.xyxy)
             res = tracker.update(P.xyxy, P.confidence, emb, warp)
-            if pitch is not None:
-                pitch.update(frame, P.xyxy)
-                if pitch.valid:
-                    if fi % 5 == 0:
-                        Hn, info = refine_lines(frame, pitch.H, cfg.pitch)
-                        if info.get("accepted"):
-                            pitch.H = Hn
-                            line_refinements += 1
-                    last_good = (pitch.H.copy(), fi)
-                elif last_good is not None and fi - last_good[1] <= 50:
-                    # Flow lost support (fast pan, blur): try to re-register from the
-                    # last good calibration against the painted lines.
-                    Hn, info = refine_lines(frame, last_good[0], cfg.pitch)
-                    if info.get("accepted") and info.get("inliers_after", 0) >= 0.4:
-                        pitch.H, pitch.valid = Hn, True
-                        line_recoveries += 1
             if static_H is not None and fi % 25 == 0:
                 # Fixed camera: the mapping should not move; accept only small,
                 # clearly better line fits (tripod knocks, wind, mast sway).
@@ -192,8 +182,7 @@ def build_analysis(video: str, cfg: PipelineConfig, view: ViewTransformer, out_d
                 if info.get("accepted"):
                     static_H = Hn
                     line_refinements += 1
-            H = static_H.copy() if static_H is not None else (
-                pitch.H.copy() if (pitch is not None and pitch.valid) else None)
+            H = static_H.copy() if static_H is not None else None
             # attribute per-track evidence from the matching detection box
             for tid, box, score in res:
                 k = int(np.argmin(np.abs(P.xyxy - box).sum(1))) if len(P) else -1
@@ -213,13 +202,29 @@ def build_analysis(video: str, cfg: PipelineConfig, view: ViewTransformer, out_d
             raw.append(_RawFrame([(t, b.copy(), s) for t, b, s in res], balls, H))
             fi += 1
             _progress(fi, total)
-        _save_stage1(cache_file, (raw, emb_sum, emb_n, colours, roles, line_refinements, line_recoveries))
+        if moving:
+            print("[analyze] fitting the camera to the pitch lines", flush=True)
+
+            def frames():
+                c = cv2.VideoCapture(video)
+                for _ in range(len(raw)):
+                    ok, frame = c.read()
+                    if not ok:
+                        break
+                    yield undistort_frame(frame, lens_k1)
+                c.release()
+
+            cal = calibrate_clip(frames, [np.asarray([b for _, b, _ in r.tracks]).reshape(-1, 4) for r in raw],
+                                 view.H, (W, Hh), cfg.pitch, fps, passes=3 if len(raw) <= 400 else 2)
+            raw = [_RawFrame(r.tracks, r.balls, H) for r, H in zip(raw, cal.H)]
+            camera_report = cal.report
+            line_refinements = cal.report["on_lines"]
+        _save_stage1(cache_file, (raw, emb_sum, emb_n, colours, roles, line_refinements, camera_report))
     cap.release()
     n = len(raw)
     print(f"[analyze] {n}/{n} frames; linking identities", flush=True)
-    h_smoothing = _smooth_homographies(raw, W, Hh, fps) if metric and not fixed else {}
 
-    # ---------------- identities ----------------
+    # identities ----------------
     per_frame = {f: [(t, b) for t, b, _ in r.tracks] for f, r in enumerate(raw)}
     embs = {tid: {0: emb_sum[tid] / max(emb_n[tid], 1)} for tid in emb_sum}
     tracklets = tracklets_from_frames(per_frame, emb=embs)
@@ -234,9 +239,20 @@ def build_analysis(video: str, cfg: PipelineConfig, view: ViewTransformer, out_d
         id_roles.setdefault(fid, []).extend(roles.get(tid, []))
         id_cols.setdefault(fid, []).extend(colours.get(tid, []))
     role_of = {fid: (int(np.bincount(r, minlength=4).argmax()) if r else PLAYER) for fid, r in id_roles.items()}
-    team_of, team_info = _assign_teams(id_cols, role_of, team)
+    # a match has few officials on the field: when the detector sees a whole group of
+    # them in most frames its role is not to be trusted and the kit decides
+    seen_refs = [sum(role_of.get(ident.get(t)) == REFEREE for t, _, _ in r.tracks) for r in raw]
+    roles_doubtful = bool(seen_refs) and float(np.median(seen_refs)) >= 4
+    if roles_doubtful:
+        role_of = {i: (PLAYER if r == REFEREE else r) for i, r in role_of.items()}
+    centres: list = []
+    team_of, team_info = split_sides(id_cols, role_of, team._seeds, centres)
+    for fid, side in players_called_officials(id_cols, role_of, centres, REFEREE).items():
+        role_of[fid], team_of[fid] = PLAYER, side
+        team_info["players_called_officials"] = team_info.get("players_called_officials", 0) + 1
+    team_info["roles_from_kit"] = roles_doubtful
 
-    # ---------------- positions + kinematics ----------------
+    # positions + kinematics ----------------
     # Offline, every foot point is projected first and judged against its own
     # neighbours in time (rolling median), instead of an online Kalman gate
     # that drops a player whenever a re-linked track or a calibration
@@ -272,6 +288,12 @@ def build_analysis(video: str, cfg: PipelineConfig, view: ViewTransformer, out_d
                 referees[f][int(fid)] = (float(p[0]), float(p[1]))
                 continue
             tracks.setdefault(int(fid), []).append((f, float(p[0]), float(p[1]), bool(is_interp)))
+    for fid in _not_playing(tracks, role_of, team_of, cfg.pitch):
+        rows = tracks.pop(fid)
+        role_of[fid], team_of[fid] = REFEREE, 0
+        funnel["officials"] = funnel.get("officials", 0) + len(rows)
+        for f, x, y, _ in rows:
+            referees[f][fid] = (x, y)
     for fid, rows in tracks.items():
         a = np.asarray([(r[0], r[1], r[2]) for r in rows], float)
         keep = _robust_track_mask(a[:, 0], a[:, 1:3], fps, cfg.max_speed_mps)
@@ -285,7 +307,7 @@ def build_analysis(video: str, cfg: PipelineConfig, view: ViewTransformer, out_d
     if metric:
         _keepers_by_side(pos, team_of, role_of, team_info, cfg.pitch.length)
 
-    # ---------------- ball ----------------
+    # ball ----------------
     path = select_ball_path({f: r.balls for f, r in enumerate(raw) if len(r.balls)}, n,
                             vmax_px=70.0 * W / 1920.0)
     ball_px = {p.frame: (p.x, p.y, p.interpolated, p.chain) for p in path}
@@ -348,15 +370,32 @@ def build_analysis(video: str, cfg: PipelineConfig, view: ViewTransformer, out_d
     dropped = 0
     if metric and ball_xyz:
         _despike_ground_ball(ball_xyz)
-        flights = _contact_flights(ball_xyz, fps)
+        cams: dict = {}
+
+        def off_picture(f, q):
+            if f not in ball_px or ball_px[f][2] or raw[f].H is None:
+                return None
+            if f not in cams:
+                cams[f] = decompose(raw[f].H, (W, Hh))
+            pose, C = cams[f]
+            # height is up; the camera model has z pointing into the ground when it looks from y beyond the pitch
+            up = -1.0 if C[2] < 0 else 1.0
+            y = pose.R @ (np.array([q[0], q[1], up * q[2]]) - C)
+            if y[2] <= 0.5:
+                return None
+            uv = pose.f * y[:2] / y[2] + np.array([W / 2, Hh / 2])
+            return float(np.hypot(uv[0] - ball_px[f][0], uv[1] - ball_px[f][1]) * 1920.0 / W)
+
+        flights = _contact_flights(ball_xyz, fps, off_picture=off_picture)
         for a_f, b_f in flights:
             ball3d_segments.append({"start": a_f, "end": b_f, "kind": "air", "rmse_px": 0.0,
                                     "launch_speed_mps": None, "peak_height_m": round(9.81 * ((b_f - a_f) / fps) ** 2 / 8, 2),
                                     "method": "contact-to-contact"})
         ball3d_segments.sort(key=lambda sg: sg["start"])
         dropped = _drop_impossible_ball(ball_xyz, fps)
+        dropped += _drop_lonely_ball(ball_xyz, pos, fps)
 
-    # ---------------- events ----------------
+    # events ----------------
     eng = MetricsEngine(fps=fps, metric=metric, possession_dist=2.0 if metric else 70.0,
                         max_speed_mps=cfg.max_speed_mps)
     eng.pitch_length, eng.pitch_width = cfg.pitch.length, cfg.pitch.width
@@ -385,10 +424,13 @@ def build_analysis(video: str, cfg: PipelineConfig, view: ViewTransformer, out_d
             footprints.append(_camera_footprint(raw[f].H, W, Hh, cfg) if metric else None)
 
     coach = CoachEngine(cfg.pitch.length, cfg.pitch.width)
+    coach.keepers = {i for i, r in role_of.items() if r == GOALKEEPER and team_of.get(i) in (1, 2)}
     coach.attack_dir = coach._infer_attack_dir(samples)
     decisions = _decisions(samples, sample_frames, velocity, coach.attack_dir, cfg)
     plan = _game_plan(samples, sample_frames, velocity, decisions, coach.attack_dir, cfg, team_names)
-    events = _events(eng, samples, ball_xyz, pos, team_of, fps, cfg, ball_px, n, coach.attack_dir)
+    ball_seen_at = {f for f, p in ball_px.items() if not p[2]}
+    ball_kmh = _ball_speed(ball_xyz, fps, observed=ball_seen_at)
+    events = _events(eng, samples, ball_xyz, pos, team_of, fps, cfg, ball_px, n, coach.attack_dir, coach.keepers)
     checks = _checks(linked, tracklets, ident, role_of, team_of, ball_px, fps, n)
     events += checks
 
@@ -432,8 +474,7 @@ def build_analysis(video: str, cfg: PipelineConfig, view: ViewTransformer, out_d
         "pins_rejected_uncertain": int(uncertain_pins),
         "position_funnel": funnel,
         "calibration_line_refinements": int(line_refinements),
-        "calibration_recoveries": int(line_recoveries),
-        "calibration_smoothing": h_smoothing,
+        "camera": camera_report,
         "ball_positions_withheld": int(dropped),
         "camera_mode": "fixed" if fixed else "panning",
         "lens_k1": float(lens_k1),
@@ -463,8 +504,9 @@ def build_analysis(video: str, cfg: PipelineConfig, view: ViewTransformer, out_d
         "vests": vest_links,
         "timeline": _timeline(samples, ball_px, fps, step, footprints, sample_frames, velocity, decisions),
         # every frame, so 3D draws the real path and arcs, not 5 Hz chords
-        "ball_track": [[round(f / fps, 3), round(x, 2), round(y, 2), round(z, 2), 0 if ball_px.get(f, (0, 0, True))[2] else 1]
+        "ball_track": [[round(f / fps, 3), round(x, 2), round(y, 2), round(z, 2), 0 if ball_px.get(f, (0, 0, True))[2] else 1, ball_kmh.get(f)]
                        for f, (x, y, z) in sorted(ball_xyz.items())],
+        "ball_speed": _ball_summary(ball_kmh, fps, ball_xyz, pos),
         "plan": plan,
         "load": load,
         "possession": _possession_summary(possession_trace, fps),
@@ -480,7 +522,6 @@ def build_analysis(video: str, cfg: PipelineConfig, view: ViewTransformer, out_d
     return analysis
 
 
-# ---------------------------------------------------------------------------
 def _tracker_params(reid: bool) -> dict:
     """Operating points selected on the 9 held-out validation clips."""
     if reid:
@@ -533,7 +574,7 @@ def _drop_impossible_ball(ball_xyz: Dict[int, Tuple[float, float, float]], fps: 
     return dropped
 
 def _contact_flights(ball_xyz: Dict[int, Tuple[float, float, float]], fps: float,
-                     roll_max: float = 30.0) -> List[Tuple[int, int]]:
+                     roll_max: float = 30.0, off_picture=None, off_max: float = 14.0) -> List[Tuple[int, int]]:
     """Rebuild balls that 'roll' faster than any ball can as flights.
 
     The pitch mapping places an airborne ball where its line of sight meets
@@ -544,7 +585,11 @@ def _contact_flights(ball_xyz: Dict[int, Tuple[float, float, float]], fps: float
     motion: horizontal position moves at constant speed and height follows
     z = g/2 (t - t0)(t1 - t), whose apex is g T^2 / 8 for a flight of T
     seconds. The unreliable positions in between are replaced; the ends are
-    kept as measured."""
+    kept as measured.
+
+    ``off_picture(frame, xyz)`` gives the distance in pixels between a position and
+    the ball in the picture. A flight that does not pass over the ball as seen is not
+    the flight, and the stretch is left without positions."""
     frames = sorted(ball_xyz)
     if len(frames) < 6:
         return []
@@ -581,62 +626,21 @@ def _contact_flights(ball_xyz: Dict[int, Tuple[float, float, float]], fps: float
             continue
         T = (landing - a_f) / fps
         p1 = np.asarray(ball_xyz[landing][:2])
+        path = {}
         for g in range(a_f, landing + 1):
             u = (g - a_f) / fps
             xy = p0 + (p1 - p0) * (u / T)
-            ball_xyz[g] = (float(xy[0]), float(xy[1]), float(0.5 * 9.81 * u * (T - u)))
-        out.append((a_f, landing))
+            path[g] = (float(xy[0]), float(xy[1]), float(0.5 * 9.81 * u * (T - u)))
         used = landing
-    return out
-
-def _smooth_homographies(raw, W: int, Hh: int, fps: float) -> dict:
-    """Remove snap jumps from the per-frame pitch mapping of a moving camera.
-
-    Line snapping corrects drift, but each correction can move points near the
-    far goal by metres in one frame (measured: 4 to 9 m on SNMOT-074), which
-    shakes every player and the ball. A camera pans smoothly, so a grid of
-    image points is followed through each frame's mapping onto the pitch,
-    each point's path gets a Hampel filter (spikes) and a Savitzky-Golay
-    filter (1 s, quadratic: keeps real pans), and every frame's homography is
-    refitted to the smoothed points.
-    """
-    from scipy.signal import savgol_filter
-    idx = [f for f, r in enumerate(raw) if r.H is not None]
-    if len(idx) < 15:
-        return {}
-    gx, gy = np.meshgrid(np.linspace(0.08, 0.92, 7) * W, np.linspace(0.35, 0.95, 5) * Hh)
-    img = np.column_stack((gx.ravel(), gy.ravel())).astype(np.float64)
-    P = np.full((len(raw), len(img), 2), np.nan)
-    for f in idx:
-        q = apply_homography(raw[f].H, img)
-        if np.isfinite(q).all() and np.abs(q).max() < 1e4:
-            P[f] = q
-    valid = np.isfinite(P[:, 0, 0])
-    k = max(3, int(round(fps * 0.24)))
-    S = P.copy()
-    for j in range(len(img)):
-        for c in (0, 1):
-            x = P[:, j, c]
-            ok = np.isfinite(x)
-            if ok.sum() < 15:
+        if off_picture is not None:
+            miss = [m for m in (off_picture(g, q) for g, q in path.items()) if m is not None]
+            if len(miss) < 4 or np.median(miss) > off_max:
+                for g in range(a_f + 1, landing):
+                    ball_xyz.pop(g, None)
                 continue
-            xi = np.interp(np.arange(len(x)), np.nonzero(ok)[0], x[ok])
-            med = np.array([np.median(xi[max(0, i - k):i + k + 1]) for i in range(len(xi))])
-            mad = np.array([np.median(np.abs(xi[max(0, i - k):i + k + 1] - med[i])) for i in range(len(xi))])
-            spike = np.abs(xi - med) > 3 * 1.4826 * mad + 0.3
-            xi[spike] = med[spike]
-            win = min(len(xi) - (1 - len(xi) % 2), max(5, int(fps) | 1))
-            S[:, j, c] = np.where(ok, savgol_filter(xi, win, 2) if win >= 5 else xi, np.nan)
-    moved = []
-    for f in idx:
-        if not valid[f]:
-            continue
-        Hs, _ = cv2.findHomography(img, S[f], 0)
-        if Hs is not None and np.isfinite(Hs).all():
-            moved.append(float(np.median(np.hypot(*(S[f] - P[f]).T))))
-            raw[f] = _RawFrame(raw[f].tracks, raw[f].balls, Hs)
-    return {"frames": len(moved), "median_correction_m": round(float(np.median(moved)), 3) if moved else 0.0,
-            "p95_correction_m": round(float(np.percentile(moved, 95)), 3) if moved else 0.0}
+        ball_xyz.update(path)
+        out.append((a_f, landing))
+    return out
 
 def _robust_track_mask(frames: np.ndarray, xy: np.ndarray, fps: float, vmax: float,
                        half_window: int = 6) -> np.ndarray:
@@ -794,7 +798,7 @@ def _read_numbers(video, boxes_out, n, lens_k1, device, every: int = 3, max_crop
 def _link_vests(paths, pos, velocity, fps, video_start_unix, video):
     """Find the wearer of each vest log and put its pulse on the match clock."""
     from .sensors import vest_log
-    from .sensors.association import associate, imu_envelope, track_envelope
+    from .sensors.association import associate, imu_envelope, speed_envelope, track_envelope
     start = video_start_unix if video_start_unix is not None else _video_start_unix(video)
     # a clock we set ourselves (live capture) is good to a second; container
     # metadata from a phone only to a few seconds
@@ -810,10 +814,11 @@ def _link_vests(paths, pos, velocity, fps, video_start_unix, video):
     for k, path in enumerate(paths):
         log = vest_log.load(path)
         vid = int(log.player_id or k + 1)
-        if start is None or not len(log.imu_t):
+        if start is None or len(log.imu_t) < 1000 and len(log.gps_t) < 50:
             links.append({"vest": vid, "track": None, "confident": False, "reason": "no recording start time; pass --video-start"})
             continue
-        m = associate({vid: imu_envelope(log.imu_t - start, log.accel)}, tracks, max_lag_s=max_lag)[vid]
+        moved = imu_envelope(log.imu_t - start, log.accel) if len(log.imu_t) >= 1000 else speed_envelope(log.gps_t - start, log.gps_speed)
+        m = associate({vid: moved}, tracks, max_lag_s=max_lag)[vid]
         links.append({"vest": vid, "track": m.track, "score": m.score, "margin": m.margin, "lag_s": m.lag_s,
                       "overlap_s": m.overlap_s, "confident": m.confident, "candidates": m.candidates,
                       "calibration": log.calibration})
@@ -844,6 +849,36 @@ def _fatigue_cards(load: dict, team_names) -> List[dict]:
             "priority": 0.5 + 0.4 * s["score"]})
     return cards
 
+def _not_playing(tracks, role_of, team_of, pitch) -> List[int]:
+    """Identities that are on screen but not playing: coaches and assistant
+    referees beyond the touchline, and the referee.
+
+    Away from the lines a person in neither kit is an official unless he stays
+    in front of a goal, where he is a goalkeeper. Detector roles alone are not
+    enough: a referee in red was called a player in every frame of a night match.
+    """
+    out = []
+    L, W = pitch.length, pitch.width
+    for fid, rows in tracks.items():
+        a = np.asarray([(r[1], r[2]) for r in rows], float)
+        if len(a) < 5:
+            continue
+        outside = (a[:, 0] < -0.3) | (a[:, 0] > L + 0.3) | (a[:, 1] < -0.3) | (a[:, 1] > W + 0.3)
+        if outside.mean() > 0.6:
+            out.append(fid)
+            continue
+        if team_of.get(fid) == 0 and role_of.get(fid) == PLAYER:
+            goal_x = 0.0 if np.median(a[:, 0]) < L / 2 else L
+            in_box = (np.abs(a[:, 0] - goal_x) < pitch.penalty_box_length + 2.0) & (np.abs(a[:, 1] - W / 2) < 22.0)
+            spread = np.hypot(*(np.percentile(a, 95, axis=0) - np.percentile(a, 5, axis=0)))
+            near_goal = in_box.mean() > 0.8 and spread < 14.0        # a referee passes through, a keeper stays
+            if near_goal:
+                role_of[fid] = GOALKEEPER
+            elif len(a) >= 25:
+                out.append(fid)
+    return out
+
+
 def _keepers_by_side(pos, team_of, role_of, team_info, length):
     """Give each goalkeeper the side that defends his goal.
 
@@ -859,6 +894,7 @@ def _keepers_by_side(pos, team_of, role_of, team_info, length):
             if role_of.get(i) == GOALKEEPER and not team_of.get(i):
                 kx.setdefault(i, []).append(x)
     done = 0
+    found: Dict[int, Tuple[bool, int, int]] = {}        # keeper -> (left goal, frames for side 1, frames for side 2)
     for i, xs in kx.items():
         if len(xs) < 10:
             continue
@@ -877,129 +913,139 @@ def _keepers_by_side(pos, team_of, role_of, team_info, length):
                     deep[t] = min(deep.get(t, 1e9), abs(x - goal))
             if len(deep) == 2 and abs(deep[1] - deep[2]) > 0.5:
                 votes[min(deep, key=deep.get)] += 1
-        total = votes[1] + votes[2]
-        if total >= 10 and max(votes.values()) >= 0.7 * total:
-            team_of[i] = max(votes, key=votes.get)
+        if votes[1] + votes[2] >= 10:
+            found[i] = (goal == 0.0, votes[1], votes[2])
+    # the two goals belong to different sides: all keepers decide together
+    first_left = sum((a - b) if left else (b - a) for left, a, b in found.values())
+    total = sum(a + b for _, a, b in found.values())
+    if total and abs(first_left) >= 0.3 * total:
+        for i, (left, _, _) in found.items():
+            team_of[i] = 1 if left == (first_left > 0) else 2
             done += 1
     if done:
         team_info["keepers_by_side"] = done
 
-def _assign_teams(id_cols, role_of, team: TeamAssigner):
-    """Cluster identities (not frames) by median kit colour; abstain on outliers.
 
-    Features are CIELAB with lightness down-weighted by half: chroma separates
-    most kit pairs, but dark-vs-white kits differ mainly in lightness, which a
-    chroma-only model misses. A trimmed 2-means drops referees, keepers and
-    occlusion blends (far from both centres) before the final fit, so a bright
-    third kit cannot capture a cluster. Calibrated kit seeds from the review
-    desk, when present, decide which cluster is side 1.
+def _ball_speed(ball_xyz: Dict[int, Tuple[float, float, float]], fps: float, vmax: float = 45.0,
+                observed=None) -> Dict[int, float]:
+    """Ball speed in km/h per frame, from a local quadratic fit of its 3D path.
+
+    The path is split where frames are missing or where it jumps faster than a ball
+    can fly; a fit across such a break would invent a speed. Pieces shorter than
+    0.28 s give none.
     """
-    ids = [i for i, c in id_cols.items() if len(c) >= 3 and role_of.get(i) == PLAYER]
-    if len(ids) < 4:
-        return {}, {"method": "insufficient", "assigned": 0}
-    med = np.asarray([np.median(np.asarray(id_cols[i]), axis=0) for i in ids], float)
-    feat = np.column_stack((0.5 * med[:, 0], med[:, 1], med[:, 2]))
-    weight = np.asarray([len(id_cols[i]) for i in ids], float)
-
-    # Trimmed 2-means (Cuesta-Albertos, Gordaliza & Matrán 1997): every pair
-    # of identities seeds a run, the 20% of identities farthest from their
-    # centre are ignored when re-estimating, and the lowest trimmed inertia wins.
-    # Referees and keepers therefore cannot capture one of the two clusters.
-    n = len(ids)
-    pairs = [(i, j) for i in range(n) for j in range(i + 1, n)]
-    rng = np.random.default_rng(0)
-    if len(pairs) > 300:
-        pairs = [pairs[k] for k in rng.choice(len(pairs), 300, replace=False)]
-    best = None
-    for i, j in pairs:
-        C = feat[[i, j]].copy()
-        for _ in range(15):
-            dd = np.sqrt(((feat[:, None] - C[None]) ** 2).sum(2))
-            near = dd.min(1)
-            kept = near <= np.quantile(near, 0.8)
-            lab = dd.argmin(1)
-            newC = np.stack([np.average(feat[kept & (lab == k)], axis=0, weights=weight[kept & (lab == k)])
-                             if (kept & (lab == k)).any() else C[k] for k in range(2)])
-            if np.allclose(newC, C):
-                break
-            C = newC
-        dd = np.sqrt(((feat[:, None] - C[None]) ** 2).sum(2))
-        near = dd.min(1)
-        kept = near <= np.quantile(near, 0.8)
-        cost = float((weight[kept] * near[kept] ** 2).sum())
-        balanced = min((dd.argmin(1)[kept] == 0).sum(), (dd.argmin(1)[kept] == 1).sum()) >= 2
-        if balanced and (best is None or cost < best[0]):
-            best = (cost, C)
-    if best is None:
-        return {}, {"method": "insufficient", "assigned": 0}
-    C = best[1]
-    d = np.sqrt(((feat[:, None] - C[None]) ** 2).sum(2))
-    near = d.min(1)
-    core = near <= np.quantile(near, 0.8)
-    spread = np.median(near[core]) + 1e-6
-    keep = near <= 3.0 * spread + 6
-    lab = d.argmin(1)
-    if team._seeds is not None:
-        s1 = np.r_[0.5 * team._seeds[1][0], team._seeds[1][1:]]
-        s2 = np.r_[0.5 * team._seeds[2][0], team._seeds[2][1:]]
-        if np.linalg.norm(C[0] - s2) + np.linalg.norm(C[1] - s1) < np.linalg.norm(C[0] - s1) + np.linalg.norm(C[1] - s2):
-            lab = 1 - lab
-            C = C[::-1]
-    margin = np.abs(d[:, 0] - d[:, 1])
-    out = {}
-    for k, i in enumerate(ids):
-        out[i] = 0 if (not keep[k] or margin[k] < 3.0) else int(lab[k]) + 1
-    sep = float(np.linalg.norm(C[0] - C[1]))
-    return out, {"method": "identity-level trimmed 2-means on CIELAB (L/2, a, b)",
-                 "assigned": int(sum(v > 0 for v in out.values())),
-                 "abstained": int(sum(v == 0 for v in out.values())), "kit_separation": round(sep, 1)}
+    from scipy.signal import savgol_filter
+    win = max(5, int(round(0.28 * fps)) | 1)
+    frames = sorted(ball_xyz)
+    runs: List[List[int]] = []
+    for f in frames:
+        if runs and f - runs[-1][-1] <= 2:
+            a, b = np.asarray(ball_xyz[runs[-1][-1]]), np.asarray(ball_xyz[f])
+            if np.linalg.norm(b - a) * fps / (f - runs[-1][-1]) <= vmax:
+                runs[-1].append(f)
+                continue
+        runs.append([f])
+    out: Dict[int, float] = {}
+    for r in runs:
+        full = np.arange(r[0], r[-1] + 1)
+        if len(full) < win:
+            continue
+        xyz = np.column_stack([np.interp(full, r, [ball_xyz[f][k] for f in r]) for k in range(3)])
+        v = savgol_filter(xyz, win, 2, deriv=1, delta=1.0 / fps, axis=0)
+        sp = np.linalg.norm(v, axis=1)
+        seen = np.array([observed is None or f in observed for f in full], float)
+        share = np.convolve(seen, np.ones(win) / win, mode="same")
+        for f, q, sh in zip(full, sp, share):
+            if q <= vmax and sh >= 0.6:
+                out[int(f)] = round(float(q) * 3.6, 1)
+    return out
 
 
-def _assign_teams_embedding(id_vec: Dict[int, np.ndarray], id_n: Dict[int, int], role_of,
-                            min_obs: int = 10):
-    """Split identities into two sides using their mean ReID embedding.
+def _drop_lonely_ball(ball_xyz, pos, fps: float, reach: float = 4.0) -> int:
+    """Remove stretches of ball path that no player is ever near.
 
-    Within one match the dominant direction of appearance variation between
-    outfield players is the kit, so a weighted 2-means on L2-normalised
-    identity embeddings separates the sides; identities far from both centres
-    (referees, keepers in a third kit) abstain.
+    A ball moves because somebody played it. A stretch of half a second or more
+    that neither starts, passes nor ends within reach of a player on the pitch is
+    a mark on the grass, a spare ball or a flag.
     """
-    ids = [i for i, v in id_vec.items() if id_n.get(i, 0) >= min_obs and role_of.get(i) == PLAYER
-           and np.isfinite(v).all() and np.linalg.norm(v) > 0]
-    if len(ids) < 4:
-        return {}, {"method": "insufficient", "assigned": 0}
-    X = np.stack([id_vec[i] / np.linalg.norm(id_vec[i]) for i in ids])
-    w = np.asarray([id_n[i] for i in ids], float)
-    # deterministic farthest-pair initialisation, weighted Lloyd iterations
-    mean = np.average(X, axis=0, weights=w)
-    a = X[np.argmax(((X - mean) ** 2).sum(1))]
-    b = X[np.argmax(((X - a) ** 2).sum(1))]
-    C = np.stack([a, b])
-    for _ in range(20):
-        lab = np.argmax(X @ C.T, axis=1)
-        newC = np.stack([np.average(X[lab == k], axis=0, weights=w[lab == k]) if (lab == k).any() else C[k]
-                         for k in range(2)])
-        newC /= np.linalg.norm(newC, axis=1, keepdims=True)
-        if np.allclose(newC, C, atol=1e-6):
-            break
-        C = newC
-    sim = X @ C.T
-    lab = np.argmax(sim, axis=1)
-    best = sim[np.arange(len(ids)), lab]
-    margin = np.abs(sim[:, 0] - sim[:, 1])
-    cut = np.median(best) - 2.5 * (np.median(np.abs(best - np.median(best))) + 1e-3)
-    out = {}
-    for k, i in enumerate(ids):
-        out[i] = 0 if (best[k] < cut or margin[k] < 0.02) else int(lab[k]) + 1
-    return out, {"method": "identity-level ReID embedding clustering", "assigned": int(sum(v > 0 for v in out.values())),
-                 "abstained": int(sum(v == 0 for v in out.values())),
-                 "kit_separation": round(float(1 - C[0] @ C[1]), 3)}
+    frames = sorted(ball_xyz)
+    runs: List[List[int]] = []
+    for f in frames:
+        if runs and f - runs[-1][-1] <= 3 and np.hypot(ball_xyz[f][0] - ball_xyz[runs[-1][-1]][0],
+                                                       ball_xyz[f][1] - ball_xyz[runs[-1][-1]][1]) < 3.0:
+            runs[-1].append(f)
+        else:
+            runs.append([f])
+    gone = 0
+    for r in runs:
+        if len(r) < 0.3 * fps:
+            continue
+        near = min((np.hypot(x - ball_xyz[f][0], y - ball_xyz[f][1]) for f in r for x, y, *_ in pos.get(f, {}).values()), default=np.inf)
+        if near > reach:
+            for f in r:
+                ball_xyz.pop(f, None)
+            gone += len(r)
+    return gone
 
 
-def _events(eng, samples, ball_xyz, pos, team_of, fps, cfg, ball_px, n, attack_dir):
+def _ball_summary(ball_kmh: Dict[int, float], fps: float, ball_xyz=None, pos=None) -> dict:
+    """Fastest moment held for a tenth of a second, and the usual speed of a moving ball.
+
+    With the players' positions given, the fastest moment must follow a kick: the ball
+    was within reach of somebody in the 0.8 s before, on an unbroken path."""
+    if not ball_kmh:
+        return {"top_kmh": None, "top_t": None, "moving_kmh": None, "seen_s": 0.0}
+    k = max(2, int(round(0.1 * fps)))
+    f = np.array(sorted(ball_kmh))
+    v = np.array([ball_kmh[i] for i in f])
+    held = np.array([v[i:i + k].min() if i + k <= len(v) and f[i + k - 1] - f[i] == k - 1 else -1 for i in range(len(v))])
+    moving = v[v > 10.0]
+    def kicked(i):
+        if ball_xyz is None or pos is None:
+            return True
+        for g in range(f[i], max(f[0], f[i] - int(0.8 * fps)) - 1, -1):
+            if g not in ball_kmh or g not in ball_xyz:
+                return False
+            if any(np.hypot(x - ball_xyz[g][0], y - ball_xyz[g][1]) <= 2.5 for x, y, *_ in pos.get(int(g), {}).values()):
+                return True
+        return False
+
+    j = next((int(i) for i in np.argsort(-held) if held[i] <= 0 or kicked(i)), int(held.argmax()))
+    return {"top_kmh": round(float(held[j]), 0) if held[j] > 0 else None, "top_t": round(float(f[j] / fps), 2) if held[j] > 0 else None,
+            "moving_kmh": round(float(np.median(moving)), 0) if len(moving) else None, "seen_s": round(len(v) / fps, 1)}
+
+
+def _shot_outcome(ball_xyz, a: int, goal_x: float, pitch, fps: float, n: int) -> Optional[str]:
+    """Where the ball went in the two seconds after the strike, when it was seen:
+    "in" the goal mouth, "stopped" before the line, or nothing when it is not clear."""
+    half, cy = pitch.goal_width / 2 + 0.15, pitch.width / 2
+    seen = [(f, ball_xyz[f]) for f in range(a, min(n, a + int(2 * fps))) if f in ball_xyz]
+    for (f0, p), (f1, q) in zip(seen[:-1], seen[1:]):
+        if f1 - f0 > 3 or (p[0] - goal_x) * (q[0] - goal_x) > 0 or p[0] == q[0]:
+            continue
+        w = (goal_x - p[0]) / (q[0] - p[0])
+        y, z = p[1] + w * (q[1] - p[1]), p[2] + w * (q[2] - p[2])
+        # only said when the line is crossed well inside the frame; a miss and a goal
+        # near a post cannot be told apart from one camera
+        return "in" if abs(y - cy) <= half - 0.3 and z <= 2.2 else None
+    if seen and abs(seen[-1][1][0] - goal_x) > 1.0 and len(seen) > 0.8 * 2 * fps:
+        return "stopped"
+    return None
+
+
+def _events(eng, samples, ball_xyz, pos, team_of, fps, cfg, ball_px, n, attack_dir, keepers=()):
     ev = []
+    ball_kmh = _ball_speed(ball_xyz, fps, observed={f for f, p in ball_px.items() if not p[2]})
+    released = []                                  # (frame, side, distance of the end from the goal line)
     for k, p in enumerate(eng.passes):
+        back = [f for f in range(max(0, p.frame - int(4 * fps)), p.frame) if f in ball_xyz]
+        f0 = min(back, key=lambda f: np.hypot(ball_xyz[f][0] - p.start[0], ball_xyz[f][1] - p.start[1])) if back else None
+        fast = [ball_kmh[f] for f in range(f0, p.frame + 1) if f in ball_kmh] if f0 is not None else []
+        length = float(np.hypot(p.end[0] - p.start[0], p.end[1] - p.start[1]))
+        if f0 is not None:
+            released.append((f0, int(p.team), min(p.end[0], cfg.pitch.length - p.end[0]), p.frame))
         ev.append({"id": f"pass-{k}", "type": "pass", "t": round(p.frame / fps, 2), "frame": int(p.frame),
+                   "distance_m": round(length, 1), "speed_kmh": round(float(np.percentile(fast, 80)), 0) if len(fast) >= 4 else None,
                    "team": int(p.team), "players": [int(p.from_id), int(p.to_id)],
                    "x": float(p.end[0]), "y": float(p.end[1]), "from": [float(p.start[0]), float(p.start[1])],
                    "status": "observed", "confidence": "medium"})
@@ -1040,6 +1086,8 @@ def _events(eng, samples, ball_xyz, pos, team_of, fps, cfg, ball_px, n, attack_d
         if not near or min(near.values()) > 2.5:
             continue
         kicker = min(near, key=near.get)
+        if kicker in keepers:
+            continue                                   # a goalkeeper's kick is a clearance
         # direction from the net movement over five frames, not one noisy step
         v = (np.asarray(ahead[-1]) - p0) * fps / (len(ahead) - 1)
         for goal_x in (0.0, cfg.pitch.length):
@@ -1056,13 +1104,19 @@ def _events(eng, samples, ball_xyz, pos, team_of, fps, cfg, ball_px, n, attack_d
                 continue
             seg = [ball_xyz[f] for f in range(a, min(a + 15, n)) if f in ball_xyz]
             sp = [np.linalg.norm(np.asarray(seg[i + 1]) - np.asarray(seg[i])) * fps for i in range(len(seg) - 1)]
+            # a ball that a team-mate then plays well short of the goal was a pass
+            if any(f0 - 0.4 * fps <= a <= f1 and far > 8.0 for f0, _, far, f1 in released) or (abs(dx) > 18 and speed < 15.0):
+                break
             toward = 1 if goal_x > 0 else -1
             shooter_team = 1 if attack_dir.get(1, 1) == toward else 2
             defenders = [(x, y) for i, (x, y, _, _) in pos.get(a, {}).items() if team_of.get(i) not in (0, shooter_team)]
             m = shot_metrics(np.asarray(seg), np.r_[np.nan, sp], goal_x, cfg.pitch.width, np.asarray(defenders) if defenders else None)
+            first = [ball_kmh[f] for f in range(a, min(a + max(4, int(0.4 * fps)), n)) if f in ball_kmh]
+            m["shot_speed_kmh"] = round(max(first), 0) if first else None
+            m["outcome"] = _shot_outcome(ball_xyz, a, goal_x, cfg.pitch, fps, n)
             seen = np.mean([f in ball_px and not ball_px[f][2] for f in range(max(0, a - 10), min(n, a + 10))])
             ev.append({"id": f"shot-{len(ev)}", "type": "shot", "t": round(a / fps, 2), "frame": int(a),
-                       "team": shooter_team, "players": [], "x": float(p0[0]), "y": float(p0[1]),
+                       "team": shooter_team, "players": [int(kicker)], "x": float(p0[0]), "y": float(p0[1]),
                        "xg": round(xg.xg(p0[0], p0[1], goal_x, cfg.pitch.width, cfg.pitch.goal_width), 3), "breakdown": m,
                        "status": "observed" if seen >= 0.7 else "check",
                        "confidence": "medium" if seen >= 0.7 else "low",
@@ -1275,7 +1329,7 @@ def _game_plan(samples, sample_frames, velocity, decisions, attack_dir, cfg, tea
             if own_half[j] >= 0.55:
                 side = ["far-side", "central", "near-side"][j]
                 plan["cards"].append({"id": f"plan-space-{team}", "kind": "tactical", "team": team,
-                    "title": f"{names} concede space in the {side} defensive third",
+                    "title": f"{names}: space left open in the {side} defensive third",
                     "finding": f"When defending, the opponent controls {own_half[j]:.0%} of the {side} channel in front of goal.",
                     "action": "Narrow the back line on that side or drop a midfielder into it when possession is lost.",
                     "confidence": "medium" if cnt >= 30 else "low",
@@ -1501,6 +1555,9 @@ def main(argv=None) -> int:
     analysis = build_analysis(a.video, cfg, view, a.out, a.max_frames, not a.no_render, a.name, None, names,
                               lens_k1=lens_k1, camera_mode=camera_mode, vest_logs=a.vest or None,
                               video_start_unix=a.video_start)
+    cam = analysis["quality"].get("camera") or {}
+    if a.calibration and cam.get("camera_position_m") and cam.get("on_lines", 0) >= 0.8 * max(1, cam.get("frames", 1)):
+        remember_camera_position(a.calibration, cam["camera_position_m"])
     write_legacy_stats(analysis, Path(a.out) / "stats.json")
     return 0
 

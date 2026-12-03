@@ -118,7 +118,7 @@ class PhoneCamera:
                 self.release()
                 raise RuntimeError(self.error or "the phone did not start sending within the timeout; open the QR link and press Start")
 
-    # ------------------------------------------------------------- capture API
+    # capture API
     def isOpened(self) -> bool:
         return self._running
 
@@ -163,7 +163,7 @@ class PhoneCamera:
                 "width": int(f.shape[1]) if f is not None else None, "height": int(f.shape[0]) if f is not None else None,
                 "age_s": age, "ended": self.ended, "error": self.error, "phone_stats": self.phone_stats}
 
-    # ---------------------------------------------------------------- internals
+    # internals
     def latency_s(self) -> float:
         """Capture-to-arrival estimate: half the measured round trip (network),
         plus about 50 ms for the phone's encoder and our decoder. The relay
