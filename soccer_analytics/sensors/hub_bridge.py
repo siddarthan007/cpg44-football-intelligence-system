@@ -94,11 +94,12 @@ def snapshot_to_sample(state: Dict[str, Any], player_id: int) -> Optional[Sensor
     gps_ll = None
     hdop = gps.get("hdop")
     gps_quality_ok = hdop is None or float(hdop) <= 5.0
-    if gps.get("fix") and gps_quality_ok and gps.get("lat") is not None and gps.get("lon") is not None:
+    if gps.get("fix") and gps.get("trusted", True) and gps_quality_ok and gps.get("lat") is not None and gps.get("lon") is not None:
         gps_ll = (float(gps["lat"]), float(gps["lon"]))
 
     kinematics = state.get("kinematics") or {}
-    speed_val = (state.get("gps") or {}).get("speed_mps") if (state.get("gps") or {}).get("fix") else kinematics.get("speed_mps")
+    believable = gps.get("fix") and gps.get("trusted", True)
+    speed_val = gps.get("speed_mps") if believable else kinematics.get("speed_mps")
     if speed_val is None:
         speed_val = 0.0
 

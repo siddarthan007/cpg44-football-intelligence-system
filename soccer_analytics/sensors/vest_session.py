@@ -44,7 +44,8 @@ class VestSession:
         # position and speed
         self.trail: Deque[Tuple[float, float, float, float, Optional[float]]] = deque(maxlen=10_800)
         self.zone_m, self.zone_s = [0.0] * 5, [0.0] * 5
-        self.distance = self.top = self.energy_jkg = self.moving_s = self.gps_s = self.weak_s = 0.0
+        self.distance = self.top = self.energy_jkg = self.moving_s = self.gps_s = self.weak_s = self.lost_s = 0.0
+        self._lost_t = float("inf")
         self.max_acc = self.max_dec = 0.0
         self.acc_bands, self.dec_bands = [0, 0, 0], [0, 0, 0]
         self.sprints = 0
@@ -97,10 +98,19 @@ class VestSession:
         return self.bins[k]
 
     # ------------------------------------------------------------------- GPS
-    def add_gps(self, t: float, speed: float, lat: Optional[float] = None, lon: Optional[float] = None, weak: bool = False) -> None:
+    def add_gps(self, t: float, speed: float, lat: Optional[float] = None, lon: Optional[float] = None, weak: bool = False, trusted: bool = True) -> None:
         b = self._bin(t)
         if b is None:
             return
+        if not trusted:
+            # movement that cannot be believed is left out, not counted as standing
+            self.lost_s += min(self.MAX_GAP_S, max(0.0, t - self._lost_t))
+            self._lost_t = t
+            self._close_effort()
+            self._gps.clear()
+            self._sprint_from, self.power = None, None
+            return
+        self._lost_t = t
         speed = min(max(speed, 0.0), 11.5)
         prev = self._gps[-1] if self._gps else None
         self._gps.append((t, speed))
@@ -137,7 +147,7 @@ class VestSession:
                 self.sprints, self._sprint_counted = self.sprints + 1, True
         else:
             self._sprint_from = None
-        if lat is not None and lon is not None and t - self._trail_t >= 1.0:
+        if lat is not None and lon is not None and t - self._trail_t >= 1.0 and not (weak and speed < self.WEAK_FLOOR):
             self._trail_t = t
             self.trail.append((round(t - self.t0, 1), round(lat, 7), round(lon, 7), round(speed, 2), self.hr))
 
@@ -285,6 +295,7 @@ class VestSession:
             "duration_s": round((self.t_last - self.t0) if self.t0 is not None else 0.0, 1),
             "body_load": round(self.load, 2), "impacts": list(self.impacts), "peak_g": round(self.peak_g, 1),
             "jumps": len(self.jumps), "best_jump_m": max(self.jumps) if self.jumps else None, "steps": self.steps,
+            "gps_lost_s": round(self.lost_s, 1),
             "hr_avg": round(self._hr_sum / self._hr_n) if self._hr_n else None, "hr_max": round(self.hr_max) if self.hr_max else None,
         }
         out.update({

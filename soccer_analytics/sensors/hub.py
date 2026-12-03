@@ -40,7 +40,7 @@ from websockets.asyncio.client import connect
 from soccer_analytics.sensors.ecg import ECGProcessor
 from soccer_analytics.sensors.wearer import WearerFile, hr_max as wearer_hr_max
 from soccer_analytics.sensors.vest_session import VestSession
-from soccer_analytics.sensors.calibration import AccelAutoCal, BatteryGauge, BodyLoad, GpsKalman, GyroBias, ImuFault
+from soccer_analytics.sensors.calibration import AccelAutoCal, BatteryGauge, BodyLoad, GpsKalman, GpsTrust, GyroBias, ImuFault
 
 G = 9.80665
 HR_STABLE_SECONDS = 12.0       # the steadier heart-rate figure: median of valid ECG estimates
@@ -379,6 +379,7 @@ class TelemetryEngine:
         self.imu_fault = ImuFault()
         self._imu_wait = deque()
         self.gps_kf = GpsKalman()
+        self.gps_trust = GpsTrust()
         self.session = VestSession()
         self.session_meta = {"id": None, "name": None, "started_unix": None}
         self.battery = BatteryGauge(None if not calibration_path else str(Path(calibration_path).with_name(Path(calibration_path).name.replace("imu_calibration", "battery"))))
@@ -754,20 +755,26 @@ class TelemetryEngine:
             return
         self._gps_seen = (now_ns, same)
 
-        kf = None
+        kf, trusted = None, False
         if fix and p.get("lat") is not None and p.get("lon") is not None:
-            kf = self.gps_kf.update(now_ns / 1e9, float(p["lat"]), float(p["lon"]),
-                                    None if speed is None else float(speed),
-                                    None if course is None else float(course),
-                                    None if p.get("hdop") is None else float(p["hdop"]), p.get("sat"))
-        if kf is not None and self._imu_fresh(now_ns) and self.state["imu"].get("stationary") and kf["speed_mps"] < 1.0:
+            num = lambda k: None if p.get(k) is None else float(p[k])
+            lat, lon, was = float(p["lat"]), float(p["lon"]), self.gps_trust.ok
+            trusted = self.gps_trust.add(now_ns / 1e9, lat, lon, num("speed_mps"), num("course_deg"), num("hdop"), p.get("sat"), num("alt_m"))
+            if trusted and not was:
+                self.gps_kf.x = None                       # start from here, not from where it wandered to
+            kf = self.gps_kf.update(now_ns / 1e9, lat, lon, num("speed_mps"), num("course_deg"), num("hdop"), p.get("sat"), trusted)
+        still = self._imu_fresh(now_ns) and bool(self.state["imu"].get("stationary"))
+        if kf is not None and still and kf["speed_mps"] < 1.0:
             kf = self.gps_kf.hold()                    # the motion sensor says still: GPS wander is not walking
         weak = kf is not None and self._gps_weak(p)
+        out["trusted"] = trusted
         if kf is not None:
             self.distance_total_m = kf["distance_m"]
             out["filtered"], out["weak"] = kf, weak
             lat, lon = self.gps_kf.latlon()
-            self.session.add_gps(now_ns / 1e9, float(kf["speed_mps"]), lat, lon, weak)
+            self.session.add_gps(now_ns / 1e9, float(kf["speed_mps"]), lat, lon, weak, trusted)
+        if not trusted and speed is not None:
+            speed, course = (0.0 if still else None), None
         if fix and speed is not None:
             speed = float(speed)
             if self.prev_gps is not None:
@@ -904,28 +911,40 @@ class TelemetryEngine:
             live = (st.get("vitals") or {}).get("live") or {}
             lin = imu.get("linear_accel_world_mps2") or [0.0, 0.0, 0.0]
             missing = self._imu_missing()
+            trusted = bool(gps.get("trusted"))
             # with few satellites a standing player reads up to walking pace
             drift = bool(gps.get("weak")) and (kf.get("speed_mps") or 0.0) < v.WEAK_FLOOR
-            pos = None
-            if live_fix and self.gps_kf.x is not None:
+            heard = bool(gps.get("fix")) and time.perf_counter_ns() - int(gps.get("host_mono_ns") or 0) < 4_000_000_000
+            pos, place = None, self.gps_trust.place(int(gps.get("host_mono_ns") or 0) / 1e9) if heard else None
+            if live_fix and trusted and self.gps_kf.x is not None:
                 lat, lon = self.gps_kf.latlon()
                 # neighbouring fixes share their error, so the filter alone is too sure of itself
                 sigma = max(kf.get("pos_sigma_m") or 0.0, self.gps_kf.UERE_M * float(gps.get("hdop") or 1.0))
                 pos = {"lat": round(lat, 7), "lon": round(lon, 7), "sigma_m": round(sigma, 1),
                        "course_deg": round(kf.get("course_deg") or 0.0)}
+            elif place:
+                # wandering: show where the readings gather and how wide they spread, not each step
+                sigma = max(place[2], self.gps_kf.UERE_M * min(20.0, float(gps.get("hdop") or 1.0)))
+                pos = {"lat": round(place[0], 7), "lon": round(place[1], 7), "sigma_m": round(sigma, 1), "course_deg": 0}
+            still = None if missing else imu.get("stationary")
+            speed_kmh = None
+            if live_fix and trusted:
+                speed_kmh = 0.0 if drift else round(kf["speed_mps"] * 3.6, 1)
+            elif heard and still:
+                speed_kmh = 0.0
             return {
                 "player_id": st.get("player_id"), "wearer": prof,
                 "session": {**self.session_meta, "running": self.session_meta["id"] is not None},
                 "now": {
-                    "speed_kmh": (0.0 if drift else round(kf["speed_mps"] * 3.6, 1)) if live_fix else None,
-                    "power_wkg": None if not live_fix or v.power is None or drift else round(v.power, 1),
+                    "speed_kmh": speed_kmh,
+                    "power_wkg": None if not live_fix or not trusted or v.power is None or drift else round(v.power, 1),
                     "position": pos, "satellites": gps.get("sat"), "hdop": gps.get("hdop"),
                     "bpm": round(live["bpm"]) if live.get("valid") and live.get("bpm") else None,
                     "rmssd_ms": live.get("rmssd_ms") if live.get("valid") else None,
                     "hr_reason": None if live.get("valid") else live.get("reason"),
-                    "gps_weak": bool(live_fix and gps.get("weak")),
+                    "gps_weak": bool(live_fix and gps.get("weak")), "gps_wander": bool(heard and not trusted),
                     "accel_g": None if imu.get("fault") or missing else [round(float(x) / G, 3) for x in lin],
-                    "still": None if missing else imu.get("stationary"), "imu_fault": bool(imu.get("fault")) or missing, "imu_missing": missing,
+                    "still": still, "imu_fault": bool(imu.get("fault")) or missing, "imu_missing": missing,
                     "load_rate": v.load_rate(), "cadence": v.cadence,
                 },
                 "totals": v.totals(prof.get("mass_kg")), "heart_zones": hz, "timeline": v.timeline(),

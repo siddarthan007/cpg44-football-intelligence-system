@@ -217,6 +217,74 @@ class ImuFault:
 
 
 # --------------------------------------------------------------------- GNSS --
+class GpsTrust:
+    """Is the movement seen by GPS real?
+
+    Beside a wall or under a roof the positions wander by tens of metres while the
+    player stands still. Two signs give it away: the positions move and the Doppler
+    speed does not, and with too few satellites the receiver freezes the height.
+    """
+
+    SPAN_S, FLAT_S = 3.0, 6.0       # s of fixes compared
+    UP_S, DOWN_S = 1.5, 0.8         # s of agreement to start, of disagreement to stop
+    PLACE_S = 20.0                  # s of fixes the resting place is taken from
+
+    def __init__(self):
+        self.ok = False
+        self._origin: Optional[Tuple[float, float]] = None
+        self._q: deque = deque(maxlen=200)        # t, east, north, ve, vn, usable, height
+        self._flip: Optional[float] = None
+
+    def add(self, t: float, lat: float, lon: float, speed: Optional[float], course: Optional[float],
+            hdop: Optional[float], sats: Optional[int], alt: Optional[float] = None) -> bool:
+        if self._q and t - self._q[-1][0] > 5.0 or self._q and t <= self._q[-1][0]:
+            self._q.clear()
+            self.ok, self._flip = False, None
+        if self._origin is None:
+            self._origin = (lat, lon)
+        k = 111_320.0
+        e, n = (lon - self._origin[1]) * k * math.cos(math.radians(self._origin[0])), (lat - self._origin[0]) * k
+        v, c = float(speed or 0.0), math.radians(float(course or 0.0))
+        usable = (sats is None or sats >= 5) and (hdop is None or hdop <= 4.0) and (speed is None or v < 1.0 or course is not None)
+        self._q.append((t, e, n, v * math.sin(c), v * math.cos(c), usable, alt, sats, speed is not None))
+        good = self._good(t)
+        if good == self.ok:
+            self._flip = None
+        else:
+            self._flip = t if self._flip is None else self._flip
+            if t - self._flip >= (self.UP_S if good else self.DOWN_S):
+                self.ok, self._flip = good, None
+        return self.ok
+
+    def _good(self, t: float) -> bool:
+        w = [r for r in self._q if t - r[0] <= self.SPAN_S]
+        if len(w) < 3 or w[-1][0] - w[0][0] < 2.0 or not all(r[5] for r in w):
+            return False
+        if w[-1][7] is not None and w[-1][7] <= 5:
+            alt = [r[6] for r in self._q if t - r[0] <= self.FLAT_S and r[6] is not None]
+            if len(alt) >= 8 and max(alt) - min(alt) < 0.15:
+                return False                                   # height held: two-dimensional fix
+        if not all(r[8] for r in w):
+            return True                                        # no speed to compare with
+        a = np.array([r[:5] for r in w], float)
+        dt = np.diff(a[:, 0])
+        moved = a[-1, 1:3] - a[0, 1:3]
+        flown = (0.5 * (a[1:, 3:5] + a[:-1, 3:5]) * dt[:, None]).sum(axis=0)
+        return float(np.linalg.norm(moved - flown)) <= max(1.5, 0.3 * max(float(np.linalg.norm(moved)), float(np.linalg.norm(flown))))
+
+    def place(self, t: float) -> Optional[Tuple[float, float, float]]:
+        """Latitude, longitude and spread (m) of the latest fixes."""
+        w = [r for r in self._q if t - r[0] <= self.PLACE_S]
+        if not w:
+            return None
+        a = np.array([r[1:3] for r in w], float)
+        e, n = np.median(a, axis=0)
+        k = 111_320.0
+        lat0, lon0 = self._origin
+        return (float(lat0 + n / k), float(lon0 + e / (k * math.cos(math.radians(lat0)))),
+                float(np.percentile(np.hypot(a[:, 0] - e, a[:, 1] - n), 68)))
+
+
 class GpsKalman:
     """Position + velocity in local east/north metres, 1 kHz-free and stateless
     about wall time: call ``update`` with each fix's own timestamp."""
@@ -241,7 +309,7 @@ class GpsKalman:
 
     def update(self, t: float, lat: float, lon: float, speed_mps: Optional[float] = None,
                course_deg: Optional[float] = None, hdop: Optional[float] = None,
-               sats: Optional[int] = None) -> Optional[dict]:
+               sats: Optional[int] = None, count: bool = True) -> Optional[dict]:
         if sats is not None and sats < 5 or hdop is not None and hdop > 4.0:
             self.rejected += 1
             return None
@@ -289,7 +357,7 @@ class GpsKalman:
         if sp > self.MAX_SPEED:
             x[2:] *= self.MAX_SPEED / sp
         mean_speed = 0.5 * (float(np.hypot(self.x[2], self.x[3])) + float(np.hypot(x[2], x[3])))
-        if mean_speed > 0.3:                                       # below walking pace: no distance
+        if count and mean_speed > 0.3:                             # below walking pace: no distance
             self.distance_m += mean_speed * dt
         self.x, self.P, self.t = x, P, t
         return self.state()

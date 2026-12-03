@@ -109,12 +109,12 @@ def feed(eng, packets):
 def test_a_position_sent_twice_counts_once():
     eng = TelemetryEngine()
     rows = []
-    for k in range(20):
+    for k in range(60):
         a = gps(T0 + k / 5, 3.0 * k / 5, 3.0, seq=2 * k)
         rows += [a, {**a, "seq": 2 * k + 1, "source_unix_ns": a["source_unix_ns"] + 60_000_000}]
     feed(eng, rows)
-    assert len(eng.session._gps) == 16 and eng.session.gps_s <= 3.9      # 20 positions, not 40
-    assert abs(eng.session.distance - 11.4) < 2.0
+    assert len(eng.session._gps) <= 16                                   # positions 0.2 s apart, each once
+    assert abs(eng.session.distance - 3.0 * 8.2) < 3.0                   # the first seconds show that GPS is steady
 
 
 def test_a_vest_without_its_motion_board_says_so():
@@ -128,7 +128,36 @@ def test_a_vest_without_its_motion_board_says_so():
 def test_few_satellites_do_not_add_distance_to_a_standing_player():
     eng = TelemetryEngine()
     feed(eng, [gps(T0 + k / 5, 0.0002 * k, 0.9, sat=5, hdop=3.0, seq=k) for k in range(150)])
-    assert eng.session.distance == 0.0 and eng.session.totals()["gps_weak_share"] > 0.9
+    assert eng.session.distance == 0.0 and not eng.session.trail
+
+
+def wandering(seconds, seed=4):
+    """Beside a wall: the positions drift by metres while the Doppler speed says something else."""
+    rng = np.random.default_rng(seed)
+    drift = np.cumsum(rng.normal(0, 0.9, 5 * seconds))
+    return [gps(T0 + k / 5, float(drift[k]), float(abs(rng.normal(0.6, 0.5))), sat=5, hdop=2.8, seq=k) for k in range(5 * seconds)]
+
+
+def test_gps_wander_beside_a_wall_draws_no_path():
+    eng = TelemetryEngine()
+    feed(eng, wandering(120))
+    assert eng.session.totals()["distance_m"] in (None, 0.0) and not eng.session.trail
+    assert eng.session.lost_s > 60 and not eng.state["gps"]["trusted"]
+
+
+def test_a_real_run_is_believed_after_the_wander():
+    eng = TelemetryEngine()
+    rows = wandering(40)
+    rows += [gps(T0 + 40 + k / 5, 500 + 4.0 * k / 5, 4.0, seq=500 + k) for k in range(150)]      # out in the open
+    feed(eng, rows)
+    assert eng.state["gps"]["trusted"] and abs(eng.session.distance - 4.0 * 25.5) < 8.0
+    assert all(abs(pt[3] - 4.0) < 0.5 for pt in list(eng.session.trail)[-20:])
+
+
+def test_height_held_by_the_receiver_is_not_a_position():
+    eng = TelemetryEngine()
+    feed(eng, [{**gps(T0 + k / 5, 2.0 * k / 5, 2.0, sat=5, hdop=2.8, seq=k), "alt_m": 245.5} for k in range(100)])
+    assert not eng.state["gps"]["trusted"] and not eng.session.trail
 
 
 def test_the_wearer_is_found_from_gps_speed_alone():

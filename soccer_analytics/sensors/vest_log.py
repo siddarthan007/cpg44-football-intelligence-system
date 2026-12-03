@@ -74,7 +74,7 @@ def load(path: str, vitals_every_s: float = 1.0) -> VestLog:
                 gl.append([p.get("lat", np.nan) if p.get("fix") else np.nan,
                            p.get("lon", np.nan) if p.get("fix") else np.nan])
                 kf = (eng.state.get("gps") or {}).get("filtered") if p.get("fix") else None
-                gs.append(kf["speed_mps"] if kf else np.nan)
+                gs.append(kf["speed_mps"] if kf and eng.state["gps"].get("trusted") else np.nan)
         cal = {"gyro_bias_rads": [float(x) for x in eng.gyro_cal.bias], "accel_calibrated": eng.accel_cal.calibrated}
         f = lambda x, d=1: np.asarray(x, float).reshape(-1, d) if d > 1 else np.asarray(x, float)
         return VestLog(pid, f(imu_t), f(acc, 3), f(hr_t), f(hr), f(q), f(lt), f(pl), f(gt), f(gl, 2), f(gs), cal)

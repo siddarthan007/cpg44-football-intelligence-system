@@ -89,7 +89,7 @@ def replay(rows: List[dict], t0: float, t1: float, calibration: Optional[Path] =
                 imu.append((t, *(float(x) / 9.80665 for x in p["a"])))
             if p.get("t") == "gps" and p.get("fix"):
                 kf = (eng.state.get("gps") or {}).get("filtered")
-                if kf and (eng.state["gps"].get("host_mono_ns") == ns):
+                if kf and eng.state["gps"].get("trusted") and eng.state["gps"].get("host_mono_ns") == ns:
                     speed.append((t, float(kf["speed_mps"]), p.get("speed_mps"), float(kf["east_m"]), float(kf["north_m"])))
             if t >= next_hr:
                 next_hr = t + 1.0
@@ -164,6 +164,8 @@ def run_30m(played, t0, t1, ref) -> dict:
     if len(s) < 4:
         return {"ok": False, "why": "no GPS speed in this run"}
     a = np.array([(t, v) for t, v, *_ in s])
+    if a[-1, 0] - a[0, 0] < 0.6 * (t1 - t0):
+        return {"ok": False, "why": "GPS was not steady in this run"}
     secs = float(ref.get("seconds") or (t1 - t0))
     metres = float(ref.get("metres") or 30.0)
     walked = float(np.sum(0.5 * (a[1:, 1] + a[:-1, 1]) * np.diff(a[:, 0])))

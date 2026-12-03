@@ -18,7 +18,8 @@ const WHY_NO_HR: Record<string, string> = {
 function cues(v: VestLive): { tone: number; text: string }[] {
   const out: { tone: number; text: string }[] = [];
   if (v.now.imu_fault) out.push({ tone: 4, text: v.now.imu_missing ? 'Motion sensor not found: check its wires' : 'Motion sensor not working: check its wires' });
-  if (v.now.gps_weak) out.push({ tone: 2, text: 'Few satellites: speed is rough' });
+  if (v.now.gps_wander) out.push({ tone: 2, text: 'GPS is not steady here: path and speed wait. Go under open sky' });
+  else if (v.now.gps_weak) out.push({ tone: 2, text: 'Few satellites: speed is rough' });
   if (v.now.imu_fault) return out;
   const t = v.timeline, max = v.heart_zones.hr_max;
   if (t.length >= 10) {

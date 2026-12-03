@@ -233,12 +233,16 @@ void configureGPS() {
   for (const auto &m : off) sendUBX(0x06, 0x01, m, 3);
   const uint8_t rate[] = {200, 0, 1, 0, 1, 0};  // CFG-RATE: 200 ms, 1 cycle, GPS time
   sendUBX(0x06, 0x08, rate, sizeof(rate));
-  // CFG-NAV5: pedestrian platform model (3). It filters for slow, low-acceleration
-  // movement like a player's and still allows 30 m/s; only the model is changed
-  // (mask bit 0), every other navigation setting keeps the module default.
+  // CFG-NAV5: pedestrian model, three-dimensional fixes only, satellites above 10
+  // degrees, and no fix at all when the geometry or the estimated error is bad.
+  // A missing position is better than one that wanders beside a wall.
   uint8_t nav5[36] = {0};
-  nav5[0] = 0x01;
-  nav5[2] = 3;
+  nav5[0] = 0x01 | 0x02 | 0x04 | 0x10;   // apply: model, elevation, fix mode, position limits
+  nav5[2] = 3;                           // pedestrian
+  nav5[3] = 2;                           // 3D only
+  nav5[12] = 10;                         // degrees
+  nav5[14] = 60;                         // position DOP limit 6.0
+  nav5[18] = 30;                         // position accuracy limit, m
   sendUBX(0x06, 0x24, nav5, sizeof(nav5));
 }
 
