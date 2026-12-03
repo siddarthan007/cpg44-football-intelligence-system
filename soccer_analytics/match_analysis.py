@@ -1330,7 +1330,7 @@ def _game_plan(samples, sample_frames, velocity, decisions, attack_dir, cfg, tea
             if own_half[j] >= 0.55:
                 side = ["far-side", "central", "near-side"][j]
                 plan["cards"].append({"id": f"plan-space-{team}", "kind": "tactical", "team": team,
-                    "title": f"{names} concede space in the {side} defensive third",
+                    "title": f"{names}: space left open in the {side} defensive third",
                     "finding": f"When defending, the opponent controls {own_half[j]:.0%} of the {side} channel in front of goal.",
                     "action": "Narrow the back line on that side or drop a midfielder into it when possession is lost.",
                     "confidence": "medium" if cnt >= 30 else "low",

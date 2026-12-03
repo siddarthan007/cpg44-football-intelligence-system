@@ -1,0 +1,6116 @@
+{
+ "leckey2025": {
+  "author": [
+   {
+    "ORCID": "https://orcid.org/0000-0001-5614-3252",
+    "authenticated-orcid": false,
+    "given": "Christopher",
+    "family": "Leckey",
+    "sequence": "first",
+    "affiliation": [
+     {
+      "name": "School of Public Health Physiotherapy and Sports Science, University College Dublin, Dublin, Ireland"
+     },
+     {
+      "name": "High Performance Unit, Irish Rugby Football Union, Dublin, Dublin, Ireland"
+     }
+    ],
+    "role": [
+     {
+      "vocabulary": "crossref",
+      "role": "author"
+     }
+    ]
+   },
+   {
+    "ORCID": "https://orcid.org/0000-0002-0724-5997",
+    "authenticated-orcid": false,
+    "given": "Nicol",
+    "family": "van Dyk",
+    "sequence": "additional",
+    "affiliation": [
+     {
+      "name": "School of Public Health Physiotherapy and Sports Science, University College Dublin, Dublin, Ireland"
+     },
+     {
+      "name": "Section Sports Medicine, Faculty of Health Sciences, University of Pretoria, Pretoria, Gauteng, South Africa"
+     }
+    ],
+    "role": [
+     {
+      "vocabulary": "crossref",
+      "role": "author"
+     }
+    ]
+   },
+   {
+    "ORCID": "https://orcid.org/0000-0002-5284-856X",
+    "authenticated-orcid": false,
+    "given": "Cailbhe",
+    "family": "Doherty",
+    "sequence": "additional",
+    "affiliation": [
+     {
+      "name": "School of Public Health Physiotherapy and Sports Science, University College Dublin, Dublin, Ireland"
+     },
+     {
+      "name": "Insight Centre for Data Analytics, University College Dublin, Dublin, Dublin 4, Ireland"
+     }
+    ],
+    "role": [
+     {
+      "vocabulary": "crossref",
+      "role": "author"
+     }
+    ]
+   },
+   {
+    "ORCID": "https://orcid.org/0000-0002-6160-4639",
+    "authenticated-orcid": false,
+    "given": "Aonghus",
+    "family": "Lawlor",
+    "sequence": "additional",
+    "affiliation": [
+     {
+      "name": "Insight Centre for Data Analytics, University College Dublin, Dublin, Dublin 4, Ireland"
+     }
+    ],
+    "role": [
+     {
+      "vocabulary": "crossref",
+      "role": "author"
+     }
+    ]
+   },
+   {
+    "ORCID": "https://orcid.org/0000-0001-5449-5932",
+    "authenticated-orcid": false,
+    "given": "Eamonn",
+    "family": "Delahunt",
+    "sequence": "additional",
+    "affiliation": [
+     {
+      "name": "School of Public Health Physiotherapy and Sports Science, University College Dublin, Dublin, Ireland"
+     },
+     {
+      "name": "Institute for Sport and Health, University College Dublin, Dublin, Ireland"
+     }
+    ],
+    "role": [
+     {
+      "vocabulary": "crossref",
+      "role": "author"
+     }
+    ]
+   }
+  ],
+  "title": [
+   "Machine learning approaches to injury risk prediction in sport: a scoping review with evidence synthesis"
+  ],
+  "subtitle": [],
+  "container-title": [
+   "British Journal of Sports Medicine"
+  ],
+  "volume": "59",
+  "issue": "7",
+  "page": "491-500",
+  "article-number": null,
+  "published-print": {
+   "date-parts": [
+    [
+     2025,
+     4
+    ]
+   ]
+  },
+  "published": {
+   "date-parts": [
+    [
+     2024,
+     11,
+     29
+    ]
+   ]
+  },
+  "issued": {
+   "date-parts": [
+    [
+     2024,
+     11,
+     29
+    ]
+   ]
+  },
+  "type": "journal-article",
+  "event": null,
+  "DOI": "10.1136/bjsports-2024-108576"
+ },
+ "cioppa2022": {
+  "author": [
+   {
+    "given": "Anthony",
+    "family": "Cioppa",
+    "sequence": "first",
+    "affiliation": [
+     {
+      "name": "University of Li&#x00E8;ge"
+     }
+    ],
+    "role": [
+     {
+      "vocabulary": "crossref",
+      "role": "author"
+     }
+    ]
+   },
+   {
+    "given": "Silvio",
+    "family": "Giancola",
+    "sequence": "additional",
+    "affiliation": [
+     {
+      "name": "KAUST"
+     }
+    ],
+    "role": [
+     {
+      "vocabulary": "crossref",
+      "role": "author"
+     }
+    ]
+   },
+   {
+    "given": "Adrien",
+    "family": "Deliege",
+    "sequence": "additional",
+    "affiliation": [
+     {
+      "name": "University of Li&#x00E8;ge"
+     }
+    ],
+    "role": [
+     {
+      "vocabulary": "crossref",
+      "role": "author"
+     }
+    ]
+   },
+   {
+    "given": "Le",
+    "family": "Kang",
+    "sequence": "additional",
+    "affiliation": [
+     {
+      "name": "Baidu Research"
+     }
+    ],
+    "role": [
+     {
+      "vocabulary": "crossref",
+      "role": "author"
+     }
+    ]
+   },
+   {
+    "given": "Xin",
+    "family": "Zhou",
+    "sequence": "additional",
+    "affiliation": [
+     {
+      "name": "Baidu Research"
+     }
+    ],
+    "role": [
+     {
+      "vocabulary": "crossref",
+      "role": "author"
+     }
+    ]
+   },
+   {
+    "given": "Zhiyu",
+    "family": "Cheng",
+    "sequence": "additional",
+    "affiliation": [
+     {
+      "name": "Baidu Research"
+     }
+    ],
+    "role": [
+     {
+      "vocabulary": "crossref",
+      "role": "author"
+     }
+    ]
+   },
+   {
+    "given": "Bernard",
+    "family": "Ghanem",
+    "sequence": "additional",
+    "affiliation": [
+     {
+      "name": "KAUST"
+     }
+    ],
+    "role": [
+     {
+      "vocabulary": "crossref",
+      "role": "author"
+     }
+    ]
+   },
+   {
+    "given": "Marc",
+    "family": "Van Droogenbroeck",
+    "sequence": "additional",
+    "affiliation": [
+     {
+      "name": "University of Li&#x00E8;ge"
+     }
+    ],
+    "role": [
+     {
+      "vocabulary": "crossref",
+      "role": "author"
+     }
+    ]
+   }
+  ],
+  "title": [
+   "SoccerNet-Tracking: Multiple Object Tracking Dataset and Benchmark in Soccer Videos"
+  ],
+  "subtitle": [],
+  "container-title": [
+   "2022 IEEE/CVF Conference on Computer Vision and Pattern Recognition Workshops (CVPRW)"
+  ],
+  "volume": null,
+  "issue": null,
+  "page": "3490-3501",
+  "article-number": null,
+  "published-print": {
+   "date-parts": [
+    [
+     2022,
+     6
+    ]
+   ]
+  },
+  "published": {
+   "date-parts": [
+    [
+     2022,
+     6
+    ]
+   ]
+  },
+  "issued": {
+   "date-parts": [
+    [
+     2022,
+     6
+    ]
+   ]
+  },
+  "type": "proceedings-article",
+  "event": {
+   "name": "2022 IEEE/CVF Conference on Computer Vision and Pattern Recognition Workshops (CVPRW)",
+   "location": "New Orleans, LA, USA",
+   "start": {
+    "date-parts": [
+     [
+      2022,
+      6,
+      19
+     ]
+    ]
+   },
+   "end": {
+    "date-parts": [
+     [
+      2022,
+      6,
+      20
+     ]
+    ]
+   }
+  },
+  "DOI": "10.1109/cvprw56347.2022.00393"
+ },
+ "cui2023": {
+  "author": [
+   {
+    "given": "Yutao",
+    "family": "Cui",
+    "sequence": "first",
+    "affiliation": [
+     {
+      "name": "Nanjing University,State Key Laboratory for Novel Software Technology,China"
+     }
+    ],
+    "role": [
+     {
+      "vocabulary": "crossref",
+      "role": "author"
+     }
+    ]
+   },
+   {
+    "given": "Chenkai",
+    "family": "Zeng",
+    "sequence": "additional",
+    "affiliation": [
+     {
+      "name": "Nanjing University,State Key Laboratory for Novel Software Technology,China"
+     }
+    ],
+    "role": [
+     {
+      "vocabulary": "crossref",
+      "role": "author"
+     }
+    ]
+   },
+   {
+    "given": "Xiaoyu",
+    "family": "Zhao",
+    "sequence": "additional",
+    "affiliation": [
+     {
+      "name": "Nanjing University,State Key Laboratory for Novel Software Technology,China"
+     }
+    ],
+    "role": [
+     {
+      "vocabulary": "crossref",
+      "role": "author"
+     }
+    ]
+   },
+   {
+    "given": "Yichun",
+    "family": "Yang",
+    "sequence": "additional",
+    "affiliation": [
+     {
+      "name": "Nanjing University,State Key Laboratory for Novel Software Technology,China"
+     }
+    ],
+    "role": [
+     {
+      "vocabulary": "crossref",
+      "role": "author"
+     }
+    ]
+   },
+   {
+    "given": "Gangshan",
+    "family": "Wu",
+    "sequence": "additional",
+    "affiliation": [
+     {
+      "name": "Nanjing University,State Key Laboratory for Novel Software Technology,China"
+     }
+    ],
+    "role": [
+     {
+      "vocabulary": "crossref",
+      "role": "author"
+     }
+    ]
+   },
+   {
+    "given": "Limin",
+    "family": "Wang",
+    "sequence": "additional",
+    "affiliation": [
+     {
+      "name": "Nanjing University,State Key Laboratory for Novel Software Technology,China"
+     }
+    ],
+    "role": [
+     {
+      "vocabulary": "crossref",
+      "role": "author"
+     }
+    ]
+   }
+  ],
+  "title": [
+   "SportsMOT: A Large Multi-Object Tracking Dataset in Multiple Sports Scenes"
+  ],
+  "subtitle": [],
+  "container-title": [
+   "2023 IEEE/CVF International Conference on Computer Vision (ICCV)"
+  ],
+  "volume": null,
+  "issue": null,
+  "page": "9887-9897",
+  "article-number": null,
+  "published-print": {
+   "date-parts": [
+    [
+     2023,
+     10,
+     1
+    ]
+   ]
+  },
+  "published": {
+   "date-parts": [
+    [
+     2023,
+     10,
+     1
+    ]
+   ]
+  },
+  "issued": {
+   "date-parts": [
+    [
+     2023,
+     10,
+     1
+    ]
+   ]
+  },
+  "type": "proceedings-article",
+  "event": {
+   "name": "2023 IEEE/CVF International Conference on Computer Vision (ICCV)",
+   "location": "Paris, France",
+   "start": {
+    "date-parts": [
+     [
+      2023,
+      10,
+      1
+     ]
+    ]
+   },
+   "end": {
+    "date-parts": [
+     [
+      2023,
+      10,
+      6
+     ]
+    ]
+   }
+  },
+  "DOI": "10.1109/iccv51070.2023.00910"
+ },
+ "zhang2022": {
+  "author": [
+   {
+    "given": "Yifu",
+    "family": "Zhang",
+    "sequence": "first",
+    "affiliation": [],
+    "role": [
+     {
+      "vocabulary": "crossref",
+      "role": "author"
+     }
+    ]
+   },
+   {
+    "given": "Peize",
+    "family": "Sun",
+    "sequence": "additional",
+    "affiliation": [],
+    "role": [
+     {
+      "vocabulary": "crossref",
+      "role": "author"
+     }
+    ]
+   },
+   {
+    "given": "Yi",
+    "family": "Jiang",
+    "sequence": "additional",
+    "affiliation": [],
+    "role": [
+     {
+      "vocabulary": "crossref",
+      "role": "author"
+     }
+    ]
+   },
+   {
+    "given": "Dongdong",
+    "family": "Yu",
+    "sequence": "additional",
+    "affiliation": [],
+    "role": [
+     {
+      "vocabulary": "crossref",
+      "role": "author"
+     }
+    ]
+   },
+   {
+    "given": "Fucheng",
+    "family": "Weng",
+    "sequence": "additional",
+    "affiliation": [],
+    "role": [
+     {
+      "vocabulary": "crossref",
+      "role": "author"
+     }
+    ]
+   },
+   {
+    "given": "Zehuan",
+    "family": "Yuan",
+    "sequence": "additional",
+    "affiliation": [],
+    "role": [
+     {
+      "vocabulary": "crossref",
+      "role": "author"
+     }
+    ]
+   },
+   {
+    "given": "Ping",
+    "family": "Luo",
+    "sequence": "additional",
+    "affiliation": [],
+    "role": [
+     {
+      "vocabulary": "crossref",
+      "role": "author"
+     }
+    ]
+   },
+   {
+    "given": "Wenyu",
+    "family": "Liu",
+    "sequence": "additional",
+    "affiliation": [],
+    "role": [
+     {
+      "vocabulary": "crossref",
+      "role": "author"
+     }
+    ]
+   },
+   {
+    "given": "Xinggang",
+    "family": "Wang",
+    "sequence": "additional",
+    "affiliation": [],
+    "role": [
+     {
+      "vocabulary": "crossref",
+      "role": "author"
+     }
+    ]
+   }
+  ],
+  "title": [
+   "ByteTrack: Multi-object Tracking by Associating Every Detection Box"
+  ],
+  "subtitle": [],
+  "container-title": [
+   "Lecture Notes in Computer Science",
+   "Computer Vision – ECCV 2022"
+  ],
+  "volume": null,
+  "issue": null,
+  "page": "1-21",
+  "article-number": null,
+  "published-print": {
+   "date-parts": [
+    [
+     2022
+    ]
+   ]
+  },
+  "published": {
+   "date-parts": [
+    [
+     2022
+    ]
+   ]
+  },
+  "issued": {
+   "date-parts": [
+    [
+     2022
+    ]
+   ]
+  },
+  "type": "book-chapter",
+  "event": null,
+  "DOI": "10.1007/978-3-031-20047-2_1"
+ },
+ "huang2024": {
+  "author": [
+   {
+    "given": "Hsiang-Wei",
+    "family": "Huang",
+    "sequence": "first",
+    "affiliation": [
+     {
+      "name": "University of Washington,Information Processing Lab"
+     }
+    ],
+    "role": [
+     {
+      "vocabulary": "crossref",
+      "role": "author"
+     }
+    ]
+   },
+   {
+    "given": "Cheng-Yen",
+    "family": "Yang",
+    "sequence": "additional",
+    "affiliation": [
+     {
+      "name": "University of Washington,Information Processing Lab"
+     }
+    ],
+    "role": [
+     {
+      "vocabulary": "crossref",
+      "role": "author"
+     }
+    ]
+   },
+   {
+    "given": "Jiacheng",
+    "family": "Sun",
+    "sequence": "additional",
+    "affiliation": [
+     {
+      "name": "University of Washington,Information Processing Lab"
+     }
+    ],
+    "role": [
+     {
+      "vocabulary": "crossref",
+      "role": "author"
+     }
+    ]
+   },
+   {
+    "given": "Pyong-Kun",
+    "family": "Kim",
+    "sequence": "additional",
+    "affiliation": [
+     {
+      "name": "Electronics and Telecommunications Research Institute"
+     }
+    ],
+    "role": [
+     {
+      "vocabulary": "crossref",
+      "role": "author"
+     }
+    ]
+   },
+   {
+    "given": "Kwang-Ju",
+    "family": "Kim",
+    "sequence": "additional",
+    "affiliation": [
+     {
+      "name": "Electronics and Telecommunications Research Institute"
+     }
+    ],
+    "role": [
+     {
+      "vocabulary": "crossref",
+      "role": "author"
+     }
+    ]
+   },
+   {
+    "given": "Kyoungoh",
+    "family": "Lee",
+    "sequence": "additional",
+    "affiliation": [
+     {
+      "name": "Electronics and Telecommunications Research Institute"
+     }
+    ],
+    "role": [
+     {
+      "vocabulary": "crossref",
+      "role": "author"
+     }
+    ]
+   },
+   {
+    "given": "Chung-I",
+    "family": "Huang",
+    "sequence": "additional",
+    "affiliation": [
+     {
+      "name": "National Center for High-Performance Computing"
+     }
+    ],
+    "role": [
+     {
+      "vocabulary": "crossref",
+      "role": "author"
+     }
+    ]
+   },
+   {
+    "given": "Jenq-Neng",
+    "family": "Hwang",
+    "sequence": "additional",
+    "affiliation": [
+     {
+      "name": "University of Washington,Information Processing Lab"
+     }
+    ],
+    "role": [
+     {
+      "vocabulary": "crossref",
+      "role": "author"
+     }
+    ]
+   }
+  ],
+  "title": [
+   "Iterative Scale-Up ExpansionIoU and Deep Features Association for Multi-Object Tracking in Sports"
+  ],
+  "subtitle": [],
+  "container-title": [
+   "2024 IEEE/CVF Winter Conference on Applications of Computer Vision Workshops (WACVW)"
+  ],
+  "volume": null,
+  "issue": null,
+  "page": "163-172",
+  "article-number": null,
+  "published-print": {
+   "date-parts": [
+    [
+     2024,
+     1,
+     1
+    ]
+   ]
+  },
+  "published": {
+   "date-parts": [
+    [
+     2024,
+     1,
+     1
+    ]
+   ]
+  },
+  "issued": {
+   "date-parts": [
+    [
+     2024,
+     1,
+     1
+    ]
+   ]
+  },
+  "type": "proceedings-article",
+  "event": {
+   "name": "2024 IEEE/CVF Winter Conference on Applications of Computer Vision Workshops (WACVW)",
+   "location": "Waikoloa, HI, USA",
+   "start": {
+    "date-parts": [
+     [
+      2024,
+      1,
+      1
+     ]
+    ]
+   },
+   "end": {
+    "date-parts": [
+     [
+      2024,
+      1,
+      6
+     ]
+    ]
+   }
+  },
+  "DOI": "10.1109/wacvw60836.2024.00024"
+ },
+ "luiten2020hota": {
+  "author": [
+   {
+    "ORCID": "https://orcid.org/0000-0002-4133-7764",
+    "authenticated-orcid": false,
+    "given": "Jonathon",
+    "family": "Luiten",
+    "sequence": "first",
+    "affiliation": [],
+    "role": [
+     {
+      "vocabulary": "crossref",
+      "role": "author"
+     }
+    ]
+   },
+   {
+    "given": "Aljos̆a",
+    "family": "Os̆ep",
+    "sequence": "additional",
+    "affiliation": [],
+    "role": [
+     {
+      "vocabulary": "crossref",
+      "role": "author"
+     }
+    ]
+   },
+   {
+    "given": "Patrick",
+    "family": "Dendorfer",
+    "sequence": "additional",
+    "affiliation": [],
+    "role": [
+     {
+      "vocabulary": "crossref",
+      "role": "author"
+     }
+    ]
+   },
+   {
+    "given": "Philip",
+    "family": "Torr",
+    "sequence": "additional",
+    "affiliation": [],
+    "role": [
+     {
+      "vocabulary": "crossref",
+      "role": "author"
+     }
+    ]
+   },
+   {
+    "given": "Andreas",
+    "family": "Geiger",
+    "sequence": "additional",
+    "affiliation": [],
+    "role": [
+     {
+      "vocabulary": "crossref",
+      "role": "author"
+     }
+    ]
+   },
+   {
+    "given": "Laura",
+    "family": "Leal-Taixé",
+    "sequence": "additional",
+    "affiliation": [],
+    "role": [
+     {
+      "vocabulary": "crossref",
+      "role": "author"
+     }
+    ]
+   },
+   {
+    "given": "Bastian",
+    "family": "Leibe",
+    "sequence": "additional",
+    "affiliation": [],
+    "role": [
+     {
+      "vocabulary": "crossref",
+      "role": "author"
+     }
+    ]
+   }
+  ],
+  "title": [
+   "HOTA: A Higher Order Metric for Evaluating Multi-object Tracking"
+  ],
+  "subtitle": [],
+  "container-title": [
+   "International Journal of Computer Vision"
+  ],
+  "volume": "129",
+  "issue": "2",
+  "page": "548-578",
+  "article-number": null,
+  "published-print": {
+   "date-parts": [
+    [
+     2021,
+     2
+    ]
+   ]
+  },
+  "published": {
+   "date-parts": [
+    [
+     2020,
+     10,
+     8
+    ]
+   ]
+  },
+  "issued": {
+   "date-parts": [
+    [
+     2020,
+     10,
+     8
+    ]
+   ]
+  },
+  "type": "journal-article",
+  "event": null,
+  "DOI": "10.1007/s11263-020-01375-2"
+ },
+ "ristani2016": {
+  "author": [
+   {
+    "given": "Ergys",
+    "family": "Ristani",
+    "sequence": "first",
+    "affiliation": [],
+    "role": [
+     {
+      "vocabulary": "crossref",
+      "role": "author"
+     }
+    ]
+   },
+   {
+    "given": "Francesco",
+    "family": "Solera",
+    "sequence": "additional",
+    "affiliation": [],
+    "role": [
+     {
+      "vocabulary": "crossref",
+      "role": "author"
+     }
+    ]
+   },
+   {
+    "given": "Roger",
+    "family": "Zou",
+    "sequence": "additional",
+    "affiliation": [],
+    "role": [
+     {
+      "vocabulary": "crossref",
+      "role": "author"
+     }
+    ]
+   },
+   {
+    "given": "Rita",
+    "family": "Cucchiara",
+    "sequence": "additional",
+    "affiliation": [],
+    "role": [
+     {
+      "vocabulary": "crossref",
+      "role": "author"
+     }
+    ]
+   },
+   {
+    "given": "Carlo",
+    "family": "Tomasi",
+    "sequence": "additional",
+    "affiliation": [],
+    "role": [
+     {
+      "vocabulary": "crossref",
+      "role": "author"
+     }
+    ]
+   }
+  ],
+  "title": [
+   "Performance Measures and a Data Set for Multi-target, Multi-camera Tracking"
+  ],
+  "subtitle": [],
+  "container-title": [
+   "Lecture Notes in Computer Science",
+   "Computer Vision – ECCV 2016 Workshops"
+  ],
+  "volume": null,
+  "issue": null,
+  "page": "17-35",
+  "article-number": null,
+  "published-print": {
+   "date-parts": [
+    [
+     2016
+    ]
+   ]
+  },
+  "published": {
+   "date-parts": [
+    [
+     2016
+    ]
+   ]
+  },
+  "issued": {
+   "date-parts": [
+    [
+     2016
+    ]
+   ]
+  },
+  "type": "book-chapter",
+  "event": null,
+  "DOI": "10.1007/978-3-319-48881-3_2"
+ },
+ "luo2019": {
+  "author": [
+   {
+    "given": "Hao",
+    "family": "Luo",
+    "sequence": "first",
+    "affiliation": [],
+    "role": [
+     {
+      "vocabulary": "crossref",
+      "role": "author"
+     }
+    ]
+   },
+   {
+    "given": "Youzhi",
+    "family": "Gu",
+    "sequence": "additional",
+    "affiliation": [],
+    "role": [
+     {
+      "vocabulary": "crossref",
+      "role": "author"
+     }
+    ]
+   },
+   {
+    "given": "Xingyu",
+    "family": "Liao",
+    "sequence": "additional",
+    "affiliation": [],
+    "role": [
+     {
+      "vocabulary": "crossref",
+      "role": "author"
+     }
+    ]
+   },
+   {
+    "given": "Shenqi",
+    "family": "Lai",
+    "sequence": "additional",
+    "affiliation": [],
+    "role": [
+     {
+      "vocabulary": "crossref",
+      "role": "author"
+     }
+    ]
+   },
+   {
+    "given": "Wei",
+    "family": "Jiang",
+    "sequence": "additional",
+    "affiliation": [],
+    "role": [
+     {
+      "vocabulary": "crossref",
+      "role": "author"
+     }
+    ]
+   }
+  ],
+  "title": [
+   "Bag of Tricks and a Strong Baseline for Deep Person Re-Identification"
+  ],
+  "subtitle": [],
+  "container-title": [
+   "2019 IEEE/CVF Conference on Computer Vision and Pattern Recognition Workshops (CVPRW)"
+  ],
+  "volume": null,
+  "issue": null,
+  "page": "1487-1495",
+  "article-number": null,
+  "published-print": {
+   "date-parts": [
+    [
+     2019,
+     6
+    ]
+   ]
+  },
+  "published": {
+   "date-parts": [
+    [
+     2019,
+     6
+    ]
+   ]
+  },
+  "issued": {
+   "date-parts": [
+    [
+     2019,
+     6
+    ]
+   ]
+  },
+  "type": "proceedings-article",
+  "event": {
+   "name": "2019 IEEE/CVF Conference on Computer Vision and Pattern Recognition Workshops (CVPRW)",
+   "location": "Long Beach, CA, USA",
+   "start": {
+    "date-parts": [
+     [
+      2019,
+      6,
+      16
+     ]
+    ]
+   },
+   "end": {
+    "date-parts": [
+     [
+      2019,
+      6,
+      17
+     ]
+    ]
+   }
+  },
+  "DOI": "10.1109/cvprw.2019.00190"
+ },
+ "he2016": {
+  "author": [
+   {
+    "given": "Kaiming",
+    "family": "He",
+    "sequence": "first",
+    "affiliation": [],
+    "role": [
+     {
+      "vocabulary": "crossref",
+      "role": "author"
+     }
+    ]
+   },
+   {
+    "given": "Xiangyu",
+    "family": "Zhang",
+    "sequence": "additional",
+    "affiliation": [],
+    "role": [
+     {
+      "vocabulary": "crossref",
+      "role": "author"
+     }
+    ]
+   },
+   {
+    "given": "Shaoqing",
+    "family": "Ren",
+    "sequence": "additional",
+    "affiliation": [],
+    "role": [
+     {
+      "vocabulary": "crossref",
+      "role": "author"
+     }
+    ]
+   },
+   {
+    "given": "Jian",
+    "family": "Sun",
+    "sequence": "additional",
+    "affiliation": [],
+    "role": [
+     {
+      "vocabulary": "crossref",
+      "role": "author"
+     }
+    ]
+   }
+  ],
+  "title": [
+   "Deep Residual Learning for Image Recognition"
+  ],
+  "subtitle": [],
+  "container-title": [
+   "2016 IEEE Conference on Computer Vision and Pattern Recognition (CVPR)"
+  ],
+  "volume": null,
+  "issue": null,
+  "page": "770-778",
+  "article-number": null,
+  "published-print": {
+   "date-parts": [
+    [
+     2016,
+     6
+    ]
+   ]
+  },
+  "published": {
+   "date-parts": [
+    [
+     2016,
+     6
+    ]
+   ]
+  },
+  "issued": {
+   "date-parts": [
+    [
+     2016,
+     6
+    ]
+   ]
+  },
+  "type": "proceedings-article",
+  "event": {
+   "name": "2016 IEEE Conference on Computer Vision and Pattern Recognition (CVPR)",
+   "location": "Las Vegas, NV, USA",
+   "start": {
+    "date-parts": [
+     [
+      2016,
+      6,
+      27
+     ]
+    ]
+   },
+   "end": {
+    "date-parts": [
+     [
+      2016,
+      6,
+      30
+     ]
+    ]
+   }
+  },
+  "DOI": "10.1109/cvpr.2016.90"
+ },
+ "akyon2022": {
+  "author": [
+   {
+    "given": "Fatih Cagatay",
+    "family": "Akyon",
+    "sequence": "first",
+    "affiliation": [
+     {
+      "name": "OBSS AI,Ankara,Turkey"
+     }
+    ],
+    "role": [
+     {
+      "vocabulary": "crossref",
+      "role": "author"
+     }
+    ]
+   },
+   {
+    "given": "Sinan",
+    "family": "Onur Altinuc",
+    "sequence": "additional",
+    "affiliation": [
+     {
+      "name": "OBSS AI,Ankara,Turkey"
+     }
+    ],
+    "role": [
+     {
+      "vocabulary": "crossref",
+      "role": "author"
+     }
+    ]
+   },
+   {
+    "given": "Alptekin",
+    "family": "Temizel",
+    "sequence": "additional",
+    "affiliation": [
+     {
+      "name": "Middle East Technical University,Graduate School of Informatics,Ankara,Turkey"
+     }
+    ],
+    "role": [
+     {
+      "vocabulary": "crossref",
+      "role": "author"
+     }
+    ]
+   }
+  ],
+  "title": [
+   "Slicing Aided Hyper Inference and Fine-Tuning for Small Object Detection"
+  ],
+  "subtitle": [],
+  "container-title": [
+   "2022 IEEE International Conference on Image Processing (ICIP)"
+  ],
+  "volume": null,
+  "issue": null,
+  "page": "966-970",
+  "article-number": null,
+  "published-print": {
+   "date-parts": [
+    [
+     2022,
+     10,
+     16
+    ]
+   ]
+  },
+  "published": {
+   "date-parts": [
+    [
+     2022,
+     10,
+     16
+    ]
+   ]
+  },
+  "issued": {
+   "date-parts": [
+    [
+     2022,
+     10,
+     16
+    ]
+   ]
+  },
+  "type": "proceedings-article",
+  "event": {
+   "name": "2022 IEEE International Conference on Image Processing (ICIP)",
+   "location": "Bordeaux, France",
+   "start": {
+    "date-parts": [
+     [
+      2022,
+      10,
+      16
+     ]
+    ]
+   },
+   "end": {
+    "date-parts": [
+     [
+      2022,
+      10,
+      19
+     ]
+    ]
+   }
+  },
+  "DOI": "10.1109/icip46576.2022.9897990"
+ },
+ "komorowski2020": {
+  "author": [
+   {
+    "given": "Jacek",
+    "family": "Komorowski",
+    "sequence": "first",
+    "affiliation": [
+     {
+      "name": "Warsaw University of Technology, Warsaw, Poland, Sport Algorithmics and Gaming Sp. z o.o., Warsaw, Poland, --- Select a Country ---"
+     }
+    ],
+    "role": [
+     {
+      "vocabulary": "crossref",
+      "role": "author"
+     }
+    ]
+   },
+   {
+    "given": "Grzegorz",
+    "family": "Kurzejamski",
+    "sequence": "first",
+    "affiliation": [
+     {
+      "name": "Warsaw University of Technology, Warsaw, Poland, Sport Algorithmics and Gaming Sp. z o.o., Warsaw, Poland, --- Select a Country ---"
+     }
+    ],
+    "role": [
+     {
+      "vocabulary": "crossref",
+      "role": "author"
+     }
+    ]
+   },
+   {
+    "given": "Grzegorz",
+    "family": "Sarwas",
+    "sequence": "first",
+    "affiliation": [
+     {
+      "name": "Warsaw University of Technology, Warsaw, Poland, Sport Algorithmics and Gaming Sp. z o.o., Warsaw, Poland, --- Select a Country ---"
+     }
+    ],
+    "role": [
+     {
+      "vocabulary": "crossref",
+      "role": "author"
+     }
+    ]
+   }
+  ],
+  "title": [
+   "FootAndBall: Integrated Player and Ball Detector"
+  ],
+  "subtitle": [
+   ""
+  ],
+  "container-title": [
+   "Proceedings of the 15th International Joint Conference on Computer Vision, Imaging and Computer Graphics Theory and Applications"
+  ],
+  "volume": null,
+  "issue": null,
+  "page": "47-56",
+  "article-number": null,
+  "published-print": {
+   "date-parts": [
+    [
+     2020
+    ]
+   ]
+  },
+  "published": {
+   "date-parts": [
+    [
+     2020
+    ]
+   ]
+  },
+  "issued": {
+   "date-parts": [
+    [
+     2020
+    ]
+   ]
+  },
+  "type": "proceedings-article",
+  "event": {
+   "name": "15th International Conference on Computer Vision Theory and Applications",
+   "location": "Valletta, Malta",
+   "start": {
+    "date-parts": [
+     [
+      2020,
+      2,
+      27
+     ]
+    ]
+   },
+   "end": {
+    "date-parts": [
+     [
+      2020,
+      2,
+      29
+     ]
+    ]
+   }
+  },
+  "DOI": "10.5220/0008916000470056"
+ },
+ "somers2024": {
+  "author": [
+   {
+    "given": "Vladimir",
+    "family": "Somers",
+    "sequence": "first",
+    "affiliation": [
+     {
+      "name": "UCLouvain"
+     }
+    ],
+    "role": [
+     {
+      "vocabulary": "crossref",
+      "role": "author"
+     }
+    ]
+   },
+   {
+    "given": "Victor",
+    "family": "Joos",
+    "sequence": "additional",
+    "affiliation": [
+     {
+      "name": "UCLouvain"
+     }
+    ],
+    "role": [
+     {
+      "vocabulary": "crossref",
+      "role": "author"
+     }
+    ]
+   },
+   {
+    "given": "Anthony",
+    "family": "Cioppa",
+    "sequence": "additional",
+    "affiliation": [
+     {
+      "name": "University of Li&#x00E8;ge"
+     }
+    ],
+    "role": [
+     {
+      "vocabulary": "crossref",
+      "role": "author"
+     }
+    ]
+   },
+   {
+    "given": "Silvio",
+    "family": "Giancola",
+    "sequence": "additional",
+    "affiliation": [
+     {
+      "name": "KAUST"
+     }
+    ],
+    "role": [
+     {
+      "vocabulary": "crossref",
+      "role": "author"
+     }
+    ]
+   },
+   {
+    "given": "Seyed Abolfazl",
+    "family": "Ghasemzadeh",
+    "sequence": "additional",
+    "affiliation": [
+     {
+      "name": "UCLouvain"
+     }
+    ],
+    "role": [
+     {
+      "vocabulary": "crossref",
+      "role": "author"
+     }
+    ]
+   },
+   {
+    "given": "Floriane",
+    "family": "Magera",
+    "sequence": "additional",
+    "affiliation": [
+     {
+      "name": "University of Li&#x00E8;ge"
+     }
+    ],
+    "role": [
+     {
+      "vocabulary": "crossref",
+      "role": "author"
+     }
+    ]
+   },
+   {
+    "given": "Baptiste",
+    "family": "Standaert",
+    "sequence": "additional",
+    "affiliation": [
+     {
+      "name": "UCLouvain"
+     }
+    ],
+    "role": [
+     {
+      "vocabulary": "crossref",
+      "role": "author"
+     }
+    ]
+   },
+   {
+    "given": "Amir M.",
+    "family": "Mansourian",
+    "sequence": "additional",
+    "affiliation": [
+     {
+      "name": "SUT"
+     }
+    ],
+    "role": [
+     {
+      "vocabulary": "crossref",
+      "role": "author"
+     }
+    ]
+   },
+   {
+    "given": "Xin",
+    "family": "Zhou",
+    "sequence": "additional",
+    "affiliation": [
+     {
+      "name": "Baidu Research"
+     }
+    ],
+    "role": [
+     {
+      "vocabulary": "crossref",
+      "role": "author"
+     }
+    ]
+   },
+   {
+    "given": "Shohreh",
+    "family": "Kasaei",
+    "sequence": "additional",
+    "affiliation": [
+     {
+      "name": "SUT"
+     }
+    ],
+    "role": [
+     {
+      "vocabulary": "crossref",
+      "role": "author"
+     }
+    ]
+   },
+   {
+    "given": "Bernard",
+    "family": "Ghanem",
+    "sequence": "additional",
+    "affiliation": [
+     {
+      "name": "KAUST"
+     }
+    ],
+    "role": [
+     {
+      "vocabulary": "crossref",
+      "role": "author"
+     }
+    ]
+   },
+   {
+    "given": "Alexandre",
+    "family": "Alahi",
+    "sequence": "additional",
+    "affiliation": [
+     {
+      "name": "EPFL"
+     }
+    ],
+    "role": [
+     {
+      "vocabulary": "crossref",
+      "role": "author"
+     }
+    ]
+   },
+   {
+    "given": "Marc",
+    "family": "Van Droogenbroeck",
+    "sequence": "additional",
+    "affiliation": [
+     {
+      "name": "University of Li&#x00E8;ge"
+     }
+    ],
+    "role": [
+     {
+      "vocabulary": "crossref",
+      "role": "author"
+     }
+    ]
+   },
+   {
+    "given": "Christophe",
+    "family": "De Vleeschouwer",
+    "sequence": "additional",
+    "affiliation": [
+     {
+      "name": "UCLouvain"
+     }
+    ],
+    "role": [
+     {
+      "vocabulary": "crossref",
+      "role": "author"
+     }
+    ]
+   }
+  ],
+  "title": [
+   "SoccerNet Game State Reconstruction: End-to-End Athlete Tracking and Identification on a Minimap"
+  ],
+  "subtitle": [],
+  "container-title": [
+   "2024 IEEE/CVF Conference on Computer Vision and Pattern Recognition Workshops (CVPRW)"
+  ],
+  "volume": null,
+  "issue": null,
+  "page": "3293-3305",
+  "article-number": null,
+  "published-print": {
+   "date-parts": [
+    [
+     2024,
+     6,
+     17
+    ]
+   ]
+  },
+  "published": {
+   "date-parts": [
+    [
+     2024,
+     6,
+     17
+    ]
+   ]
+  },
+  "issued": {
+   "date-parts": [
+    [
+     2024,
+     6,
+     17
+    ]
+   ]
+  },
+  "type": "proceedings-article",
+  "event": {
+   "name": "2024 IEEE/CVF Conference on Computer Vision and Pattern Recognition Workshops (CVPRW)",
+   "location": "Seattle, WA, USA",
+   "start": {
+    "date-parts": [
+     [
+      2024,
+      6,
+      17
+     ]
+    ]
+   },
+   "end": {
+    "date-parts": [
+     [
+      2024,
+      6,
+      18
+     ]
+    ]
+   }
+  },
+  "DOI": "10.1109/cvprw63382.2024.00334"
+ },
+ "zhao2024": {
+  "author": [
+   {
+    "given": "Yian",
+    "family": "Zhao",
+    "sequence": "first",
+    "affiliation": [
+     {
+      "name": "Baidu Inc",
+      "place": [
+       "Beijing, China"
+      ]
+     }
+    ],
+    "role": [
+     {
+      "vocabulary": "crossref",
+      "role": "author"
+     }
+    ]
+   },
+   {
+    "given": "Wenyu",
+    "family": "Lv",
+    "sequence": "additional",
+    "affiliation": [
+     {
+      "name": "Baidu Inc",
+      "place": [
+       "Beijing, China"
+      ]
+     }
+    ],
+    "role": [
+     {
+      "vocabulary": "crossref",
+      "role": "author"
+     }
+    ]
+   },
+   {
+    "given": "Shangliang",
+    "family": "Xu",
+    "sequence": "additional",
+    "affiliation": [
+     {
+      "name": "Baidu Inc",
+      "place": [
+       "Beijing, China"
+      ]
+     }
+    ],
+    "role": [
+     {
+      "vocabulary": "crossref",
+      "role": "author"
+     }
+    ]
+   },
+   {
+    "given": "Jinman",
+    "family": "Wei",
+    "sequence": "additional",
+    "affiliation": [
+     {
+      "name": "Baidu Inc",
+      "place": [
+       "Beijing, China"
+      ]
+     }
+    ],
+    "role": [
+     {
+      "vocabulary": "crossref",
+      "role": "author"
+     }
+    ]
+   },
+   {
+    "given": "Guanzhong",
+    "family": "Wang",
+    "sequence": "additional",
+    "affiliation": [
+     {
+      "name": "Baidu Inc",
+      "place": [
+       "Beijing, China"
+      ]
+     }
+    ],
+    "role": [
+     {
+      "vocabulary": "crossref",
+      "role": "author"
+     }
+    ]
+   },
+   {
+    "given": "Qingqing",
+    "family": "Dang",
+    "sequence": "additional",
+    "affiliation": [
+     {
+      "name": "Baidu Inc",
+      "place": [
+       "Beijing, China"
+      ]
+     }
+    ],
+    "role": [
+     {
+      "vocabulary": "crossref",
+      "role": "author"
+     }
+    ]
+   },
+   {
+    "given": "Yi",
+    "family": "Liu",
+    "sequence": "additional",
+    "affiliation": [
+     {
+      "name": "Baidu Inc",
+      "place": [
+       "Beijing, China"
+      ]
+     }
+    ],
+    "role": [
+     {
+      "vocabulary": "crossref",
+      "role": "author"
+     }
+    ]
+   },
+   {
+    "given": "Jie",
+    "family": "Chen",
+    "sequence": "additional",
+    "affiliation": [
+     {
+      "name": "School of Electronic and Computer Engineering, Peking University",
+      "place": [
+       "Shenzhen, China"
+      ]
+     }
+    ],
+    "role": [
+     {
+      "vocabulary": "crossref",
+      "role": "author"
+     }
+    ]
+   }
+  ],
+  "title": [
+   "DETRs Beat YOLOs on Real-time Object Detection"
+  ],
+  "subtitle": [],
+  "container-title": [
+   "2024 IEEE/CVF Conference on Computer Vision and Pattern Recognition (CVPR)"
+  ],
+  "volume": null,
+  "issue": null,
+  "page": "16965-16974",
+  "article-number": null,
+  "published-print": {
+   "date-parts": [
+    [
+     2024,
+     6
+    ]
+   ]
+  },
+  "published": {
+   "date-parts": [
+    [
+     2024,
+     6
+    ]
+   ]
+  },
+  "issued": {
+   "date-parts": [
+    [
+     2024,
+     6
+    ]
+   ]
+  },
+  "type": "proceedings-article",
+  "event": {
+   "name": "2024 IEEE/CVF Conference on Computer Vision and Pattern Recognition (CVPR)",
+   "location": "Seattle, WA, USA",
+   "start": {
+    "date-parts": [
+     [
+      2024,
+      6,
+      16
+     ]
+    ]
+   },
+   "end": {
+    "date-parts": [
+     [
+      2024,
+      6,
+      22
+     ]
+    ]
+   }
+  },
+  "DOI": "10.1109/cvpr52733.2024.01605"
+ },
+ "zhang2000": {
+  "author": [
+   {
+    "given": "Z.",
+    "family": "Zhang",
+    "sequence": "first",
+    "affiliation": [],
+    "role": [
+     {
+      "vocabulary": "crossref",
+      "role": "author"
+     }
+    ]
+   }
+  ],
+  "title": [
+   "A flexible new technique for camera calibration"
+  ],
+  "subtitle": [],
+  "container-title": [
+   "IEEE Transactions on Pattern Analysis and Machine Intelligence"
+  ],
+  "volume": "22",
+  "issue": "11",
+  "page": "1330-1334",
+  "article-number": null,
+  "published-print": {
+   "date-parts": [
+    [
+     2000
+    ]
+   ]
+  },
+  "published": {
+   "date-parts": [
+    [
+     2000
+    ]
+   ]
+  },
+  "issued": {
+   "date-parts": [
+    [
+     2000
+    ]
+   ]
+  },
+  "type": "journal-article",
+  "event": null,
+  "DOI": "10.1109/34.888718"
+ },
+ "cuesta1997": {
+  "author": [
+   {
+    "given": "J. A.",
+    "family": "Cuesta-Albertos",
+    "sequence": "first",
+    "affiliation": [],
+    "role": [
+     {
+      "vocabulary": "crossref",
+      "role": "author"
+     }
+    ]
+   },
+   {
+    "given": "A.",
+    "family": "Gordaliza",
+    "sequence": "additional",
+    "affiliation": [],
+    "role": [
+     {
+      "vocabulary": "crossref",
+      "role": "author"
+     }
+    ]
+   },
+   {
+    "given": "C.",
+    "family": "Matrán",
+    "sequence": "additional",
+    "affiliation": [],
+    "role": [
+     {
+      "vocabulary": "crossref",
+      "role": "author"
+     }
+    ]
+   }
+  ],
+  "title": [
+   "Trimmed $k$-means: an attempt to robustify quantizers"
+  ],
+  "subtitle": [],
+  "container-title": [
+   "The Annals of Statistics"
+  ],
+  "volume": "25",
+  "issue": "2",
+  "page": "553-576",
+  "article-number": null,
+  "published-print": {
+   "date-parts": [
+    [
+     1997,
+     4,
+     1
+    ]
+   ]
+  },
+  "published": {
+   "date-parts": [
+    [
+     1997,
+     4,
+     1
+    ]
+   ]
+  },
+  "issued": {
+   "date-parts": [
+    [
+     1997,
+     4,
+     1
+    ]
+   ]
+  },
+  "type": "journal-article",
+  "event": null,
+  "DOI": "10.1214/aos/1031833664"
+ },
+ "pan1985": {
+  "author": [
+   {
+    "given": "Jiapu",
+    "family": "Pan",
+    "sequence": "first",
+    "affiliation": [],
+    "role": [
+     {
+      "vocabulary": "crossref",
+      "role": "author"
+     }
+    ]
+   },
+   {
+    "given": "Willis J.",
+    "family": "Tompkins",
+    "sequence": "additional",
+    "affiliation": [],
+    "role": [
+     {
+      "vocabulary": "crossref",
+      "role": "author"
+     }
+    ]
+   }
+  ],
+  "title": [
+   "A Real-Time QRS Detection Algorithm"
+  ],
+  "subtitle": [],
+  "container-title": [
+   "IEEE Transactions on Biomedical Engineering"
+  ],
+  "volume": "BME-32",
+  "issue": "3",
+  "page": "230-236",
+  "article-number": null,
+  "published-print": {
+   "date-parts": [
+    [
+     1985,
+     3
+    ]
+   ]
+  },
+  "published": {
+   "date-parts": [
+    [
+     1985,
+     3
+    ]
+   ]
+  },
+  "issued": {
+   "date-parts": [
+    [
+     1985,
+     3
+    ]
+   ]
+  },
+  "type": "journal-article",
+  "event": null,
+  "DOI": "10.1109/tbme.1985.325532"
+ },
+ "taskforce1996": {
+  "author": [
+   {
+    "given": "Task Force of the European Society of Cardiology the North A",
+    "family": "Electrophysiology",
+    "sequence": "first",
+    "affiliation": [],
+    "role": [
+     {
+      "vocabulary": "crossref",
+      "role": "author"
+     }
+    ]
+   }
+  ],
+  "title": [
+   "Heart Rate Variability"
+  ],
+  "subtitle": [
+   "Standards of Measurement, Physiological Interpretation, and Clinical Use"
+  ],
+  "container-title": [
+   "Circulation"
+  ],
+  "volume": "93",
+  "issue": "5",
+  "page": "1043-1065",
+  "article-number": null,
+  "published-print": {
+   "date-parts": [
+    [
+     1996,
+     3
+    ]
+   ]
+  },
+  "published": {
+   "date-parts": [
+    [
+     1996,
+     3
+    ]
+   ]
+  },
+  "issued": {
+   "date-parts": [
+    [
+     1996,
+     3
+    ]
+   ]
+  },
+  "type": "journal-article",
+  "event": null,
+  "DOI": "10.1161/01.cir.93.5.1043"
+ },
+ "boyd2011": {
+  "author": [
+   {
+    "given": "Luke J.",
+    "family": "Boyd",
+    "sequence": "first",
+    "affiliation": [],
+    "role": [
+     {
+      "vocabulary": "crossref",
+      "role": "author"
+     }
+    ]
+   },
+   {
+    "given": "Kevin",
+    "family": "Ball",
+    "sequence": "additional",
+    "affiliation": [],
+    "role": [
+     {
+      "vocabulary": "crossref",
+      "role": "author"
+     }
+    ]
+   },
+   {
+    "given": "Robert J.",
+    "family": "Aughey",
+    "sequence": "additional",
+    "affiliation": [],
+    "role": [
+     {
+      "vocabulary": "crossref",
+      "role": "author"
+     }
+    ]
+   }
+  ],
+  "title": [
+   "The Reliability of MinimaxX Accelerometers for Measuring Physical Activity in Australian Football"
+  ],
+  "subtitle": [],
+  "container-title": [
+   "International Journal of Sports Physiology and Performance"
+  ],
+  "volume": "6",
+  "issue": "3",
+  "page": "311-321",
+  "article-number": null,
+  "published-print": {
+   "date-parts": [
+    [
+     2011,
+     9
+    ]
+   ]
+  },
+  "published": {
+   "date-parts": [
+    [
+     2011,
+     9
+    ]
+   ]
+  },
+  "issued": {
+   "date-parts": [
+    [
+     2011,
+     9
+    ]
+   ]
+  },
+  "type": "journal-article",
+  "event": null,
+  "DOI": "10.1123/ijspp.6.3.311"
+ },
+ "barrett2014": {
+  "author": [
+   {
+    "given": "Steve",
+    "family": "Barrett",
+    "sequence": "first",
+    "affiliation": [],
+    "role": [
+     {
+      "vocabulary": "crossref",
+      "role": "author"
+     }
+    ]
+   },
+   {
+    "given": "Adrian",
+    "family": "Midgley",
+    "sequence": "additional",
+    "affiliation": [],
+    "role": [
+     {
+      "vocabulary": "crossref",
+      "role": "author"
+     }
+    ]
+   },
+   {
+    "given": "Ric",
+    "family": "Lovell",
+    "sequence": "additional",
+    "affiliation": [],
+    "role": [
+     {
+      "vocabulary": "crossref",
+      "role": "author"
+     }
+    ]
+   }
+  ],
+  "title": [
+   "PlayerLoad™: Reliability, Convergent Validity, and Influence of Unit Position during Treadmill Running"
+  ],
+  "subtitle": [],
+  "container-title": [
+   "International Journal of Sports Physiology and Performance"
+  ],
+  "volume": "9",
+  "issue": "6",
+  "page": "945-952",
+  "article-number": null,
+  "published-print": {
+   "date-parts": [
+    [
+     2014,
+     11
+    ]
+   ]
+  },
+  "published": {
+   "date-parts": [
+    [
+     2014,
+     11
+    ]
+   ]
+  },
+  "issued": {
+   "date-parts": [
+    [
+     2014,
+     11
+    ]
+   ]
+  },
+  "type": "journal-article",
+  "event": null,
+  "DOI": "10.1123/ijspp.2013-0418"
+ },
+ "townshend2008": {
+  "author": [
+   {
+    "given": "ANDREW D.",
+    "family": "TOWNSHEND",
+    "sequence": "first",
+    "affiliation": [],
+    "role": [
+     {
+      "vocabulary": "crossref",
+      "role": "author"
+     }
+    ]
+   },
+   {
+    "given": "CHARLES J.",
+    "family": "WORRINGHAM",
+    "sequence": "additional",
+    "affiliation": [],
+    "role": [
+     {
+      "vocabulary": "crossref",
+      "role": "author"
+     }
+    ]
+   },
+   {
+    "given": "IAN B.",
+    "family": "STEWART",
+    "sequence": "additional",
+    "affiliation": [],
+    "role": [
+     {
+      "vocabulary": "crossref",
+      "role": "author"
+     }
+    ]
+   }
+  ],
+  "title": [
+   "Assessment of Speed and Position during Human Locomotion Using Nondifferential GPS"
+  ],
+  "subtitle": [],
+  "container-title": [
+   "Medicine &amp; Science in Sports &amp; Exercise"
+  ],
+  "volume": "40",
+  "issue": "1",
+  "page": "124-132",
+  "article-number": null,
+  "published-print": {
+   "date-parts": [
+    [
+     2008,
+     1
+    ]
+   ]
+  },
+  "published": {
+   "date-parts": [
+    [
+     2008,
+     1
+    ]
+   ]
+  },
+  "issued": {
+   "date-parts": [
+    [
+     2008,
+     1
+    ]
+   ]
+  },
+  "type": "journal-article",
+  "event": null,
+  "DOI": "10.1249/mss.0b013e3181590bc2"
+ },
+ "frosio2009": {
+  "author": [
+   {
+    "given": "I.",
+    "family": "Frosio",
+    "sequence": "first",
+    "affiliation": [],
+    "role": [
+     {
+      "vocabulary": "crossref",
+      "role": "author"
+     }
+    ]
+   },
+   {
+    "given": "F.",
+    "family": "Pedersini",
+    "sequence": "additional",
+    "affiliation": [],
+    "role": [
+     {
+      "vocabulary": "crossref",
+      "role": "author"
+     }
+    ]
+   },
+   {
+    "given": "N.A.",
+    "family": "Borghese",
+    "sequence": "additional",
+    "affiliation": [],
+    "role": [
+     {
+      "vocabulary": "crossref",
+      "role": "author"
+     }
+    ]
+   }
+  ],
+  "title": [
+   "Autocalibration of MEMS Accelerometers"
+  ],
+  "subtitle": [],
+  "container-title": [
+   "IEEE Transactions on Instrumentation and Measurement"
+  ],
+  "volume": "58",
+  "issue": "6",
+  "page": "2034-2041",
+  "article-number": null,
+  "published-print": {
+   "date-parts": [
+    [
+     2009,
+     6
+    ]
+   ]
+  },
+  "published": {
+   "date-parts": [
+    [
+     2009,
+     6
+    ]
+   ]
+  },
+  "issued": {
+   "date-parts": [
+    [
+     2009,
+     6
+    ]
+   ]
+  },
+  "type": "journal-article",
+  "event": null,
+  "DOI": "10.1109/tim.2008.2006137"
+ },
+ "tanaka2001": {
+  "author": [
+   {
+    "given": "Hirofumi",
+    "family": "Tanaka",
+    "sequence": "first",
+    "affiliation": [],
+    "role": [
+     {
+      "vocabulary": "crossref",
+      "role": "author"
+     }
+    ]
+   },
+   {
+    "given": "Kevin D",
+    "family": "Monahan",
+    "sequence": "additional",
+    "affiliation": [],
+    "role": [
+     {
+      "vocabulary": "crossref",
+      "role": "author"
+     }
+    ]
+   },
+   {
+    "given": "Douglas R",
+    "family": "Seals",
+    "sequence": "additional",
+    "affiliation": [],
+    "role": [
+     {
+      "vocabulary": "crossref",
+      "role": "author"
+     }
+    ]
+   }
+  ],
+  "title": [
+   "Age-predicted maximal heart rate revisited"
+  ],
+  "subtitle": [],
+  "container-title": [
+   "Journal of the American College of Cardiology"
+  ],
+  "volume": "37",
+  "issue": "1",
+  "page": "153-156",
+  "article-number": null,
+  "published-print": {
+   "date-parts": [
+    [
+     2001,
+     1
+    ]
+   ]
+  },
+  "published": {
+   "date-parts": [
+    [
+     2001,
+     1
+    ]
+   ]
+  },
+  "issued": {
+   "date-parts": [
+    [
+     2001,
+     1
+    ]
+   ]
+  },
+  "type": "journal-article",
+  "event": null,
+  "DOI": "10.1016/s0735-1097(00)01054-8"
+ },
+ "osgnach2010": {
+  "author": [
+   {
+    "given": "CRISTIAN",
+    "family": "OSGNACH",
+    "sequence": "first",
+    "affiliation": [],
+    "role": [
+     {
+      "vocabulary": "crossref",
+      "role": "author"
+     }
+    ]
+   },
+   {
+    "given": "STEFANO",
+    "family": "POSER",
+    "sequence": "additional",
+    "affiliation": [],
+    "role": [
+     {
+      "vocabulary": "crossref",
+      "role": "author"
+     }
+    ]
+   },
+   {
+    "given": "RICCARDO",
+    "family": "BERNARDINI",
+    "sequence": "additional",
+    "affiliation": [],
+    "role": [
+     {
+      "vocabulary": "crossref",
+      "role": "author"
+     }
+    ]
+   },
+   {
+    "given": "ROBERTO",
+    "family": "RINALDO",
+    "sequence": "additional",
+    "affiliation": [],
+    "role": [
+     {
+      "vocabulary": "crossref",
+      "role": "author"
+     }
+    ]
+   },
+   {
+    "given": "PIETRO ENRICO",
+    "family": "DI PRAMPERO",
+    "sequence": "additional",
+    "affiliation": [],
+    "role": [
+     {
+      "vocabulary": "crossref",
+      "role": "author"
+     }
+    ]
+   }
+  ],
+  "title": [
+   "Energy Cost and Metabolic Power in Elite Soccer"
+  ],
+  "subtitle": [
+   "A New Match Analysis Approach"
+  ],
+  "container-title": [
+   "Medicine &amp; Science in Sports &amp; Exercise"
+  ],
+  "volume": "42",
+  "issue": "1",
+  "page": "170-178",
+  "article-number": null,
+  "published-print": {
+   "date-parts": [
+    [
+     2010,
+     1
+    ]
+   ]
+  },
+  "published": {
+   "date-parts": [
+    [
+     2010,
+     1
+    ]
+   ]
+  },
+  "issued": {
+   "date-parts": [
+    [
+     2010,
+     1
+    ]
+   ]
+  },
+  "type": "journal-article",
+  "event": null,
+  "DOI": "10.1249/mss.0b013e3181ae5cfd"
+ },
+ "diprampero2005": {
+  "author": [
+   {
+    "given": "P. E.",
+    "family": "di Prampero",
+    "sequence": "first",
+    "affiliation": [
+     {
+      "name": "Section of Physiology, Department of Biomedical Sciences and MATI(Microgravity, Ageing, Training, Immobility) Centre of Excellence, University of Udine, Udine 33100, Italy"
+     }
+    ],
+    "role": [
+     {
+      "vocabulary": "crossref",
+      "role": "author"
+     }
+    ]
+   },
+   {
+    "given": "S.",
+    "family": "Fusi",
+    "sequence": "additional",
+    "affiliation": [
+     {
+      "name": "Section of Physiology, Department of Biomedical Sciences and MATI(Microgravity, Ageing, Training, Immobility) Centre of Excellence, University of Udine, Udine 33100, Italy"
+     }
+    ],
+    "role": [
+     {
+      "vocabulary": "crossref",
+      "role": "author"
+     }
+    ]
+   },
+   {
+    "given": "L.",
+    "family": "Sepulcri",
+    "sequence": "additional",
+    "affiliation": [
+     {
+      "name": "School of Sport Sciences, University of Udine, Gemona (Udine) 33013,Italy"
+     }
+    ],
+    "role": [
+     {
+      "vocabulary": "crossref",
+      "role": "author"
+     }
+    ]
+   },
+   {
+    "given": "J. B.",
+    "family": "Morin",
+    "sequence": "additional",
+    "affiliation": [
+     {
+      "name": "Laboratory of Physiology, Unit PPEH (Physiology and Physiopathology of Exercise and Handicap), University of Saint-Etienne, 42005 Saint-Etienne cedex 2, France"
+     }
+    ],
+    "role": [
+     {
+      "vocabulary": "crossref",
+      "role": "author"
+     }
+    ]
+   },
+   {
+    "given": "A.",
+    "family": "Belli",
+    "sequence": "additional",
+    "affiliation": [
+     {
+      "name": "Laboratory of Physiology, Unit PPEH (Physiology and Physiopathology of Exercise and Handicap), University of Saint-Etienne, 42005 Saint-Etienne cedex 2, France"
+     }
+    ],
+    "role": [
+     {
+      "vocabulary": "crossref",
+      "role": "author"
+     }
+    ]
+   },
+   {
+    "given": "G.",
+    "family": "Antonutto",
+    "sequence": "additional",
+    "affiliation": [
+     {
+      "name": "Section of Physiology, Department of Biomedical Sciences and MATI(Microgravity, Ageing, Training, Immobility) Centre of Excellence, University of Udine, Udine 33100, Italy"
+     }
+    ],
+    "role": [
+     {
+      "vocabulary": "crossref",
+      "role": "author"
+     }
+    ]
+   }
+  ],
+  "title": [
+   "Sprint running: a new energetic approach"
+  ],
+  "subtitle": [],
+  "container-title": [
+   "Journal of Experimental Biology"
+  ],
+  "volume": "208",
+  "issue": "14",
+  "page": "2809-2816",
+  "article-number": null,
+  "published-print": {
+   "date-parts": [
+    [
+     2005,
+     7,
+     15
+    ]
+   ]
+  },
+  "published": {
+   "date-parts": [
+    [
+     2005,
+     7,
+     15
+    ]
+   ]
+  },
+  "issued": {
+   "date-parts": [
+    [
+     2005,
+     7,
+     15
+    ]
+   ]
+  },
+  "type": "journal-article",
+  "event": null,
+  "DOI": "10.1242/jeb.01700"
+ },
+ "minetti2002": {
+  "author": [
+   {
+    "given": "Alberto E.",
+    "family": "Minetti",
+    "sequence": "first",
+    "affiliation": [
+     {
+      "name": "Centre for Biophysical and Clinical Research into Human Movement, Department of Exercise and Sport Science, Manchester Metropolitan University, Alsager, Cheshire ST7 2HL, United Kingdom; and"
+     }
+    ],
+    "role": [
+     {
+      "vocabulary": "crossref",
+      "role": "author"
+     }
+    ]
+   },
+   {
+    "given": "Christian",
+    "family": "Moia",
+    "sequence": "additional",
+    "affiliation": [
+     {
+      "name": "Département de Physiologie, Centre Médical Universitaire, 1211 Genève 4, Switzerland;"
+     }
+    ],
+    "role": [
+     {
+      "vocabulary": "crossref",
+      "role": "author"
+     }
+    ]
+   },
+   {
+    "given": "Giulio S.",
+    "family": "Roi",
+    "sequence": "additional",
+    "affiliation": [
+     {
+      "name": "Medical Committee, Federation for Sport at Altitude, 13900 Biella, Italy"
+     }
+    ],
+    "role": [
+     {
+      "vocabulary": "crossref",
+      "role": "author"
+     }
+    ]
+   },
+   {
+    "given": "Davide",
+    "family": "Susta",
+    "sequence": "additional",
+    "affiliation": [
+     {
+      "name": "Département de Physiologie, Centre Médical Universitaire, 1211 Genève 4, Switzerland;"
+     }
+    ],
+    "role": [
+     {
+      "vocabulary": "crossref",
+      "role": "author"
+     }
+    ]
+   },
+   {
+    "given": "Guido",
+    "family": "Ferretti",
+    "sequence": "additional",
+    "affiliation": [
+     {
+      "name": "Département de Physiologie, Centre Médical Universitaire, 1211 Genève 4, Switzerland;"
+     }
+    ],
+    "role": [
+     {
+      "vocabulary": "crossref",
+      "role": "author"
+     }
+    ]
+   }
+  ],
+  "title": [
+   "Energy cost of walking and running at extreme uphill and downhill slopes"
+  ],
+  "subtitle": [],
+  "container-title": [
+   "Journal of Applied Physiology"
+  ],
+  "volume": "93",
+  "issue": "3",
+  "page": "1039-1046",
+  "article-number": null,
+  "published-print": {
+   "date-parts": [
+    [
+     2002,
+     9,
+     1
+    ]
+   ]
+  },
+  "published": {
+   "date-parts": [
+    [
+     2002,
+     9,
+     1
+    ]
+   ]
+  },
+  "issued": {
+   "date-parts": [
+    [
+     2002,
+     9,
+     1
+    ]
+   ]
+  },
+  "type": "journal-article",
+  "event": null,
+  "DOI": "10.1152/japplphysiol.01177.2001"
+ },
+ "lovdal2021": {
+  "author": [
+   {
+    "given": "S. Sofie",
+    "family": "Lövdal",
+    "sequence": "first",
+    "affiliation": [],
+    "role": [
+     {
+      "vocabulary": "crossref",
+      "role": "author"
+     }
+    ]
+   },
+   {
+    "given": "Ruud J.R.",
+    "family": "Den Hartigh",
+    "sequence": "additional",
+    "affiliation": [],
+    "role": [
+     {
+      "vocabulary": "crossref",
+      "role": "author"
+     }
+    ]
+   },
+   {
+    "given": "George",
+    "family": "Azzopardi",
+    "sequence": "additional",
+    "affiliation": [],
+    "role": [
+     {
+      "vocabulary": "crossref",
+      "role": "author"
+     }
+    ]
+   }
+  ],
+  "title": [
+   "Injury Prediction in Competitive Runners With Machine Learning"
+  ],
+  "subtitle": [],
+  "container-title": [
+   "International Journal of Sports Physiology and Performance"
+  ],
+  "volume": "16",
+  "issue": "10",
+  "page": "1522-1531",
+  "article-number": null,
+  "published-print": {
+   "date-parts": [
+    [
+     2021
+    ]
+   ]
+  },
+  "published": {
+   "date-parts": [
+    [
+     2021
+    ]
+   ]
+  },
+  "issued": {
+   "date-parts": [
+    [
+     2021
+    ]
+   ]
+  },
+  "type": "journal-article",
+  "event": null,
+  "DOI": "10.1123/ijspp.2020-0518"
+ },
+ "midoglu2024": {
+  "author": [
+   {
+    "ORCID": "https://orcid.org/0000-0003-0991-4418",
+    "authenticated-orcid": false,
+    "given": "Cise",
+    "family": "Midoglu",
+    "sequence": "first",
+    "affiliation": [],
+    "role": [
+     {
+      "vocabulary": "crossref",
+      "role": "author"
+     }
+    ]
+   },
+   {
+    "given": "Andreas",
+    "family": "Kjæreng Winther",
+    "sequence": "additional",
+    "affiliation": [],
+    "role": [
+     {
+      "vocabulary": "crossref",
+      "role": "author"
+     }
+    ]
+   },
+   {
+    "ORCID": "https://orcid.org/0000-0001-6217-2658",
+    "authenticated-orcid": false,
+    "given": "Matthias",
+    "family": "Boeker",
+    "sequence": "additional",
+    "affiliation": [],
+    "role": [
+     {
+      "vocabulary": "crossref",
+      "role": "author"
+     }
+    ]
+   },
+   {
+    "given": "Susann",
+    "family": "Dahl Pettersen",
+    "sequence": "additional",
+    "affiliation": [],
+    "role": [
+     {
+      "vocabulary": "crossref",
+      "role": "author"
+     }
+    ]
+   },
+   {
+    "given": "Sigurd",
+    "family": "Pedersen",
+    "sequence": "additional",
+    "affiliation": [],
+    "role": [
+     {
+      "vocabulary": "crossref",
+      "role": "author"
+     }
+    ]
+   },
+   {
+    "given": "Nourhan",
+    "family": "Ragab",
+    "sequence": "additional",
+    "affiliation": [],
+    "role": [
+     {
+      "vocabulary": "crossref",
+      "role": "author"
+     }
+    ]
+   },
+   {
+    "given": "Tomas",
+    "family": "Kupka",
+    "sequence": "additional",
+    "affiliation": [],
+    "role": [
+     {
+      "vocabulary": "crossref",
+      "role": "author"
+     }
+    ]
+   },
+   {
+    "given": "Steven A.",
+    "family": "Hicks",
+    "sequence": "additional",
+    "affiliation": [],
+    "role": [
+     {
+      "vocabulary": "crossref",
+      "role": "author"
+     }
+    ]
+   },
+   {
+    "ORCID": "https://orcid.org/0000-0002-0192-8981",
+    "authenticated-orcid": false,
+    "given": "Morten",
+    "family": "Bredsgaard Randers",
+    "sequence": "additional",
+    "affiliation": [],
+    "role": [
+     {
+      "vocabulary": "crossref",
+      "role": "author"
+     }
+    ]
+   },
+   {
+    "given": "Ramesh",
+    "family": "Jain",
+    "sequence": "additional",
+    "affiliation": [],
+    "role": [
+     {
+      "vocabulary": "crossref",
+      "role": "author"
+     }
+    ]
+   },
+   {
+    "ORCID": "https://orcid.org/0000-0002-1637-7262",
+    "authenticated-orcid": false,
+    "given": "Håvard J.",
+    "family": "Dagenborg",
+    "sequence": "additional",
+    "affiliation": [],
+    "role": [
+     {
+      "vocabulary": "crossref",
+      "role": "author"
+     }
+    ]
+   },
+   {
+    "ORCID": "https://orcid.org/0000-0003-4700-0529",
+    "authenticated-orcid": false,
+    "given": "Svein Arne",
+    "family": "Pettersen",
+    "sequence": "additional",
+    "affiliation": [],
+    "role": [
+     {
+      "vocabulary": "crossref",
+      "role": "author"
+     }
+    ]
+   },
+   {
+    "ORCID": "https://orcid.org/0000-0001-7067-6477",
+    "authenticated-orcid": false,
+    "given": "Dag",
+    "family": "Johansen",
+    "sequence": "additional",
+    "affiliation": [],
+    "role": [
+     {
+      "vocabulary": "crossref",
+      "role": "author"
+     }
+    ]
+   },
+   {
+    "ORCID": "https://orcid.org/0000-0002-3153-2064",
+    "authenticated-orcid": false,
+    "given": "Michael A.",
+    "family": "Riegler",
+    "sequence": "additional",
+    "affiliation": [],
+    "role": [
+     {
+      "vocabulary": "crossref",
+      "role": "author"
+     }
+    ]
+   },
+   {
+    "ORCID": "https://orcid.org/0000-0003-2073-7029",
+    "authenticated-orcid": false,
+    "given": "Pål",
+    "family": "Halvorsen",
+    "sequence": "additional",
+    "affiliation": [],
+    "role": [
+     {
+      "vocabulary": "crossref",
+      "role": "author"
+     }
+    ]
+   }
+  ],
+  "title": [
+   "A large-scale multivariate soccer athlete health, performance, and position monitoring dataset"
+  ],
+  "subtitle": [],
+  "container-title": [
+   "Scientific Data"
+  ],
+  "volume": "11",
+  "issue": "1",
+  "page": null,
+  "article-number": "553",
+  "published-print": null,
+  "published": {
+   "date-parts": [
+    [
+     2024,
+     5,
+     30
+    ]
+   ]
+  },
+  "issued": {
+   "date-parts": [
+    [
+     2024,
+     5,
+     30
+    ]
+   ]
+  },
+  "type": "journal-article",
+  "event": null,
+  "DOI": "10.1038/s41597-024-03386-x"
+ },
+ "rossi2018": {
+  "author": [
+   {
+    "ORCID": "https://orcid.org/0000-0002-6400-5914",
+    "authenticated-orcid": true,
+    "given": "Alessio",
+    "family": "Rossi",
+    "sequence": "first",
+    "affiliation": [],
+    "role": [
+     {
+      "vocabulary": "crossref",
+      "role": "author"
+     }
+    ]
+   },
+   {
+    "given": "Luca",
+    "family": "Pappalardo",
+    "sequence": "additional",
+    "affiliation": [],
+    "role": [
+     {
+      "vocabulary": "crossref",
+      "role": "author"
+     }
+    ]
+   },
+   {
+    "given": "Paolo",
+    "family": "Cintia",
+    "sequence": "additional",
+    "affiliation": [],
+    "role": [
+     {
+      "vocabulary": "crossref",
+      "role": "author"
+     }
+    ]
+   },
+   {
+    "given": "F. Marcello",
+    "family": "Iaia",
+    "sequence": "additional",
+    "affiliation": [],
+    "role": [
+     {
+      "vocabulary": "crossref",
+      "role": "author"
+     }
+    ]
+   },
+   {
+    "given": "Javier",
+    "family": "Fernàndez",
+    "sequence": "additional",
+    "affiliation": [],
+    "role": [
+     {
+      "vocabulary": "crossref",
+      "role": "author"
+     }
+    ]
+   },
+   {
+    "given": "Daniel",
+    "family": "Medina",
+    "sequence": "additional",
+    "affiliation": [],
+    "role": [
+     {
+      "vocabulary": "crossref",
+      "role": "author"
+     }
+    ]
+   }
+  ],
+  "title": [
+   "Effective injury forecasting in soccer with GPS training data and machine learning"
+  ],
+  "subtitle": [],
+  "container-title": [
+   "PLOS ONE"
+  ],
+  "volume": "13",
+  "issue": "7",
+  "page": "e0201264",
+  "article-number": null,
+  "published-print": null,
+  "published": {
+   "date-parts": [
+    [
+     2018,
+     7,
+     25
+    ]
+   ]
+  },
+  "issued": {
+   "date-parts": [
+    [
+     2018,
+     7,
+     25
+    ]
+   ]
+  },
+  "type": "journal-article",
+  "event": null,
+  "DOI": "10.1371/journal.pone.0201264"
+ },
+ "pilka2023": {
+  "author": [
+   {
+    "ORCID": "https://orcid.org/0000-0003-1206-2076",
+    "authenticated-orcid": false,
+    "given": "Tomasz",
+    "family": "Piłka",
+    "sequence": "first",
+    "affiliation": [
+     {
+      "name": "Faculty of Mathematics and Computer Science, Adam Mickiewicz University, 61-614 Poznań, Poland"
+     },
+     {
+      "name": "KKS Lech Poznań, 60-320 Poznań, Poland"
+     }
+    ],
+    "role": [
+     {
+      "vocabulary": "crossref",
+      "role": "author"
+     }
+    ]
+   },
+   {
+    "given": "Bartłomiej",
+    "family": "Grzelak",
+    "sequence": "additional",
+    "affiliation": [
+     {
+      "name": "Faculty of Mathematics and Computer Science, Adam Mickiewicz University, 61-614 Poznań, Poland"
+     },
+     {
+      "name": "KKS Lech Poznań, 60-320 Poznań, Poland"
+     }
+    ],
+    "role": [
+     {
+      "vocabulary": "crossref",
+      "role": "author"
+     }
+    ]
+   },
+   {
+    "ORCID": "https://orcid.org/0000-0002-7129-5059",
+    "authenticated-orcid": false,
+    "given": "Aleksandra",
+    "family": "Sadurska",
+    "sequence": "additional",
+    "affiliation": [
+     {
+      "name": "Faculty of Mathematics and Computer Science, Adam Mickiewicz University, 61-614 Poznań, Poland"
+     }
+    ],
+    "role": [
+     {
+      "vocabulary": "crossref",
+      "role": "author"
+     }
+    ]
+   },
+   {
+    "ORCID": "https://orcid.org/0000-0002-9969-5257",
+    "authenticated-orcid": false,
+    "given": "Tomasz",
+    "family": "Górecki",
+    "sequence": "additional",
+    "affiliation": [
+     {
+      "name": "Faculty of Mathematics and Computer Science, Adam Mickiewicz University, 61-614 Poznań, Poland"
+     }
+    ],
+    "role": [
+     {
+      "vocabulary": "crossref",
+      "role": "author"
+     }
+    ]
+   },
+   {
+    "ORCID": "https://orcid.org/0000-0002-2897-3176",
+    "authenticated-orcid": false,
+    "given": "Krzysztof",
+    "family": "Dyczkowski",
+    "sequence": "additional",
+    "affiliation": [
+     {
+      "name": "Faculty of Mathematics and Computer Science, Adam Mickiewicz University, 61-614 Poznań, Poland"
+     }
+    ],
+    "role": [
+     {
+      "vocabulary": "crossref",
+      "role": "author"
+     }
+    ]
+   }
+  ],
+  "title": [
+   "Predicting Injuries in Football Based on Data Collected from GPS-Based Wearable Sensors"
+  ],
+  "subtitle": [],
+  "container-title": [
+   "Sensors"
+  ],
+  "volume": "23",
+  "issue": "3",
+  "page": "1227",
+  "article-number": null,
+  "published-print": null,
+  "published": {
+   "date-parts": [
+    [
+     2023,
+     1,
+     20
+    ]
+   ]
+  },
+  "issued": {
+   "date-parts": [
+    [
+     2023,
+     1,
+     20
+    ]
+   ]
+  },
+  "type": "journal-article",
+  "event": null,
+  "DOI": "10.3390/s23031227"
+ },
+ "impellizzeri2020": {
+  "author": [
+   {
+    "given": "Franco M.",
+    "family": "Impellizzeri",
+    "sequence": "first",
+    "affiliation": [],
+    "role": [
+     {
+      "vocabulary": "crossref",
+      "role": "author"
+     }
+    ]
+   },
+   {
+    "given": "Matthew S.",
+    "family": "Tenan",
+    "sequence": "additional",
+    "affiliation": [],
+    "role": [
+     {
+      "vocabulary": "crossref",
+      "role": "author"
+     }
+    ]
+   },
+   {
+    "given": "Tom",
+    "family": "Kempton",
+    "sequence": "additional",
+    "affiliation": [],
+    "role": [
+     {
+      "vocabulary": "crossref",
+      "role": "author"
+     }
+    ]
+   },
+   {
+    "given": "Andrew",
+    "family": "Novak",
+    "sequence": "additional",
+    "affiliation": [],
+    "role": [
+     {
+      "vocabulary": "crossref",
+      "role": "author"
+     }
+    ]
+   },
+   {
+    "given": "Aaron J.",
+    "family": "Coutts",
+    "sequence": "additional",
+    "affiliation": [],
+    "role": [
+     {
+      "vocabulary": "crossref",
+      "role": "author"
+     }
+    ]
+   }
+  ],
+  "title": [
+   "Acute:Chronic Workload Ratio: Conceptual Issues and Fundamental Pitfalls"
+  ],
+  "subtitle": [],
+  "container-title": [
+   "International Journal of Sports Physiology and Performance"
+  ],
+  "volume": "15",
+  "issue": "6",
+  "page": "907-913",
+  "article-number": null,
+  "published-print": {
+   "date-parts": [
+    [
+     2020,
+     7,
+     1
+    ]
+   ]
+  },
+  "published": {
+   "date-parts": [
+    [
+     2020,
+     7,
+     1
+    ]
+   ]
+  },
+  "issued": {
+   "date-parts": [
+    [
+     2020,
+     7,
+     1
+    ]
+   ]
+  },
+  "type": "journal-article",
+  "event": null,
+  "DOI": "10.1123/ijspp.2019-0864"
+ },
+ "impellizzeri2019": {
+  "author": [
+   {
+    "given": "Franco M.",
+    "family": "Impellizzeri",
+    "sequence": "first",
+    "affiliation": [],
+    "role": [
+     {
+      "vocabulary": "crossref",
+      "role": "author"
+     }
+    ]
+   },
+   {
+    "given": "Samuele M.",
+    "family": "Marcora",
+    "sequence": "additional",
+    "affiliation": [],
+    "role": [
+     {
+      "vocabulary": "crossref",
+      "role": "author"
+     }
+    ]
+   },
+   {
+    "given": "Aaron J.",
+    "family": "Coutts",
+    "sequence": "additional",
+    "affiliation": [],
+    "role": [
+     {
+      "vocabulary": "crossref",
+      "role": "author"
+     }
+    ]
+   }
+  ],
+  "title": [
+   "Internal and External Training Load: 15 Years On"
+  ],
+  "subtitle": [],
+  "container-title": [
+   "International Journal of Sports Physiology and Performance"
+  ],
+  "volume": "14",
+  "issue": "2",
+  "page": "270-273",
+  "article-number": null,
+  "published-print": {
+   "date-parts": [
+    [
+     2019,
+     2
+    ]
+   ]
+  },
+  "published": {
+   "date-parts": [
+    [
+     2019,
+     2
+    ]
+   ]
+  },
+  "issued": {
+   "date-parts": [
+    [
+     2019,
+     2
+    ]
+   ]
+  },
+  "type": "journal-article",
+  "event": null,
+  "DOI": "10.1123/ijspp.2018-0935"
+ },
+ "bowen2020": {
+  "author": [
+   {
+    "ORCID": "https://orcid.org/0000-0001-8361-5219",
+    "authenticated-orcid": false,
+    "given": "Laura",
+    "family": "Bowen",
+    "sequence": "first",
+    "affiliation": [],
+    "role": [
+     {
+      "vocabulary": "crossref",
+      "role": "author"
+     }
+    ]
+   },
+   {
+    "given": "Aleksander Stephan",
+    "family": "Gross",
+    "sequence": "additional",
+    "affiliation": [],
+    "role": [
+     {
+      "vocabulary": "crossref",
+      "role": "author"
+     }
+    ]
+   },
+   {
+    "given": "Mo",
+    "family": "Gimpel",
+    "sequence": "additional",
+    "affiliation": [],
+    "role": [
+     {
+      "vocabulary": "crossref",
+      "role": "author"
+     }
+    ]
+   },
+   {
+    "given": "Stewart",
+    "family": "Bruce-Low",
+    "sequence": "additional",
+    "affiliation": [],
+    "role": [
+     {
+      "vocabulary": "crossref",
+      "role": "author"
+     }
+    ]
+   },
+   {
+    "given": "Francois-Xavier",
+    "family": "Li",
+    "sequence": "additional",
+    "affiliation": [],
+    "role": [
+     {
+      "vocabulary": "crossref",
+      "role": "author"
+     }
+    ]
+   }
+  ],
+  "title": [
+   "Spikes in acute:chronic workload ratio (ACWR) associated with a 5–7 times greater injury rate in English Premier League football players: a comprehensive 3-year study"
+  ],
+  "subtitle": [],
+  "container-title": [
+   "British Journal of Sports Medicine"
+  ],
+  "volume": "54",
+  "issue": "12",
+  "page": "731-738",
+  "article-number": null,
+  "published-print": {
+   "date-parts": [
+    [
+     2020,
+     6
+    ]
+   ]
+  },
+  "published": {
+   "date-parts": [
+    [
+     2019,
+     2,
+     21
+    ]
+   ]
+  },
+  "issued": {
+   "date-parts": [
+    [
+     2019,
+     2,
+     21
+    ]
+   ]
+  },
+  "type": "journal-article",
+  "event": null,
+  "DOI": "10.1136/bjsports-2018-099422"
+ },
+ "dalen2021": {
+  "author": [
+   {
+    "ORCID": "https://orcid.org/0000-0003-4062-7601",
+    "authenticated-orcid": false,
+    "given": "Torstein",
+    "family": "Dalen-Lorentsen",
+    "sequence": "first",
+    "affiliation": [],
+    "role": [
+     {
+      "vocabulary": "crossref",
+      "role": "author"
+     }
+    ]
+   },
+   {
+    "given": "John",
+    "family": "Bjørneboe",
+    "sequence": "additional",
+    "affiliation": [],
+    "role": [
+     {
+      "vocabulary": "crossref",
+      "role": "author"
+     }
+    ]
+   },
+   {
+    "ORCID": "https://orcid.org/0000-0003-3713-8938",
+    "authenticated-orcid": false,
+    "given": "Benjamin",
+    "family": "Clarsen",
+    "sequence": "additional",
+    "affiliation": [],
+    "role": [
+     {
+      "vocabulary": "crossref",
+      "role": "author"
+     }
+    ]
+   },
+   {
+    "given": "Markus",
+    "family": "Vagle",
+    "sequence": "additional",
+    "affiliation": [],
+    "role": [
+     {
+      "vocabulary": "crossref",
+      "role": "author"
+     }
+    ]
+   },
+   {
+    "given": "Morten Wang",
+    "family": "Fagerland",
+    "sequence": "additional",
+    "affiliation": [],
+    "role": [
+     {
+      "vocabulary": "crossref",
+      "role": "author"
+     }
+    ]
+   },
+   {
+    "given": "Thor Einar",
+    "family": "Andersen",
+    "sequence": "additional",
+    "affiliation": [],
+    "role": [
+     {
+      "vocabulary": "crossref",
+      "role": "author"
+     }
+    ]
+   }
+  ],
+  "title": [
+   "Does load management using the acute:chronic workload ratio prevent health problems? A cluster randomised trial of 482 elite youth footballers of both sexes"
+  ],
+  "subtitle": [],
+  "container-title": [
+   "British Journal of Sports Medicine"
+  ],
+  "volume": "55",
+  "issue": "2",
+  "page": "108-114",
+  "article-number": null,
+  "published-print": {
+   "date-parts": [
+    [
+     2021,
+     1
+    ]
+   ]
+  },
+  "published": {
+   "date-parts": [
+    [
+     2020,
+     10,
+     9
+    ]
+   ]
+  },
+  "issued": {
+   "date-parts": [
+    [
+     2020,
+     10,
+     9
+    ]
+   ]
+  },
+  "type": "journal-article",
+  "event": null,
+  "DOI": "10.1136/bjsports-2020-103003"
+ },
+ "low2020": {
+  "author": [
+   {
+    "ORCID": "https://orcid.org/0000-0002-5767-9865",
+    "authenticated-orcid": false,
+    "given": "Benedict",
+    "family": "Low",
+    "sequence": "first",
+    "affiliation": [],
+    "role": [
+     {
+      "vocabulary": "crossref",
+      "role": "author"
+     }
+    ]
+   },
+   {
+    "ORCID": "https://orcid.org/0000-0001-6605-9505",
+    "authenticated-orcid": false,
+    "given": "Diogo",
+    "family": "Coutinho",
+    "sequence": "additional",
+    "affiliation": [],
+    "role": [
+     {
+      "vocabulary": "crossref",
+      "role": "author"
+     }
+    ]
+   },
+   {
+    "ORCID": "https://orcid.org/0000-0001-7874-4104",
+    "authenticated-orcid": false,
+    "given": "Bruno",
+    "family": "Gonçalves",
+    "sequence": "additional",
+    "affiliation": [],
+    "role": [
+     {
+      "vocabulary": "crossref",
+      "role": "author"
+     }
+    ]
+   },
+   {
+    "ORCID": "https://orcid.org/0000-0001-7059-5319",
+    "authenticated-orcid": false,
+    "given": "Robert",
+    "family": "Rein",
+    "sequence": "additional",
+    "affiliation": [],
+    "role": [
+     {
+      "vocabulary": "crossref",
+      "role": "author"
+     }
+    ]
+   },
+   {
+    "given": "Daniel",
+    "family": "Memmert",
+    "sequence": "additional",
+    "affiliation": [],
+    "role": [
+     {
+      "vocabulary": "crossref",
+      "role": "author"
+     }
+    ]
+   },
+   {
+    "ORCID": "https://orcid.org/0000-0003-2335-9991",
+    "authenticated-orcid": false,
+    "given": "Jaime",
+    "family": "Sampaio",
+    "sequence": "additional",
+    "affiliation": [],
+    "role": [
+     {
+      "vocabulary": "crossref",
+      "role": "author"
+     }
+    ]
+   }
+  ],
+  "title": [
+   "A Systematic Review of Collective Tactical Behaviours in Football Using Positional Data"
+  ],
+  "subtitle": [],
+  "container-title": [
+   "Sports Medicine"
+  ],
+  "volume": "50",
+  "issue": "2",
+  "page": "343-385",
+  "article-number": null,
+  "published-print": {
+   "date-parts": [
+    [
+     2020,
+     2
+    ]
+   ]
+  },
+  "published": {
+   "date-parts": [
+    [
+     2019,
+     9,
+     30
+    ]
+   ]
+  },
+  "issued": {
+   "date-parts": [
+    [
+     2019,
+     9,
+     30
+    ]
+   ]
+  },
+  "type": "journal-article",
+  "event": null,
+  "DOI": "10.1007/s40279-019-01194-7"
+ },
+ "wang2024tacticai": {
+  "author": [
+   {
+    "ORCID": "https://orcid.org/0000-0002-0748-5376",
+    "authenticated-orcid": false,
+    "given": "Zhe",
+    "family": "Wang",
+    "sequence": "first",
+    "affiliation": [],
+    "role": [
+     {
+      "vocabulary": "crossref",
+      "role": "author"
+     }
+    ]
+   },
+   {
+    "ORCID": "https://orcid.org/0000-0002-2820-4692",
+    "authenticated-orcid": false,
+    "given": "Petar",
+    "family": "Veličković",
+    "sequence": "additional",
+    "affiliation": [],
+    "role": [
+     {
+      "vocabulary": "crossref",
+      "role": "author"
+     }
+    ]
+   },
+   {
+    "ORCID": "https://orcid.org/0000-0002-3646-5286",
+    "authenticated-orcid": false,
+    "given": "Daniel",
+    "family": "Hennes",
+    "sequence": "additional",
+    "affiliation": [],
+    "role": [
+     {
+      "vocabulary": "crossref",
+      "role": "author"
+     }
+    ]
+   },
+   {
+    "ORCID": "https://orcid.org/0000-0003-1624-0220",
+    "authenticated-orcid": false,
+    "given": "Nenad",
+    "family": "Tomašev",
+    "sequence": "additional",
+    "affiliation": [],
+    "role": [
+     {
+      "vocabulary": "crossref",
+      "role": "author"
+     }
+    ]
+   },
+   {
+    "given": "Laurel",
+    "family": "Prince",
+    "sequence": "additional",
+    "affiliation": [],
+    "role": [
+     {
+      "vocabulary": "crossref",
+      "role": "author"
+     }
+    ]
+   },
+   {
+    "given": "Michael",
+    "family": "Kaisers",
+    "sequence": "additional",
+    "affiliation": [],
+    "role": [
+     {
+      "vocabulary": "crossref",
+      "role": "author"
+     }
+    ]
+   },
+   {
+    "given": "Yoram",
+    "family": "Bachrach",
+    "sequence": "additional",
+    "affiliation": [],
+    "role": [
+     {
+      "vocabulary": "crossref",
+      "role": "author"
+     }
+    ]
+   },
+   {
+    "given": "Romuald",
+    "family": "Elie",
+    "sequence": "additional",
+    "affiliation": [],
+    "role": [
+     {
+      "vocabulary": "crossref",
+      "role": "author"
+     }
+    ]
+   },
+   {
+    "given": "Li Kevin",
+    "family": "Wenliang",
+    "sequence": "additional",
+    "affiliation": [],
+    "role": [
+     {
+      "vocabulary": "crossref",
+      "role": "author"
+     }
+    ]
+   },
+   {
+    "given": "Federico",
+    "family": "Piccinini",
+    "sequence": "additional",
+    "affiliation": [],
+    "role": [
+     {
+      "vocabulary": "crossref",
+      "role": "author"
+     }
+    ]
+   },
+   {
+    "given": "William",
+    "family": "Spearman",
+    "sequence": "additional",
+    "affiliation": [],
+    "role": [
+     {
+      "vocabulary": "crossref",
+      "role": "author"
+     }
+    ]
+   },
+   {
+    "given": "Ian",
+    "family": "Graham",
+    "sequence": "additional",
+    "affiliation": [],
+    "role": [
+     {
+      "vocabulary": "crossref",
+      "role": "author"
+     }
+    ]
+   },
+   {
+    "given": "Jerome",
+    "family": "Connor",
+    "sequence": "additional",
+    "affiliation": [],
+    "role": [
+     {
+      "vocabulary": "crossref",
+      "role": "author"
+     }
+    ]
+   },
+   {
+    "given": "Yi",
+    "family": "Yang",
+    "sequence": "additional",
+    "affiliation": [],
+    "role": [
+     {
+      "vocabulary": "crossref",
+      "role": "author"
+     }
+    ]
+   },
+   {
+    "given": "Adrià",
+    "family": "Recasens",
+    "sequence": "additional",
+    "affiliation": [],
+    "role": [
+     {
+      "vocabulary": "crossref",
+      "role": "author"
+     }
+    ]
+   },
+   {
+    "given": "Mina",
+    "family": "Khan",
+    "sequence": "additional",
+    "affiliation": [],
+    "role": [
+     {
+      "vocabulary": "crossref",
+      "role": "author"
+     }
+    ]
+   },
+   {
+    "given": "Nathalie",
+    "family": "Beauguerlange",
+    "sequence": "additional",
+    "affiliation": [],
+    "role": [
+     {
+      "vocabulary": "crossref",
+      "role": "author"
+     }
+    ]
+   },
+   {
+    "given": "Pablo",
+    "family": "Sprechmann",
+    "sequence": "additional",
+    "affiliation": [],
+    "role": [
+     {
+      "vocabulary": "crossref",
+      "role": "author"
+     }
+    ]
+   },
+   {
+    "given": "Pol",
+    "family": "Moreno",
+    "sequence": "additional",
+    "affiliation": [],
+    "role": [
+     {
+      "vocabulary": "crossref",
+      "role": "author"
+     }
+    ]
+   },
+   {
+    "ORCID": "https://orcid.org/0000-0001-7876-9256",
+    "authenticated-orcid": false,
+    "given": "Nicolas",
+    "family": "Heess",
+    "sequence": "additional",
+    "affiliation": [],
+    "role": [
+     {
+      "vocabulary": "crossref",
+      "role": "author"
+     }
+    ]
+   },
+   {
+    "ORCID": "https://orcid.org/0000-0003-2960-8418",
+    "authenticated-orcid": false,
+    "given": "Michael",
+    "family": "Bowling",
+    "sequence": "additional",
+    "affiliation": [],
+    "role": [
+     {
+      "vocabulary": "crossref",
+      "role": "author"
+     }
+    ]
+   },
+   {
+    "given": "Demis",
+    "family": "Hassabis",
+    "sequence": "additional",
+    "affiliation": [],
+    "role": [
+     {
+      "vocabulary": "crossref",
+      "role": "author"
+     }
+    ]
+   },
+   {
+    "ORCID": "https://orcid.org/0000-0001-7929-1944",
+    "authenticated-orcid": false,
+    "given": "Karl",
+    "family": "Tuyls",
+    "sequence": "additional",
+    "affiliation": [],
+    "role": [
+     {
+      "vocabulary": "crossref",
+      "role": "author"
+     }
+    ]
+   }
+  ],
+  "title": [
+   "TacticAI: an AI assistant for football tactics"
+  ],
+  "subtitle": [],
+  "container-title": [
+   "Nature Communications"
+  ],
+  "volume": "15",
+  "issue": "1",
+  "page": null,
+  "article-number": "1906",
+  "published-print": null,
+  "published": {
+   "date-parts": [
+    [
+     2024,
+     3,
+     19
+    ]
+   ]
+  },
+  "issued": {
+   "date-parts": [
+    [
+     2024,
+     3,
+     19
+    ]
+   ]
+  },
+  "type": "journal-article",
+  "event": null,
+  "DOI": "10.1038/s41467-024-45965-x"
+ },
+ "honda2022": {
+  "author": [
+   {
+    "given": "Yutaro",
+    "family": "Honda",
+    "sequence": "first",
+    "affiliation": [
+     {
+      "name": "The University of Tokyo"
+     }
+    ],
+    "role": [
+     {
+      "vocabulary": "crossref",
+      "role": "author"
+     }
+    ]
+   },
+   {
+    "given": "Rei",
+    "family": "Kawakami",
+    "sequence": "additional",
+    "affiliation": [
+     {
+      "name": "Tokyo Institute of Technology"
+     }
+    ],
+    "role": [
+     {
+      "vocabulary": "crossref",
+      "role": "author"
+     }
+    ]
+   },
+   {
+    "given": "Ryota",
+    "family": "Yoshihashi",
+    "sequence": "additional",
+    "affiliation": [
+     {
+      "name": "Tokyo Institute of Technology"
+     }
+    ],
+    "role": [
+     {
+      "vocabulary": "crossref",
+      "role": "author"
+     }
+    ]
+   },
+   {
+    "given": "Kenta",
+    "family": "Kato",
+    "sequence": "additional",
+    "affiliation": [
+     {
+      "name": "Data Stadium Inc."
+     }
+    ],
+    "role": [
+     {
+      "vocabulary": "crossref",
+      "role": "author"
+     }
+    ]
+   },
+   {
+    "given": "Takeshi",
+    "family": "Naemura",
+    "sequence": "additional",
+    "affiliation": [
+     {
+      "name": "The University of Tokyo"
+     }
+    ],
+    "role": [
+     {
+      "vocabulary": "crossref",
+      "role": "author"
+     }
+    ]
+   }
+  ],
+  "title": [
+   "Pass Receiver Prediction in Soccer using Video and Players’ Trajectories"
+  ],
+  "subtitle": [],
+  "container-title": [
+   "2022 IEEE/CVF Conference on Computer Vision and Pattern Recognition Workshops (CVPRW)"
+  ],
+  "volume": null,
+  "issue": null,
+  "page": "3502-3511",
+  "article-number": null,
+  "published-print": {
+   "date-parts": [
+    [
+     2022,
+     6
+    ]
+   ]
+  },
+  "published": {
+   "date-parts": [
+    [
+     2022,
+     6
+    ]
+   ]
+  },
+  "issued": {
+   "date-parts": [
+    [
+     2022,
+     6
+    ]
+   ]
+  },
+  "type": "proceedings-article",
+  "event": {
+   "name": "2022 IEEE/CVF Conference on Computer Vision and Pattern Recognition Workshops (CVPRW)",
+   "location": "New Orleans, LA, USA",
+   "start": {
+    "date-parts": [
+     [
+      2022,
+      6,
+      19
+     ]
+    ]
+   },
+   "end": {
+    "date-parts": [
+     [
+      2022,
+      6,
+      20
+     ]
+    ]
+   }
+  },
+  "DOI": "10.1109/cvprw56347.2022.00394"
+ },
+ "zheng2025": {
+  "author": [
+   {
+    "ORCID": "https://orcid.org/0009-0008-0884-3121",
+    "authenticated-orcid": false,
+    "given": "Fucheng",
+    "family": "Zheng",
+    "sequence": "first",
+    "affiliation": [
+     {
+      "name": "Department of Electrical and Electronic Engineering, Auckland University of Technology, 55 Wellesley Street East, Auckland 1010, New Zealand"
+     }
+    ],
+    "role": [
+     {
+      "vocabulary": "crossref",
+      "role": "author"
+     }
+    ]
+   },
+   {
+    "ORCID": "https://orcid.org/0000-0002-2832-7190",
+    "authenticated-orcid": false,
+    "given": "Duaa Zuhair",
+    "family": "Al-Hamid",
+    "sequence": "additional",
+    "affiliation": [
+     {
+      "name": "Department of Computer and Information Sciences, Auckland University of Technology, 55 Wellesley Street East, Auckland 1010, New Zealand"
+     }
+    ],
+    "role": [
+     {
+      "vocabulary": "crossref",
+      "role": "author"
+     }
+    ]
+   },
+   {
+    "ORCID": "https://orcid.org/0000-0002-5375-8961",
+    "authenticated-orcid": false,
+    "given": "Peter Han Joo",
+    "family": "Chong",
+    "sequence": "additional",
+    "affiliation": [
+     {
+      "name": "Department of Electrical and Electronic Engineering, Auckland University of Technology, 55 Wellesley Street East, Auckland 1010, New Zealand"
+     }
+    ],
+    "role": [
+     {
+      "vocabulary": "crossref",
+      "role": "author"
+     }
+    ]
+   },
+   {
+    "ORCID": "https://orcid.org/0000-0002-4654-5861",
+    "authenticated-orcid": false,
+    "given": "Cheng",
+    "family": "Yang",
+    "sequence": "additional",
+    "affiliation": [
+     {
+      "name": "Zyetric Technologies Ltd., Auckland 1011, New Zealand"
+     }
+    ],
+    "role": [
+     {
+      "vocabulary": "crossref",
+      "role": "author"
+     }
+    ]
+   },
+   {
+    "ORCID": "https://orcid.org/0000-0003-2241-0767",
+    "authenticated-orcid": false,
+    "given": "Xue Jun",
+    "family": "Li",
+    "sequence": "additional",
+    "affiliation": [
+     {
+      "name": "Department of Electrical and Electronic Engineering, Auckland University of Technology, 55 Wellesley Street East, Auckland 1010, New Zealand"
+     }
+    ],
+    "role": [
+     {
+      "vocabulary": "crossref",
+      "role": "author"
+     }
+    ]
+   }
+  ],
+  "title": [
+   "A Review of Computer Vision Technology for Football Videos"
+  ],
+  "subtitle": [],
+  "container-title": [
+   "Information"
+  ],
+  "volume": "16",
+  "issue": "5",
+  "page": "355",
+  "article-number": null,
+  "published-print": null,
+  "published": {
+   "date-parts": [
+    [
+     2025,
+     4,
+     28
+    ]
+   ]
+  },
+  "issued": {
+   "date-parts": [
+    [
+     2025,
+     4,
+     28
+    ]
+   ]
+  },
+  "type": "journal-article",
+  "event": null,
+  "DOI": "10.3390/info16050355"
+ },
+ "anzer2022": {
+  "author": [
+   {
+    "ORCID": "https://orcid.org/0000-0003-3129-8359",
+    "authenticated-orcid": false,
+    "given": "Gabriel",
+    "family": "Anzer",
+    "sequence": "first",
+    "affiliation": [],
+    "role": [
+     {
+      "vocabulary": "crossref",
+      "role": "author"
+     }
+    ]
+   },
+   {
+    "ORCID": "https://orcid.org/0000-0001-8613-6635",
+    "authenticated-orcid": false,
+    "given": "Pascal",
+    "family": "Bauer",
+    "sequence": "additional",
+    "affiliation": [],
+    "role": [
+     {
+      "vocabulary": "crossref",
+      "role": "author"
+     }
+    ]
+   }
+  ],
+  "title": [
+   "Expected passes"
+  ],
+  "subtitle": [
+   "Determining the difficulty of a pass in football (soccer) using spatio-temporal data"
+  ],
+  "container-title": [
+   "Data Mining and Knowledge Discovery"
+  ],
+  "volume": "36",
+  "issue": "1",
+  "page": "295-317",
+  "article-number": null,
+  "published-print": {
+   "date-parts": [
+    [
+     2022,
+     1
+    ]
+   ]
+  },
+  "published": {
+   "date-parts": [
+    [
+     2022,
+     1
+    ]
+   ]
+  },
+  "issued": {
+   "date-parts": [
+    [
+     2022,
+     1
+    ]
+   ]
+  },
+  "type": "journal-article",
+  "event": null,
+  "DOI": "10.1007/s10618-021-00810-3"
+ },
+ "cristian1989": {
+  "author": [
+   {
+    "given": "Flaviu",
+    "family": "Cristian",
+    "sequence": "first",
+    "affiliation": [],
+    "role": [
+     {
+      "vocabulary": "crossref",
+      "role": "author"
+     }
+    ]
+   }
+  ],
+  "title": [
+   "Probabilistic clock synchronization"
+  ],
+  "subtitle": [],
+  "container-title": [
+   "Distributed Computing"
+  ],
+  "volume": "3",
+  "issue": "3",
+  "page": "146-158",
+  "article-number": null,
+  "published-print": {
+   "date-parts": [
+    [
+     1989,
+     9
+    ]
+   ]
+  },
+  "published": {
+   "date-parts": [
+    [
+     1989,
+     9
+    ]
+   ]
+  },
+  "issued": {
+   "date-parts": [
+    [
+     1989,
+     9
+    ]
+   ]
+  },
+  "type": "journal-article",
+  "event": null,
+  "DOI": "10.1007/bf01784024"
+ },
+ "teixeira2010": {
+  "author": [
+   {
+    "given": "Thiago",
+    "family": "Teixeira",
+    "sequence": "first",
+    "affiliation": [
+     {
+      "name": "Yale University, New Haven, CT, USA"
+     }
+    ],
+    "role": [
+     {
+      "vocabulary": "crossref",
+      "role": "author"
+     }
+    ]
+   },
+   {
+    "given": "Deokwoo",
+    "family": "Jung",
+    "sequence": "additional",
+    "affiliation": [
+     {
+      "name": "Yale University, New Haven, CT, USA"
+     }
+    ],
+    "role": [
+     {
+      "vocabulary": "crossref",
+      "role": "author"
+     }
+    ]
+   },
+   {
+    "given": "Andreas",
+    "family": "Savvides",
+    "sequence": "additional",
+    "affiliation": [
+     {
+      "name": "Yale University, New Haven, CT, USA"
+     }
+    ],
+    "role": [
+     {
+      "vocabulary": "crossref",
+      "role": "author"
+     }
+    ]
+   }
+  ],
+  "title": [
+   "Tasking networked CCTV cameras and mobile phones to identify and localize multiple people"
+  ],
+  "subtitle": [],
+  "container-title": [
+   "Proceedings of the 12th ACM international conference on Ubiquitous computing"
+  ],
+  "volume": null,
+  "issue": null,
+  "page": "213-222",
+  "article-number": null,
+  "published-print": {
+   "date-parts": [
+    [
+     2010,
+     9,
+     26
+    ]
+   ]
+  },
+  "published": {
+   "date-parts": [
+    [
+     2010,
+     9,
+     26
+    ]
+   ]
+  },
+  "issued": {
+   "date-parts": [
+    [
+     2010,
+     9,
+     26
+    ]
+   ]
+  },
+  "type": "proceedings-article",
+  "event": {
+   "name": "Ubicomp '10: The 2010 ACM Conference on Ubiquitous Computing",
+   "location": "Copenhagen Denmark",
+   "acronym": "Ubicomp '10",
+   "sponsor": [
+    "SIGMOBILE ACM Special Interest Group on Mobility of Systems, Users, Data and Computing",
+    "SIGCHI ACM Special Interest Group on Computer-Human Interaction",
+    "University of Florida University of Florida"
+   ]
+  },
+  "DOI": "10.1145/1864349.1864367"
+ },
+ "kalman1960": {
+  "author": [
+   {
+    "given": "R. E.",
+    "family": "Kalman",
+    "sequence": "first",
+    "affiliation": [
+     {
+      "name": "Research Institute for Advanced Study, Baltimore, Md."
+     }
+    ],
+    "role": [
+     {
+      "vocabulary": "crossref",
+      "role": "author"
+     }
+    ]
+   }
+  ],
+  "title": [
+   "A New Approach to Linear Filtering and Prediction Problems"
+  ],
+  "subtitle": [],
+  "container-title": [
+   "Journal of Basic Engineering"
+  ],
+  "volume": "82",
+  "issue": "1",
+  "page": "35-45",
+  "article-number": null,
+  "published-print": {
+   "date-parts": [
+    [
+     1960,
+     3,
+     1
+    ]
+   ]
+  },
+  "published": {
+   "date-parts": [
+    [
+     1960,
+     3,
+     1
+    ]
+   ]
+  },
+  "issued": {
+   "date-parts": [
+    [
+     1960,
+     3,
+     1
+    ]
+   ]
+  },
+  "type": "journal-article",
+  "event": null,
+  "DOI": "10.1115/1.3662552"
+ },
+ "kuhn1955": {
+  "author": [
+   {
+    "given": "H. W.",
+    "family": "Kuhn",
+    "sequence": "first",
+    "affiliation": [],
+    "role": [
+     {
+      "vocabulary": "crossref",
+      "role": "author"
+     }
+    ]
+   }
+  ],
+  "title": [
+   "The Hungarian method for the assignment problem"
+  ],
+  "subtitle": [],
+  "container-title": [
+   "Naval Research Logistics Quarterly"
+  ],
+  "volume": "2",
+  "issue": "1-2",
+  "page": "83-97",
+  "article-number": null,
+  "published-print": {
+   "date-parts": [
+    [
+     1955,
+     3
+    ]
+   ]
+  },
+  "published": {
+   "date-parts": [
+    [
+     1955,
+     3
+    ]
+   ]
+  },
+  "issued": {
+   "date-parts": [
+    [
+     1955,
+     3
+    ]
+   ]
+  },
+  "type": "journal-article",
+  "event": null,
+  "DOI": "10.1002/nav.3800020109"
+ },
+ "mahony2008": {
+  "author": [
+   {
+    "given": "Robert",
+    "family": "Mahony",
+    "sequence": "first",
+    "affiliation": [],
+    "role": [
+     {
+      "vocabulary": "crossref",
+      "role": "author"
+     }
+    ]
+   },
+   {
+    "given": "Tarek",
+    "family": "Hamel",
+    "sequence": "additional",
+    "affiliation": [],
+    "role": [
+     {
+      "vocabulary": "crossref",
+      "role": "author"
+     }
+    ]
+   },
+   {
+    "given": "Jean-Michel",
+    "family": "Pflimlin",
+    "sequence": "additional",
+    "affiliation": [],
+    "role": [
+     {
+      "vocabulary": "crossref",
+      "role": "author"
+     }
+    ]
+   }
+  ],
+  "title": [
+   "Nonlinear Complementary Filters on the Special Orthogonal Group"
+  ],
+  "subtitle": [],
+  "container-title": [
+   "IEEE Transactions on Automatic Control"
+  ],
+  "volume": "53",
+  "issue": "5",
+  "page": "1203-1218",
+  "article-number": null,
+  "published-print": {
+   "date-parts": [
+    [
+     2008,
+     6
+    ]
+   ]
+  },
+  "published": {
+   "date-parts": [
+    [
+     2008,
+     6
+    ]
+   ]
+  },
+  "issued": {
+   "date-parts": [
+    [
+     2008,
+     6
+    ]
+   ]
+  },
+  "type": "journal-article",
+  "event": null,
+  "DOI": "10.1109/tac.2008.923738"
+ },
+ "chen2016": {
+  "author": [
+   {
+    "given": "Tianqi",
+    "family": "Chen",
+    "sequence": "first",
+    "affiliation": [
+     {
+      "name": "University of Washington, Seattle, WA, USA"
+     }
+    ],
+    "role": [
+     {
+      "vocabulary": "crossref",
+      "role": "author"
+     }
+    ]
+   },
+   {
+    "given": "Carlos",
+    "family": "Guestrin",
+    "sequence": "additional",
+    "affiliation": [
+     {
+      "name": "University of Washington, Seattle, WA, USA"
+     }
+    ],
+    "role": [
+     {
+      "vocabulary": "crossref",
+      "role": "author"
+     }
+    ]
+   }
+  ],
+  "title": [
+   "XGBoost"
+  ],
+  "subtitle": [
+   "A Scalable Tree Boosting System"
+  ],
+  "container-title": [
+   "Proceedings of the 22nd ACM SIGKDD International Conference on Knowledge Discovery and Data Mining"
+  ],
+  "volume": null,
+  "issue": null,
+  "page": "785-794",
+  "article-number": null,
+  "published-print": {
+   "date-parts": [
+    [
+     2016,
+     8,
+     13
+    ]
+   ]
+  },
+  "published": {
+   "date-parts": [
+    [
+     2016,
+     8,
+     13
+    ]
+   ]
+  },
+  "issued": {
+   "date-parts": [
+    [
+     2016,
+     8,
+     13
+    ]
+   ]
+  },
+  "type": "proceedings-article",
+  "event": {
+   "name": "KDD '16: The 22nd ACM SIGKDD International Conference on Knowledge Discovery and Data Mining",
+   "location": "San Francisco California USA",
+   "acronym": "KDD '16",
+   "sponsor": [
+    "SIGMOD ACM Special Interest Group on Management of Data",
+    "SIGKDD ACM Special Interest Group on Knowledge Discovery in Data"
+   ]
+  },
+  "DOI": "10.1145/2939672.2939785"
+ },
+ "kabsch1976": {
+  "author": [
+   {
+    "given": "W.",
+    "family": "Kabsch",
+    "sequence": "first",
+    "affiliation": [],
+    "role": [
+     {
+      "vocabulary": "crossref",
+      "role": "author"
+     }
+    ]
+   }
+  ],
+  "title": [
+   "A solution for the best rotation to relate two sets of vectors"
+  ],
+  "subtitle": [],
+  "container-title": [
+   "Acta Crystallographica Section A"
+  ],
+  "volume": "32",
+  "issue": "5",
+  "page": "922-923",
+  "article-number": null,
+  "published-print": {
+   "date-parts": [
+    [
+     1976,
+     9,
+     1
+    ]
+   ]
+  },
+  "published": {
+   "date-parts": [
+    [
+     1976,
+     9,
+     1
+    ]
+   ]
+  },
+  "issued": {
+   "date-parts": [
+    [
+     1976,
+     9,
+     1
+    ]
+   ]
+  },
+  "type": "journal-article",
+  "event": null,
+  "DOI": "10.1107/s0567739476001873"
+ },
+ "mohr2003": {
+  "author": [
+   {
+    "given": "MAGNI",
+    "family": "MOHR",
+    "sequence": "first",
+    "affiliation": [],
+    "role": [
+     {
+      "vocabulary": "crossref",
+      "role": "author"
+     }
+    ]
+   },
+   {
+    "given": "PETER",
+    "family": "KRUSTRUP",
+    "sequence": "additional",
+    "affiliation": [],
+    "role": [
+     {
+      "vocabulary": "crossref",
+      "role": "author"
+     }
+    ]
+   },
+   {
+    "given": "JENS",
+    "family": "BANGSBO",
+    "sequence": "additional",
+    "affiliation": [],
+    "role": [
+     {
+      "vocabulary": "crossref",
+      "role": "author"
+     }
+    ]
+   }
+  ],
+  "title": [
+   "Match performance of high-standard soccer players with special reference to development of fatigue"
+  ],
+  "subtitle": [],
+  "container-title": [
+   "Journal of Sports Sciences"
+  ],
+  "volume": "21",
+  "issue": "7",
+  "page": "519-528",
+  "article-number": null,
+  "published-print": {
+   "date-parts": [
+    [
+     2003,
+     1
+    ]
+   ]
+  },
+  "published": {
+   "date-parts": [
+    [
+     2003,
+     1
+    ]
+   ]
+  },
+  "issued": {
+   "date-parts": [
+    [
+     2003,
+     1
+    ]
+   ]
+  },
+  "type": "journal-article",
+  "event": null,
+  "DOI": "10.1080/0264041031000071182"
+ },
+ "bradley2013": {
+  "author": [
+   {
+    "given": "Paul S.",
+    "family": "Bradley",
+    "sequence": "first",
+    "affiliation": [],
+    "role": [
+     {
+      "vocabulary": "crossref",
+      "role": "author"
+     }
+    ]
+   },
+   {
+    "given": "Timothy D.",
+    "family": "Noakes",
+    "sequence": "additional",
+    "affiliation": [],
+    "role": [
+     {
+      "vocabulary": "crossref",
+      "role": "author"
+     }
+    ]
+   }
+  ],
+  "title": [
+   "Match running performance fluctuations in elite soccer: Indicative of fatigue, pacing or situational influences?"
+  ],
+  "subtitle": [],
+  "container-title": [
+   "Journal of Sports Sciences"
+  ],
+  "volume": "31",
+  "issue": "15",
+  "page": "1627-1638",
+  "article-number": null,
+  "published-print": {
+   "date-parts": [
+    [
+     2013,
+     11
+    ]
+   ]
+  },
+  "published": {
+   "date-parts": [
+    [
+     2013,
+     11
+    ]
+   ]
+  },
+  "issued": {
+   "date-parts": [
+    [
+     2013,
+     11
+    ]
+   ]
+  },
+  "type": "journal-article",
+  "event": null,
+  "DOI": "10.1080/02640414.2013.796062"
+ },
+ "sun2025gta": {
+  "author": [
+   {
+    "ORCID": "https://orcid.org/0009-0009-8710-7858",
+    "authenticated-orcid": false,
+    "given": "Jiacheng",
+    "family": "Sun",
+    "sequence": "first",
+    "affiliation": [],
+    "role": [
+     {
+      "vocabulary": "crossref",
+      "role": "author"
+     }
+    ]
+   },
+   {
+    "ORCID": "https://orcid.org/0009-0009-2474-8869",
+    "authenticated-orcid": false,
+    "given": "Hsiang-Wei",
+    "family": "Huang",
+    "sequence": "additional",
+    "affiliation": [],
+    "role": [
+     {
+      "vocabulary": "crossref",
+      "role": "author"
+     }
+    ]
+   },
+   {
+    "ORCID": "https://orcid.org/0009-0004-2631-6756",
+    "authenticated-orcid": false,
+    "given": "Cheng-Yen",
+    "family": "Yang",
+    "sequence": "additional",
+    "affiliation": [],
+    "role": [
+     {
+      "vocabulary": "crossref",
+      "role": "author"
+     }
+    ]
+   },
+   {
+    "ORCID": "https://orcid.org/0000-0003-4462-6497",
+    "authenticated-orcid": false,
+    "given": "Zhongyu",
+    "family": "Jiang",
+    "sequence": "additional",
+    "affiliation": [],
+    "role": [
+     {
+      "vocabulary": "crossref",
+      "role": "author"
+     }
+    ]
+   },
+   {
+    "ORCID": "https://orcid.org/0000-0002-8877-2421",
+    "authenticated-orcid": false,
+    "given": "Jenq-Neng",
+    "family": "Hwang",
+    "sequence": "additional",
+    "affiliation": [],
+    "role": [
+     {
+      "vocabulary": "crossref",
+      "role": "author"
+     }
+    ]
+   }
+  ],
+  "title": [
+   "GTA: Global Tracklet Association for Multi-object Tracking in Sports"
+  ],
+  "subtitle": [],
+  "container-title": [
+   "Lecture Notes in Computer Science",
+   "Computer Vision – ACCV 2024 Workshops"
+  ],
+  "volume": null,
+  "issue": null,
+  "page": "74-87",
+  "article-number": null,
+  "published-print": {
+   "date-parts": [
+    [
+     2025
+    ]
+   ]
+  },
+  "published": {
+   "date-parts": [
+    [
+     2025
+    ]
+   ]
+  },
+  "issued": {
+   "date-parts": [
+    [
+     2025
+    ]
+   ]
+  },
+  "type": "book-chapter",
+  "event": null,
+  "DOI": "10.1007/978-981-96-2644-1_6"
+ },
+ "koshkina2024": {
+  "author": [
+   {
+    "given": "Maria",
+    "family": "Koshkina",
+    "sequence": "first",
+    "affiliation": [
+     {
+      "name": "York University,Toronto,Canada"
+     }
+    ],
+    "role": [
+     {
+      "vocabulary": "crossref",
+      "role": "author"
+     }
+    ]
+   },
+   {
+    "given": "James H.",
+    "family": "Elder",
+    "sequence": "additional",
+    "affiliation": [
+     {
+      "name": "York University,Toronto,Canada"
+     }
+    ],
+    "role": [
+     {
+      "vocabulary": "crossref",
+      "role": "author"
+     }
+    ]
+   }
+  ],
+  "title": [
+   "A General Framework for Jersey Number Recognition in Sports Video"
+  ],
+  "subtitle": [],
+  "container-title": [
+   "2024 IEEE/CVF Conference on Computer Vision and Pattern Recognition Workshops (CVPRW)"
+  ],
+  "volume": null,
+  "issue": null,
+  "page": "3235-3244",
+  "article-number": null,
+  "published-print": {
+   "date-parts": [
+    [
+     2024,
+     6,
+     17
+    ]
+   ]
+  },
+  "published": {
+   "date-parts": [
+    [
+     2024,
+     6,
+     17
+    ]
+   ]
+  },
+  "issued": {
+   "date-parts": [
+    [
+     2024,
+     6,
+     17
+    ]
+   ]
+  },
+  "type": "proceedings-article",
+  "event": {
+   "name": "2024 IEEE/CVF Conference on Computer Vision and Pattern Recognition Workshops (CVPRW)",
+   "location": "Seattle, WA, USA",
+   "start": {
+    "date-parts": [
+     [
+      2024,
+      6,
+      17
+     ]
+    ]
+   },
+   "end": {
+    "date-parts": [
+     [
+      2024,
+      6,
+      18
+     ]
+    ]
+   }
+  },
+  "DOI": "10.1109/cvprw63382.2024.00329"
+ },
+ "teixeira2025": {
+  "author": [
+   {
+    "given": "José E.",
+    "family": "Teixeira",
+    "sequence": "first",
+    "affiliation": [],
+    "role": [
+     {
+      "vocabulary": "crossref",
+      "role": "author"
+     }
+    ]
+   },
+   {
+    "given": "Eduardo",
+    "family": "Maio",
+    "sequence": "additional",
+    "affiliation": [],
+    "role": [
+     {
+      "vocabulary": "crossref",
+      "role": "author"
+     }
+    ]
+   },
+   {
+    "given": "Pedro",
+    "family": "Afonso",
+    "sequence": "additional",
+    "affiliation": [],
+    "role": [
+     {
+      "vocabulary": "crossref",
+      "role": "author"
+     }
+    ]
+   },
+   {
+    "given": "Samuel",
+    "family": "Encarnação",
+    "sequence": "additional",
+    "affiliation": [],
+    "role": [
+     {
+      "vocabulary": "crossref",
+      "role": "author"
+     }
+    ]
+   },
+   {
+    "given": "Guilherme F.",
+    "family": "Machado",
+    "sequence": "additional",
+    "affiliation": [],
+    "role": [
+     {
+      "vocabulary": "crossref",
+      "role": "author"
+     }
+    ]
+   },
+   {
+    "given": "Ryland",
+    "family": "Morgans",
+    "sequence": "additional",
+    "affiliation": [],
+    "role": [
+     {
+      "vocabulary": "crossref",
+      "role": "author"
+     }
+    ]
+   },
+   {
+    "given": "Tiago M.",
+    "family": "Barbosa",
+    "sequence": "additional",
+    "affiliation": [],
+    "role": [
+     {
+      "vocabulary": "crossref",
+      "role": "author"
+     }
+    ]
+   },
+   {
+    "given": "António M.",
+    "family": "Monteiro",
+    "sequence": "additional",
+    "affiliation": [],
+    "role": [
+     {
+      "vocabulary": "crossref",
+      "role": "author"
+     }
+    ]
+   },
+   {
+    "given": "Pedro",
+    "family": "Forte",
+    "sequence": "additional",
+    "affiliation": [],
+    "role": [
+     {
+      "vocabulary": "crossref",
+      "role": "author"
+     }
+    ]
+   },
+   {
+    "given": "Ricardo",
+    "family": "Ferraz",
+    "sequence": "additional",
+    "affiliation": [],
+    "role": [
+     {
+      "vocabulary": "crossref",
+      "role": "author"
+     }
+    ]
+   },
+   {
+    "given": "Luís",
+    "family": "Branquinho",
+    "sequence": "additional",
+    "affiliation": [],
+    "role": [
+     {
+      "vocabulary": "crossref",
+      "role": "author"
+     }
+    ]
+   }
+  ],
+  "title": [
+   "Mapping football tactical behavior and collective dynamics with artificial intelligence: a systematic review"
+  ],
+  "subtitle": [],
+  "container-title": [
+   "Frontiers in Sports and Active Living"
+  ],
+  "volume": "7",
+  "issue": null,
+  "page": null,
+  "article-number": "1569155",
+  "published-print": null,
+  "published": {
+   "date-parts": [
+    [
+     2025,
+     5,
+     30
+    ]
+   ]
+  },
+  "issued": {
+   "date-parts": [
+    [
+     2025,
+     5,
+     30
+    ]
+   ]
+  },
+  "type": "journal-article",
+  "event": null,
+  "DOI": "10.3389/fspor.2025.1569155"
+ },
+ "chenlittle2019": {
+  "author": [
+   {
+    "given": "Jianhui",
+    "family": "Chen",
+    "sequence": "first",
+    "affiliation": [],
+    "role": [
+     {
+      "vocabulary": "crossref",
+      "role": "author"
+     }
+    ]
+   },
+   {
+    "given": "James J.",
+    "family": "Little",
+    "sequence": "additional",
+    "affiliation": [],
+    "role": [
+     {
+      "vocabulary": "crossref",
+      "role": "author"
+     }
+    ]
+   }
+  ],
+  "title": [
+   "Sports Camera Calibration via Synthetic Data"
+  ],
+  "subtitle": [],
+  "container-title": [
+   "2019 IEEE/CVF Conference on Computer Vision and Pattern Recognition Workshops (CVPRW)"
+  ],
+  "volume": null,
+  "issue": null,
+  "page": "2497-2504",
+  "article-number": null,
+  "published-print": {
+   "date-parts": [
+    [
+     2019,
+     6
+    ]
+   ]
+  },
+  "published": {
+   "date-parts": [
+    [
+     2019,
+     6
+    ]
+   ]
+  },
+  "issued": {
+   "date-parts": [
+    [
+     2019,
+     6
+    ]
+   ]
+  },
+  "type": "proceedings-article",
+  "event": {
+   "name": "2019 IEEE/CVF Conference on Computer Vision and Pattern Recognition Workshops (CVPRW)",
+   "location": "Long Beach, CA, USA",
+   "start": {
+    "date-parts": [
+     [
+      2019,
+      6,
+      16
+     ]
+    ]
+   },
+   "end": {
+    "date-parts": [
+     [
+      2019,
+      6,
+      17
+     ]
+    ]
+   }
+  },
+  "DOI": "10.1109/cvprw.2019.00305"
+ },
+ "sha2020": {
+  "author": [
+   {
+    "given": "Long",
+    "family": "Sha",
+    "sequence": "first",
+    "affiliation": [],
+    "role": [
+     {
+      "vocabulary": "crossref",
+      "role": "author"
+     }
+    ]
+   },
+   {
+    "given": "Jennifer",
+    "family": "Hobbs",
+    "sequence": "additional",
+    "affiliation": [],
+    "role": [
+     {
+      "vocabulary": "crossref",
+      "role": "author"
+     }
+    ]
+   },
+   {
+    "given": "Panna",
+    "family": "Felsen",
+    "sequence": "additional",
+    "affiliation": [],
+    "role": [
+     {
+      "vocabulary": "crossref",
+      "role": "author"
+     }
+    ]
+   },
+   {
+    "given": "Xinyu",
+    "family": "Wei",
+    "sequence": "additional",
+    "affiliation": [],
+    "role": [
+     {
+      "vocabulary": "crossref",
+      "role": "author"
+     }
+    ]
+   },
+   {
+    "given": "Patrick",
+    "family": "Lucey",
+    "sequence": "additional",
+    "affiliation": [],
+    "role": [
+     {
+      "vocabulary": "crossref",
+      "role": "author"
+     }
+    ]
+   },
+   {
+    "given": "Sujoy",
+    "family": "Ganguly",
+    "sequence": "additional",
+    "affiliation": [],
+    "role": [
+     {
+      "vocabulary": "crossref",
+      "role": "author"
+     }
+    ]
+   }
+  ],
+  "title": [
+   "End-to-End Camera Calibration for Broadcast Videos"
+  ],
+  "subtitle": [],
+  "container-title": [
+   "2020 IEEE/CVF Conference on Computer Vision and Pattern Recognition (CVPR)"
+  ],
+  "volume": null,
+  "issue": null,
+  "page": "13624-13633",
+  "article-number": null,
+  "published-print": {
+   "date-parts": [
+    [
+     2020,
+     6
+    ]
+   ]
+  },
+  "published": {
+   "date-parts": [
+    [
+     2020,
+     6
+    ]
+   ]
+  },
+  "issued": {
+   "date-parts": [
+    [
+     2020,
+     6
+    ]
+   ]
+  },
+  "type": "proceedings-article",
+  "event": {
+   "name": "2020 IEEE/CVF Conference on Computer Vision and Pattern Recognition (CVPR)",
+   "location": "Seattle, WA, USA",
+   "start": {
+    "date-parts": [
+     [
+      2020,
+      6,
+      13
+     ]
+    ]
+   },
+   "end": {
+    "date-parts": [
+     [
+      2020,
+      6,
+      19
+     ]
+    ]
+   }
+  },
+  "DOI": "10.1109/cvpr42600.2020.01364"
+ },
+ "li2020streaming": {
+  "author": [
+   {
+    "given": "Mengtian",
+    "family": "Li",
+    "sequence": "first",
+    "affiliation": [],
+    "role": [
+     {
+      "vocabulary": "crossref",
+      "role": "author"
+     }
+    ]
+   },
+   {
+    "given": "Yu-Xiong",
+    "family": "Wang",
+    "sequence": "additional",
+    "affiliation": [],
+    "role": [
+     {
+      "vocabulary": "crossref",
+      "role": "author"
+     }
+    ]
+   },
+   {
+    "given": "Deva",
+    "family": "Ramanan",
+    "sequence": "additional",
+    "affiliation": [],
+    "role": [
+     {
+      "vocabulary": "crossref",
+      "role": "author"
+     }
+    ]
+   }
+  ],
+  "title": [
+   "Towards Streaming Perception"
+  ],
+  "subtitle": [],
+  "container-title": [
+   "Lecture Notes in Computer Science",
+   "Computer Vision – ECCV 2020"
+  ],
+  "volume": null,
+  "issue": null,
+  "page": "473-488",
+  "article-number": null,
+  "published-print": {
+   "date-parts": [
+    [
+     2020
+    ]
+   ]
+  },
+  "published": {
+   "date-parts": [
+    [
+     2020
+    ]
+   ]
+  },
+  "issued": {
+   "date-parts": [
+    [
+     2020
+    ]
+   ]
+  },
+  "type": "book-chapter",
+  "event": null,
+  "DOI": "10.1007/978-3-030-58536-5_28"
+ }
+}

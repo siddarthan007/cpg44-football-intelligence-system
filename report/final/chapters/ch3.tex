@@ -1,0 +1,79 @@
+\chapter{METHODOLOGY ADOPTED}
+\section{Investigative Techniques}
+\textbf{Investigative Technique Involved: EXPERIMENTAL.}
+
+The project is experimental because its central questions are answered by controlled measurement. Each component makes a claim that can be tested: that an association method preserves identity, that a registration method places players correctly on the pitch, or that a risk model ranks athletes better than a simple indicator. For each claim the independent variable (the method), the dependent variable (the metric) and the control (a baseline on identical inputs) were defined before the evaluation. The control for tracking is ByteTrack \cite{zhang2022} on identical cached detections, the control for pitch registration is frame-to-frame homography, and the control for the injury model is a model that uses weekly distance only.
+
+Data was partitioned to prevent leakage between development and evaluation. Video clips were not shared between training and testing, athletes were not shared between folds of the injury model, and a complete season was held out for the soreness model. Detector and tracker parameters were selected on nine validation clips, and the 49 official test clips were evaluated once. Thresholds for jersey numbers were selected on one half of the test tracks and evaluated on the other half.
+
+The investigation proceeded in four stages. In the first stage, requirements were derived from the literature and from the constraints of a college team. In the second stage, components were implemented and evaluated separately on public data or on recordings of the vest. In the third stage, the integrated system was applied to matches that were not part of any training data, and the estimated pitch was compared visually and numerically with the field markings. The fourth stage consists of controlled field trials in which a player wears the vest on a marked pitch with reference instruments; its protocol is described in Section~\ref{sec:field}.
+
+\section{Proposed Solution}
+The proposed solution is shown in Figure~\ref{fig:pipeline}. Two processing paths, one for video and one for telemetry, convert raw data into player states on a common pitch and clock. The paths are joined by the fusion module and provide inputs to the analytics modules.
+
+\begin{figure}[!htbp]\centering
+\diagram{\begin{tikzpicture}[node distance=8mm and 8mm]
+\node[box](v1){Video\\25 frames/s};\node[box,right=of v1](v2){Detection of\\players and ball};\node[box,right=of v2](v3){Tracking and\\re-identification};\node[box,right=of v3](v4){Team and\\jersey number};\node[box,right=of v4](v5){Pitch\\registration};
+\node[box,below=34mm of v1](s1){Vest data\\IMU, ECG, GPS};\node[box,right=of s1](s2){Relay and\\sensor hub};\node[box,right=of s2](s3){Validation and\\calibration};\node[box,right=of s3](s4){Filtering and\\beat detection};\node[box,right=of s4](s5){Speed, load,\\heart rate};
+\node[box,minimum width=36mm,minimum height=11mm] (f) at ($(v4.south)!0.5!(s4.north)$) {Clock alignment and\\wearer association};
+\node[box,right=14mm of v5](t){Ball trajectory,\\events, tactics};\node[box] (l) at (t |- s5) {Load, injury and\\soreness models};\node[box] (u) at (t |- f) {Dashboard};
+\foreach \a/\b in {v1/v2,v2/v3,v3/v4,v4/v5,s1/s2,s2/s3,s3/s4,s4/s5,v5/t,s5/l,t/u,l/u}{\draw[arr](\a)--(\b);}
+\draw[arr](v5.south)|-([yshift=2mm]f.east);\draw[arr](s5.north)|-([yshift=-2mm]f.east);\draw[arr](f.west)--++(-14mm,0)node[lab,left]{identified\\player};
+\draw[arr]([yshift=0mm]f.east)--(u.west);
+\begin{scope}[on background layer]\node[grp,fit=(v1)(v5),label={[lab]above left:Vision path}]{};\node[grp,fit=(s1)(s5),label={[lab]below left:Telemetry path}]{};\end{scope}
+\end{tikzpicture}}
+\caption{Combined vision and telemetry pipeline}\label{fig:pipeline}
+\end{figure}
+
+\subsection{Vision subsystem}
+Players, goalkeepers, referees and the ball are detected by a YOLOv8m network trained on SoccerNet-Tracking \cite{ultralytics,cioppa2022}. Association follows the two-stage scheme of ByteTrack \cite{zhang2022} with three extensions: expanded IoU \cite{huang2024}, camera-motion compensation, and appearance features from a ResNet-18 network with BNNeck trained on football crops \cite{he2016,luo2019}. After a recording ends, track fragments are linked when motion, size and appearance are consistent \cite{sun2025gta}. Teams are determined by clustering the jersey colour of each identity in CIELAB space with trimming of outliers \cite{cuesta1997}; the colour of the local playing surface is removed before clustering. Jersey numbers are recognised over the complete track with attention-based multiple-instance learning \cite{ilse2018}.
+
+Pitch registration uses a camera model with fixed position and variable orientation and focal length, which is fitted to the field markings in every frame. Comparable models have been used for broadcast registration \cite{chenlittle2019,sha2020}. The ball is located by a minimum-cost path through candidate detections, and aerial sections are reconstructed with a ballistic model as in recent single-camera methods \cite{grad2026}.
+
+\subsection{Live operation}
+The live tracker uses the same detector, compiled with TensorRT. Each frame is transferred to the graphics processor once and shared by detection, appearance extraction and motion estimation. Detection of the next frame overlaps with tracking of the current frame, and frames that cannot be processed in time are discarded, which prevents accumulation of delay.
+
+\subsection{Wearable subsystem}
+The ESP32-S3 samples the MPU-6050 at 50 Hz, the AD8232 ECG front end at 250 Hz in a dedicated task, and the NEO-6M receiver at 5 Hz. Samples carry microsecond device time referenced to NTP. Batches are compressed and transmitted over HTTPS, and a queue stores up to 15 s of data during network interruptions. The battery level is estimated through a resistive divider on GPIO 1 and filtered to compensate for the load-induced voltage drop.
+
+\subsection{Signal conditioning}
+IMU frames are validated before use. Gyroscope bias is estimated while the vest is stationary, and accelerometer bias and scale are fitted from static poses \cite{frosio2009}. Orientation is estimated by a complementary filter \cite{mahony2008}. Heartbeats are detected with the method of Pan and Tompkins \cite{pan1985}. GPS position and Doppler speed \cite{townshend2008} are combined by a Kalman filter \cite{kalman1960}, and zero velocity is imposed when the IMU indicates no movement.
+
+\subsection{Fusion and analytics}
+The laptop estimates its offset to the relay clock from the shortest round trips \cite{cristian1989}. The wearer is identified by correlating vest movement with the speed of every tracked player over a range of lags \cite{teixeira2010}; several vests are assigned jointly with the Hungarian method \cite{kuhn1955}. Tactical analysis uses team shape, pitch control and pass options. Physical analysis uses Equations~\ref{eq:cost} to \ref{eq:trimp}, and the risk models are described in Section~\ref{sec:algorithms}.
+
+\subsection{Design rationale}
+Two design decisions determined the final architecture. First, heart rate is obtained from a chest ECG (AD8232) instead of an optical sensor (PPG), because optical measurements are strongly affected by limb motion during running, whereas the electrical signal retains identifiable QRS complexes. Second, pitch registration uses a constrained PTZ camera instead of an unconstrained homography. A homography has eight degrees of freedom per frame and accumulates drift during rapid camera motion; the PTZ model has four, and a single camera position shared by all frames allows the result to be verified.
+
+\section{Work Breakdown Structure}
+The work breakdown structure is shown in Figure~\ref{fig:wbs}. Vision and wearable components were developed in parallel, followed by communication and synchronisation, analytics, application and evaluation. The schedule is given in Section~\ref{sec:schedule}.
+
+\begin{figure}[!htbp]\centering
+\diagram{\begin{tikzpicture}[lv/.style={box,minimum width=29mm,minimum height=9mm},node distance=3mm and 4mm]
+\node[lv](a){1.1 Vision};\node[lv,right=of a](b){1.2 Wearable vest};\node[lv,right=of b](c){1.3 Communication};\node[lv,right=of c](d){1.4 Analytics};\node[lv,right=of d](e){1.5 Dashboard};\node[lv,right=of e](f){1.6 Evaluation};
+\node[lv,minimum width=50mm] (r) at ($(c.north)!0.5!(d.north)+(0,14mm)$) {1.0 Touchline};
+\foreach \n in {a,b,c,d,e,f}{\draw(r.south)--++(0,-4mm)-|(\n.north);}
+\node[lv,below=of a](a1){Detection, tracking};\node[lv,below=of a1](a2){Team, jersey number};\node[lv,below=of a2](a3){Pitch, ball};
+\node[lv,below=of b](b1){Circuit, firmware};\node[lv,below=of b1](b2){Calibration};\node[lv,below=of b2](b3){ECG, IMU, GPS};
+\node[lv,below=of c](c1){Relay service};\node[lv,below=of c1](c2){Clock alignment};\node[lv,below=of c2](c3){Phone video};
+\node[lv,below=of d](d1){Tactics};\node[lv,below=of d1](d2){Physical load};\node[lv,below=of d2](d3){Risk models};
+\node[lv,below=of e](e1){Vest pages};\node[lv,below=of e1](e2){Match pages};\node[lv,below=of e2](e3){Setup pages};
+\node[lv,below=of f](f1){Benchmarks};\node[lv,below=of f1](f2){Automated tests};\node[lv,below=of f2](f3){Field trials};
+\end{tikzpicture}}
+\caption{Work breakdown structure}\label{fig:wbs}
+\end{figure}
+
+\section{Tools and Technologies Used}
+Table~\ref{tab:tools} lists the tools and technologies.
+
+\begin{table}[!htbp]\caption{Tools and technologies}\label{tab:tools}
+\begin{tabularx}{\textwidth}{@{}L{2.35in}Y@{}}\toprule\textbf{Tool} & \textbf{Purpose}\\\midrule
+Python 3.11, PyTorch, Ultralytics, TensorRT & Detection, appearance and jersey number models\\\rg
+OpenCV, NumPy, SciPy & Video decoding, camera motion, registration, filtering\\\rg
+scikit-learn, XGBoost \cite{chen2016} & Clustering, pass-completion, injury and soreness models\\\rg
+FastAPI, WebSocket, WebRTC \cite{webrtc}, coturn & Application service, relay, phone video\\\rg
+React, TypeScript, Vite, three.js & Dashboard and three-dimensional replay\\\rg
+Arduino core for ESP32-S3, FreeRTOS & Vest firmware\\\rg
+Docker, Caddy & Relay deployment\\\rg
+pytest, Git & Automated testing and version control\\\bottomrule
+\end{tabularx}\end{table}

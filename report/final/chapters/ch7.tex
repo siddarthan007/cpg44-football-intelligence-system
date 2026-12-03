@@ -1,0 +1,97 @@
+\chapter{PROJECT METRICS}
+\section{Challenges Faced}
+\textbf{Heart rate during exercise.} Optical pulse measurement was strongly affected by movement. It was replaced by a chest ECG with an AD8232 front end, adaptive beat detection and rejection of artefacts.
+
+\textbf{Registration of a moving camera.} Broadcast and sideline cameras pan and zoom continuously, and unconstrained homography accumulates drift. The PTZ camera model with a fixed position, aligned to the field markings in every frame, addressed this problem.
+
+\textbf{Identity under occlusion.} Players of one team have similar appearance and frequently overlap. Expanded IoU, trained appearance features and offline linking were combined, and uncertain identities remain unnamed.
+
+\textbf{Real-time performance on a laptop.} Detection, appearance extraction and motion estimation compete for one graphics processor. Compiled inference, shared frames and overlapping execution provided 25 frames per second.
+
+\textbf{Reliable transmission.} Wireless interruptions are common on a playing field. Samples are buffered, numbered and transmitted over a persistent connection, so that a receiver can resume after a disconnection.
+
+\textbf{Restricted campus network.} Direct connections between devices are not permitted on the campus network. A relay with a public address and a TURN server was deployed.
+
+\section{Relevant Subjects}
+Table~\ref{tab:subjects} lists the subjects applied in the project.
+
+\begin{table}[!htbp]\caption{Relevant subjects}\label{tab:subjects}
+\begin{tabularx}{\textwidth}{@{}L{2.4in}Y@{}}\toprule\textbf{Subject} & \textbf{Application}\\\midrule
+Machine Learning & Detection, re-identification, jersey numbers, risk models\\\rg
+Image Processing and Computer Vision & Camera model, field lines, jersey colour, ball trajectory\\\rg
+Data Structures and Algorithms & Assignment, path search, queues\\\rg
+Computer Networks & Relay, WebSocket, WebRTC, clock alignment\\\rg
+Embedded Systems and Microprocessors & Firmware, I2C, UART, analog acquisition, power supply\\\rg
+Probability and Statistics & Filtering, evaluation, calibration, uncertainty\\\rg
+Software Engineering & Requirements, design diagrams, testing\\\rg
+Database and Web Technologies & Session storage, interfaces, dashboard\\\rg
+Operating Systems & Threads and real-time scheduling\\\bottomrule
+\end{tabularx}\end{table}
+
+\section{Interdisciplinary Knowledge Sharing}
+The project required knowledge beyond computer science. Electronics was applied in the power path, the voltage divider and the ECG front end. Physiology provided the interpretation of heart rate, exertion and training load, sports science provided the definitions of speed zones and body load, and geodesy was required to place GPS measurements on a pitch. Members responsible for hardware explained the sensors and their limitations to the team, and members responsible for software explained the processing and its validation, so that the complete measurement chain was understood by all members.
+
+\section{Peer Assessment Matrix}
+Each member rates the contribution of every member on a scale from 1 (minimum) to 5 (maximum) in Table~\ref{tab:peer}.
+
+\begin{table}[!htbp]\centering\caption{Peer assessment matrix}\label{tab:peer}
+\renewcommand{\arraystretch}{1.5}\begin{tabular}{llccccc}\toprule
+ & & \multicolumn{5}{c}{\textbf{Evaluation of}}\\\cmidrule(l){3-7} & & \textbf{S1} & \textbf{S2} & \textbf{S3} & \textbf{S4} & \textbf{S5}\\\midrule
+\multirow{5}{*}{\textbf{Evaluation by}} & S1 & \blank & \blank & \blank & \blank & \blank\\ & S2 & \blank & \blank & \blank & \blank & \blank\\ & S3 & \blank & \blank & \blank & \blank & \blank\\ & S4 & \blank & \blank & \blank & \blank & \blank\\ & S5 & \blank & \blank & \blank & \blank & \blank\\\bottomrule
+\end{tabular}\end{table}
+
+S1: Siddartha Nepal; S2: Raghav Agrawal; S3: Bibek Kumar Thagunna; S4: Suyogya Sedhai; S5: Om Narayan Yadav.
+
+\section{Role Playing and Work Schedule}\label{sec:schedule}
+Table~\ref{tab:roles} gives the principal role of each member, and Figure~\ref{fig:gantt} shows the schedule.
+
+\begin{table}[!htbp]\caption{Roles of the team members}\label{tab:roles}
+\begin{tabularx}{\textwidth}{@{}L{1.9in}Y@{}}\toprule\textbf{Member} & \textbf{Principal role}\\\midrule
+Siddartha Nepal & Coordination, vision pipeline, tactics and integration\\\rg
+Raghav Agrawal & Vest hardware, firmware and hardware testing\\\rg
+Bibek Kumar Thagunna & Data preparation, model training and evaluation\\\rg
+Suyogya Sedhai & Tactical indicators, dashboard design and user testing\\\rg
+Om Narayan Yadav & Data collection, clock and pitch calibration, testing\\\bottomrule
+\end{tabularx}\end{table}
+
+\begin{figure}[!htbp]\centering
+\diagram{\begin{tikzpicture}[x=12mm,y=7mm]
+\foreach \m/\i in {Mar/0,Apr/1,May/2,Jun/3,Jul/4,Aug/5,Sep/6,Oct/7,Nov/8,Dec/9}{\node[font=\footnotesize] at (\i+0.5,0.6) {\m};\draw[gray!50] (\i,0.2)--(\i,-9.2);}\draw[gray!50] (10,0.2)--(10,-9.2);
+\foreach \t/\a/\b/\r in {Proposal and literature/0/2/1,Detection and tracking/2.5/6/2,Vest prototype and recording/3.5/5.8/3,Mid-semester evaluation/5.5/6.2/4,Identity and tactics/5.8/8.6/5,ECG vest and firmware/6.5/8.9/6,Relay and clock alignment/6.5/8.9/7,Risk models and dashboard/7.8/9.1/8,Testing and documentation/8.5/9.4/9}{\node[anchor=east,font=\footnotesize] at (-0.1,-\r+0.5) {\t};\fill[black!55,rounded corners=1pt] (\a,-\r+0.28) rectangle (\b,-\r+0.72);}
+\end{tikzpicture}}
+\caption{Work schedule, 2026}\label{fig:gantt}
+\end{figure}
+
+\section[Student Outcomes Description and Performance Indicators (A-K Mapping)]{Student Outcomes (SO) Description and Performance Indicators (PI)}
+Table~\ref{tab:so} maps the student outcomes to the project.
+
+\begin{xltabular}{\linewidth}{>{\centering\arraybackslash}p{0.4in}L{2.6in}Y}
+\caption{SO1-SO7 mapping for the course `UCS794- Capstone Project'}\label{tab:so}\\\toprule\rowcolor{yellow}\textbf{SO} & \textbf{SO Description} & \textbf{Outcome}\\\midrule\endfirsthead\toprule\rowcolor{yellow}\textbf{SO} & \textbf{SO Description} & \textbf{Outcome}\\\midrule\endhead
+\bottomrule\endlastfoot
+1.1 & Ability to identify and formulate problems related to computational domain & Identified the separation of video and wearable data and formulated it as clock alignment, pitch registration and wearer association.\\\rg
+1.2 & Apply engineering, science, and mathematics body of knowledge to obtain analytical, numerical, and statistical solutions to solve engineering problems & Applied projective geometry, Kalman filtering, least squares, signal processing and statistical learning.\\\rg
+2.1 & Design computing system(s) to address needs in different problem domains and build prototypes, simulations, proof of concepts, wherever necessary, that meet design and implementation specifications & Designed the vest, firmware, relay, vision pipeline and dashboard as a working prototype.\\\rg
+2.2 & Ability to analyze the economic trade-offs in computing systems & Compared component cost, commercial subscriptions and detector accuracy against inference time.\\\rg
+3.1 & Prepare and present variety of documents such as project or laboratory reports according to computing standards and protocols & Prepared the proposal, mid-semester and final reports, user guide, build guide and presentation.\\\rg
+3.3 & Able to communicate effectively with peers in well organized and logical manner using adequate technical knowledge to solve computational domain problems and issues & Defined message formats and interfaces between subsystems and reviewed them jointly.\\\rg
+4.1 & Aware of ethical and professional responsibilities while designing and implementing computing solutions and innovations & Retained player data locally, required consent for trials, cited all sources and described injury output as an indicator.\\\rg
+4.3 & Evaluate computational engineering solutions considering environmental, societal, and economic contexts & Considered reuse of devices, repairability, cost and access for college teams (Section 6.2).\\\rg
+5.1 & Participate in the development and selection of ideas to meet established objective and goals & Selected sensors, tracker and camera model on the basis of measured performance.\\\rg
+5.2 & Able to plan, share and execute task responsibilities to function effectively by creating collaborative and inclusive environment in a team & Divided the work by subsystem with shared tests (Table~\ref{tab:roles}).\\\rg
+6.1 & Ability to perform experimentations and further analyze the obtained results & Conducted controlled comparisons for tracking, registration, transmission and risk models.\\\rg
+6.2 & Ability to analyze and interpret data, make necessary judgement(s) and draw conclusion(s) & Interpreted the results with their limitations and prevented data leakage in the injury model.\\\rg
+7.1 & Able to explore and utilize resources to enhance self-learning & Studied embedded firmware, WebRTC, camera geometry and sports science from papers and documentation.\\
+\end{xltabular}
+
+\section{Brief Analytical Assessment}
+\textbf{Q1. What sources of information did the team explore to arrive at the list of possible problems?} The team studied research papers on player tracking and training load, documentation of commercial systems, public match recordings, and the resources available to college teams. These sources showed that tactical and physical information is rarely combined at low cost.
+
+\textbf{Q2. What analytical, computational or experimental methods were used to obtain solutions?} Projective geometry and least squares were used for registration, Kalman filtering for GPS, the Pan-Tompkins method for heartbeat detection, deep networks for detection and identity, gradient boosting for injury risk, and controlled experiments with a baseline for each component.
+
+\textbf{Q3. Did the project demand demonstration of knowledge of fundamentals, scientific or engineering principles?} Yes. Principles of kinematics, electronics, signal processing, probability and geometry were applied, for example in the estimation of metabolic power, the calibration of the accelerometer and the camera model.
+
+\textbf{Q4. How did the team share responsibility and communicate the information of schedule with others?} Work was divided by subsystem with one responsible member (Table~\ref{tab:roles}). A shared repository, defined message formats and a common list of open tasks were used, and progress was reviewed with the mentor.
+
+\textbf{Q5. What resources were used to learn new materials not taught in class?} Data sheets, research papers, documentation of open-source tools and public datasets were used.
+
+\textbf{Q6. Does the project make one appreciate the need to solve problems in real life using engineering, and could the project development make you proficient with software development tools and environments?} Yes. The project demonstrated the difference between laboratory data and measurements in the field, and the team gained experience with version control, automated testing, firmware tools, GPU computing and web development.

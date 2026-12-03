@@ -1,0 +1,168 @@
+\chapter{DESIGN SPECIFICATIONS}
+\section{System Architecture}
+The architecture is distributed over three locations, as shown in Figure~\ref{fig:arch}. The vest and the camera operate at the ground. The relay server has a public address and keeps a bounded window of recent samples in memory, which allows a laptop to resume after a disconnection. Detection, fusion, analytics, storage and presentation are performed on the laptop.
+
+\begin{figure}[!htbp]\centering
+\diagram{\begin{tikzpicture}[node distance=7mm and 9mm]
+\node[box,minimum width=26mm](vest){Sensor vest\\ESP32-S3};\node[box,minimum width=26mm,below=22mm of vest](phone){Phone or\\fixed camera};
+\node[box,minimum width=26mm,right=22mm of vest](relay){Relay service\\(memory only)};\node[box,minimum width=26mm] (turn) at (relay |- phone) {Phone rooms,\\TURN};
+\node[box,minimum width=26mm,right=22mm of relay](hub){Sensor hub};\node[box,minimum width=26mm] (trk) at (hub |- phone) {Live tracker};
+\node[box,minimum width=26mm,right=10mm of hub](vs){Vest session};\node[box,minimum width=26mm] (fus) at ($(hub)!0.5!(trk)+(18mm,0)$) {Fusion};
+\node[box,minimum width=26mm] (ma) at (vs |- phone) {Match analysis};
+\node[box,minimum width=26mm,right=10mm of vs](api){Application\\service};\node[box,minimum width=26mm] (ui) at (api |- fus) {Dashboard};\node[box,minimum width=26mm] (store) at (api |- phone) {Session and\\match files};
+\draw[arr](vest)--node[lab,above]{HTTPS}(relay);\draw[arr](phone)--node[lab,above]{WebRTC}(turn);\draw[arr](relay)--node[lab,above]{WSS}(hub);\draw[arr](turn)--(trk);
+\draw[arr](hub)--(vs);\draw[arr](vs)--(api);\draw[arr](hub.south)|-([yshift=1.5mm]fus.west);\draw[arr](trk.north)|-([yshift=-1.5mm]fus.west);\draw[arr](fus)--(ui);\draw[arr](api)--(ui);\draw[arr](ma)--(store);\draw[arr](store)--(ui);
+\begin{scope}[on background layer]\node[grp,fit=(vest)(phone),label={[lab]above:Ground}]{};\node[grp,fit=(relay)(turn),label={[lab]above:Relay server}]{};\node[grp,fit=(hub)(vs)(trk)(fus)(ma)(api)(ui)(store),label={[lab]above:Laptop}]{};\end{scope}
+\end{tikzpicture}}
+\caption{System architecture}\label{fig:arch}
+\end{figure}
+
+\subsection{Hardware architecture}
+The block diagram of the vest is shown in Figure~\ref{fig:circuit}. A lithium-polymer cell supplies a TPS63020 converter, which maintains 3.3 V over the discharge range of the cell \cite{tps63020}. A TP4056 module provides charging and protection. The supply of the ECG front end is filtered separately. Pin assignments and sampling settings are listed in Table~\ref{tab:pins}.
+
+\begin{figure}[!htbp]\centering
+\diagram{\begin{tikzpicture}[node distance=9mm and 13mm]
+\node[box,minimum width=27mm](cell){Li-Po cell\\3.7 V, 3000 mAh};\node[box,minimum width=27mm,right=of cell](chg){TP4056 charger\\and protection};\node[box,right=of chg](sw){Switch};\node[box,minimum width=27mm,right=of sw](reg){TPS63020\\3.3 V regulator};
+\node[box,below=20mm of chg,xshift=14mm,minimum width=52mm,minimum height=15mm](esp){ESP32-S3 N16R8\\dual core, Wi-Fi};
+\node[box,minimum width=30mm,left=18mm of esp,yshift=0mm](imu){GY-87: MPU-6050,\\magnetometer};\node[box,minimum width=30mm,below=8mm of imu](gps){NEO-6M GPS\\with antenna};\node[box,minimum width=30mm,right=18mm of esp](ecg){AD8232\\ECG front end};\node[box,minimum width=30mm,below=8mm of ecg](el){Three chest\\electrodes};
+\draw[arr](cell)--(chg);\draw[arr](chg)--(sw);\draw[arr](sw)--(reg);\draw[arr](reg.south)--++(0,-6mm)-|node[lab,pos=0.3,above]{3.3 V}([xshift=16mm]esp.north);
+\draw[arr,dashed](sw.south)--++(0,-11mm)-|node[lab,pos=0.28,above]{divider, GPIO 1}([xshift=-12mm]esp.north);
+\draw[arr,{Stealth}-{Stealth}](imu)--node[lab,above]{I2C}(esp);\draw[arr,{Stealth}-{Stealth}](gps.east)-|node[lab,near start,above]{UART}([xshift=-12mm]esp.south);\draw[arr](ecg)--node[lab,above]{analog}(esp);\draw[arr](el)--(ecg);
+\end{tikzpicture}}
+\caption{Hardware block diagram of the sensor vest}\label{fig:circuit}
+\end{figure}
+
+\begin{table}[!htbp]\caption{Vest connections and sampling settings}\label{tab:pins}
+\begin{tabularx}{\textwidth}{@{}L{1.35in}L{1.55in}Y@{}}\toprule\textbf{Component} & \textbf{Pins} & \textbf{Configuration}\\\midrule
+MPU-6050 IMU & GPIO 4 (SDA), 5 (SCL) & 50 Hz; $\pm16\,g$; $\pm2000^\circ$/s; 21 Hz low-pass\\\rg
+Magnetometer & GPIO 4, 5 (shared I2C) & Sampled with the IMU\\\rg
+NEO-6M GPS & GPIO 16, 17 (UART) & 5 Hz; RMC and GGA sentences; pedestrian model\\\rg
+AD8232 ECG & GPIO 2; 11 and 12 (leads-off) & 250 Hz in blocks of 50 samples\\\rg
+Battery divider & GPIO 1 & Every 2 s; median of 15 conversions\\\bottomrule
+\end{tabularx}\end{table}
+
+The low-pass cut-off is below half of the sampling rate, which prevents aliasing of impact energy into the stride band. The $\pm16\,g$ range avoids saturation during kicks and tackles.
+
+\subsection{Component diagram}
+The software components and their interfaces are shown in Figure~\ref{fig:component}.
+
+\begin{figure}[!htbp]\centering
+\diagram{\begin{tikzpicture}[node distance=8mm and 10mm]
+\node[box,minimum width=32mm](fw){\textit{firmware}\\sampling, queue};\node[box,right=of fw,minimum width=32mm](rl){\textit{relay}\\ingest, replay};\node[box,right=of rl,minimum width=32mm](hb){\textit{sensor hub}\\validation, ECG, GPS};\node[box,right=of hb,minimum width=32mm](ss){\textit{vest session}\\zones, efforts, load};
+\node[box,below=of fw,minimum width=32mm](pb){\textit{phone bridge}\\frames, capture time};\node[box,right=of pb,minimum width=32mm](rt){\textit{live tracker}\\detection, association};\node[box,right=of rt,minimum width=32mm](fs){\textit{fusion}\\clock, wearer, speed};\node[box,right=of fs,minimum width=32mm](ap){\textit{application service}\\REST, live feed};
+\node[box,below=of pb,minimum width=32mm](mt){\textit{match analysis}\\linking, events};\node[box,right=of mt,minimum width=32mm](tc){\textit{tactics}\\control, pass options};\node[box,right=of tc,minimum width=32mm](lm){\textit{risk models}\\injury, soreness};\node[box,right=of lm,minimum width=32mm](fe){\textit{dashboard}\\React, three.js};
+\draw[arr](fw)--node[lab,above]{batch}(rl);\draw[arr](rl)--node[lab,above]{stream}(hb);\draw[arr](hb)--(ss);\draw[arr](pb)--(rt);\draw[arr](rt)--(fs);\draw[arr](hb)--(fs);\draw[arr](fs)--(ap);\draw[arr](ss)--(ap);\draw[arr](mt)--(tc);\draw[arr](tc)--(lm);\draw[arr](lm)--(fe);\draw[arr](ap)--(fe);
+\end{tikzpicture}}
+\caption{Component diagram}\label{fig:component}
+\end{figure}
+
+\section{Design Level Diagrams}
+\subsection{Use case diagram}
+Three user roles interact with the system (Figure~\ref{fig:usecase}). The coach conducts sessions, observes matches and reads recommendations. The analyst prepares the camera, pitch, kits and vest and confirms uncertain events; this role may be taken by the coach. The player wears the vest and reports perceived exertion. Table~\ref{tab:usecases} describes the principal use cases.
+
+\begin{figure}[!htbp]\centering
+\diagram{\begin{tikzpicture}[node distance=3.2mm]
+\node[uc](u1){Conduct vest session};\node[uc,below=of u1](u2){Observe live match};\node[uc,below=of u2](u3){Review match};\node[uc,below=of u3](u4){Read recommendations};\node[uc,below=of u4](u5){Plan week, check risk};\node[uc,below=of u5](u6){Maintain squad};
+\node[uc,right=22mm of u1](v1){Set up vest};\node[uc,below=of v1](v2){Mark pitch by GPS};\node[uc,below=of v2](v3){Calibrate camera};\node[uc,below=of v3](v4){Select kit colours};\node[uc,below=of v4](v5){Confirm uncertain events};\node[uc,below=of v5](v6){Report exertion};
+\newcommand{\actor}[3]{\begin{scope}[shift={(#1)}]\draw(0,0.42)circle(0.15);\draw(0,0.27)--(0,-0.12)(-0.26,0.14)--(0.26,0.14)(0,-0.12)--(-0.22,-0.45)(0,-0.12)--(0.22,-0.45);\node[font=\footnotesize] at (0,-0.68){#2};\coordinate(#3) at (0,0.05);\end{scope}}
+\actor{$(u3.west)+(-2.6,-0.5)$}{Coach}{coach}\actor{$(v3.east)+(2.6,0.1)$}{Analyst}{an}\actor{$(v6.east)+(2.6,0)$}{Player}{pl}
+\foreach \n in {u1,u2,u3,u4,u5,u6}{\draw([xshift=3.2mm]coach)--(\n.west);}\foreach \n in {v1,v2,v3,v4,v5}{\draw([xshift=-3.2mm]an)--(\n.east);}\draw([xshift=-3.2mm]pl)--(v6.east);
+\draw[dashed,-{Stealth}](u1)--node[lab,above]{\guillemotleft include\guillemotright}(v1);\draw[dashed,-{Stealth}](u3)--node[lab,above]{\guillemotleft include\guillemotright}(v3);
+\begin{scope}[on background layer]\node[grp,solid,fit=(u1)(u6)(v1)(v6)(v5),label={[lab]above:Touchline}]{};\end{scope}
+\end{tikzpicture}}
+\caption{Use case diagram}\label{fig:usecase}
+\end{figure}
+
+\begin{table}[!htbp]\caption{Principal use cases}\label{tab:usecases}
+\begin{tabularx}{\textwidth}{@{}L{1.35in}L{0.7in}YY@{}}\toprule\textbf{Use case} & \textbf{Actor} & \textbf{Main flow} & \textbf{Alternate flow}\\\midrule
+Conduct vest session & Coach & Start session, observe measures, finish, report exertion & Vest offline or sensor invalid: condition is displayed\\\rg
+Mark pitch by GPS & Analyst & Stand on four corners, verify error, save & Inconsistent corners are rejected with the reason\\\rg
+Observe live match & Coach & Select camera and ground, start tracking & Field markings not found: positions are withheld\\\rg
+Review match & Coach & Add footage, process, open video and reports & Uncertain events await confirmation\\\rg
+Plan week & Coach & Adjust planned load, read the risk indicator & Too few sessions: indicator remains blank\\\bottomrule
+\end{tabularx}\end{table}
+
+\subsection{Activity diagram}
+Figure~\ref{fig:activity} describes one session. A vest session requires the vest only. If a camera is available, the vision path is executed in parallel, and both are combined after the wearer has been identified. When no unique match is found, the vest data is displayed separately.
+
+\begin{figure}[!htbp]\centering
+\diagram{\begin{tikzpicture}[node distance=6mm and 12mm,scale=0.95,transform shape]
+\node[term](s){Start};\node[box,below=of s](a){Power on vest and verify sensors};\node[dec,below=of a](d0){Data\\valid?};\node[box,right=16mm of d0](fx){Display sensor\\condition};\node[box,below=of d0](b){Start session};\node[dec,below=of b](d1){Camera\\available?};
+\node[box,right=22mm of d1](c1){Track players and ball};\node[box,below=of c1](c2){Correlate vest and tracks};\node[dec,below=of c2](d2){Unique\\match?};\node[box,right=14mm of d2](c3){Display vest\\separately};\node[box,below=of d2](c4){Associate vest with player};
+\node[box] (e) at (d1 |- c4) {Compute speed, load, heart rate};\node[box,below=of e](f){Finish session, report exertion};\node[box,below=of f](g){Store session, update risk};\node[term,below=of g](z){End};
+\draw[arr](s)--(a);\draw[arr](a)--(d0);\draw[arr](d0)--node[lab,above]{no}(fx);\draw[arr](fx)|-(a);\draw[arr](d0)--node[lab,right]{yes}(b);\draw[arr](b)--(d1);\draw[arr](d1)--node[lab,above]{yes}(c1);\draw[arr](d1)--node[lab,left]{no}(e);\draw[arr](c1)--(c2);\draw[arr](c2)--(d2);\draw[arr](d2)--node[lab,above]{no}(c3);\draw[arr](d2)--node[lab,right]{yes}(c4);\draw[arr](c4)--(e);\draw[arr](c3.south)|-([yshift=-1mm]f.east);\draw[arr](e)--(f);\draw[arr](f)--(g);\draw[arr](g)--(z);
+\end{tikzpicture}}
+\caption{Activity diagram of a session}\label{fig:activity}
+\end{figure}
+
+\subsection{Sequence diagram}
+Figure~\ref{fig:sequence} shows the transmission of one batch and the recovery after a disconnection. The relay assigns a sequence number to every sample. A laptop that reconnects transmits the last number it processed and receives the missing samples; if these are no longer available, the gap is reported explicitly.
+
+\begin{figure}[!htbp]\centering
+\diagram{\begin{tikzpicture}[font=\footnotesize]
+\foreach \n/\x in {Vest/0,Relay/4.2,Sensor hub/8.4,Service/12.2,Dashboard/15.6}{\node[box](h\x) at (\x,0){\n};\draw[dashed](\x,-0.45)--(\x,-9.3);}
+\newcommand{\msg}[4]{\draw[arr](#1,#3)--node[above,font=\scriptsize]{#4}(#2,#3);}
+\msg{0}{4.2}{-1}{time request}\msg{4.2}{0}{-1.5}{server time}\msg{0}{4.2}{-2.3}{compressed batch}\msg{4.2}{0}{-2.8}{acknowledgement}\msg{4.2}{8.4}{-3.4}{numbered samples}
+\draw(8.4,-3.8)--++(0.8,0)--++(0,-0.4);\draw[arr](9.2,-4.2)--(8.4,-4.2);\node[font=\scriptsize,right] at (9.2,-4){validate, filter};
+\msg{12.2}{8.4}{-5}{request live state}\msg{8.4}{12.2}{-5.5}{player state}\msg{12.2}{15.6}{-5.9}{update}
+\draw[thick,dashed](4.2,-6.6)--node[above,font=\scriptsize]{disconnection}(8.4,-6.6);\msg{8.4}{4.2}{-7.3}{resume after $n$}\msg{4.2}{8.4}{-7.9}{samples from $n+1$}\msg{8.4}{12.2}{-8.7}{continuous state}
+\end{tikzpicture}}
+\caption{Sequence diagram of data transmission and recovery}\label{fig:sequence}
+\end{figure}
+
+\subsection{Class diagram}
+The principal classes are shown in Figure~\ref{fig:class}. A session belongs to one vest and one player. A match contains tracks, events and recommendations, and a track may be associated with a vest and a squad player.
+
+\begin{figure}[!htbp]\centering
+\diagram{\begin{tikzpicture}[cls/.style={draw,rectangle split,rectangle split parts=2,font=\scriptsize,align=left,fill=white,text width=36mm},node distance=13mm and 15mm]
+\node[cls](p){\textbf{SquadPlayer}\nodepart{two}name, number, position\\vest, weight, age, max HR};
+\node[cls,right=of p](s){\textbf{VestSession}\nodepart{two}start, duration, exertion\\zones, efforts, load, path\\totals(), timeline()};
+\node[cls,right=of s](r){\textbf{RiskView}\nodepart{two}seven days, injury, soreness\\drivers, plan()};
+\node[cls,below=of p](t){\textbf{Track}\nodepart{two}team, number, positions\\speed, coverage};
+\node[cls,right=of t](m){\textbf{Match}\nodepart{two}video, calibration, quality\\timeline, ball track};
+\node[cls,right=of m](c){\textbf{Recommendation}\nodepart{two}team, place, action\\evidence, strength, moments};
+\node[cls,below=of t](l){\textbf{VestLink}\nodepart{two}vest, score, margin, lag};
+\node[cls,right=of l](e){\textbf{Event}\nodepart{two}type, time, players, state};
+\node[cls,right=of e](g){\textbf{Ground}\nodepart{two}corners, size\\rotation, translation, error};
+\draw(p)--node[lab,above,pos=0.12]{1}node[lab,above,pos=0.88]{0..*}(s);\draw[arr](s)--node[lab,above]{feeds}(r);\draw(p)--node[lab,left]{0..1}(t);\draw(t)--node[lab,above,pos=0.15]{*}node[lab,above,pos=0.88]{1}(m);\draw(m)--node[lab,above,pos=0.12]{1}node[lab,above,pos=0.88]{*}(c);\draw(t)--node[lab,left]{0..1}(l);\draw(m)--node[lab,left]{*}(e);\draw[arr](g.east)--++(6mm,0)|-node[lab,pos=0.2,right]{locates}([yshift=7mm]s.north)--(s.north);
+\end{tikzpicture}}
+\caption{Class diagram}\label{fig:class}
+\end{figure}
+
+\subsection{Data flow diagrams}
+The context diagram is given in Figure~\ref{fig:dfd0}, and the main processes and data stores are given in Figure~\ref{fig:dfd}.
+
+\begin{figure}[!htbp]\centering
+\diagram{\begin{tikzpicture}[node distance=8mm and 30mm]
+\node[draw,circle,align=center,font=\footnotesize,minimum size=25mm](p){0\\Touchline};
+\node[box,minimum width=20mm,left=of p,yshift=13mm](v){Vest};\node[box,minimum width=20mm,left=of p,yshift=-13mm](c){Camera};\node[box,minimum width=20mm,right=of p,yshift=13mm](co){Coach};\node[box,minimum width=20mm,right=of p,yshift=-13mm](an){Analyst};
+\draw[arr](v)--node[lab,above,sloped]{sensor data}(p);\draw[arr](c)--node[lab,below,sloped]{video}(p);\draw[arr]([yshift=3mm]p.east)--node[lab,above,sloped]{reports, risk}(co.west);\draw[arr](an.west)--node[lab,below,sloped]{calibration, decisions}([yshift=-3mm]p.east);
+\end{tikzpicture}}
+\caption{Data flow diagram, level 0 (context)}\label{fig:dfd0}
+\end{figure}
+
+\begin{figure}[!htbp]\centering
+\diagram{\begin{tikzpicture}[prc/.style={draw,circle,align=center,font=\footnotesize,minimum size=21mm,inner sep=1pt,fill=white},st/.style={font=\footnotesize,align=center,draw=none,path picture={\draw(path picture bounding box.north west)--(path picture bounding box.north east)(path picture bounding box.south west)--(path picture bounding box.south east);},inner sep=4pt,minimum width=24mm},node distance=10mm and 14mm]
+\node[box](c){Camera};\node[prc,right=of c](p1){1\\Track\\players};\node[prc,right=of p1](p2){2\\Register\\pitch};\node[st,right=of p2](d1){D1 Match files};
+\node[box,below=26mm of c](v){Vest};\node[prc,right=of v](p3){3\\Validate,\\filter};\node[prc,right=of p3](p4){4\\Fuse and\\associate};\node[prc,right=of p4](p5){5\\Analyse};\node[st,below=8mm of p4](d2){D2 Sessions};\node[box,right=of p5](co){Coach};
+\draw[arr](c)--node[lab,above]{video}(p1);\draw[arr](p1)--node[lab,above]{tracks}(p2);\draw[arr](p2)--(d1);\draw[arr](v)--node[lab,above]{data}(p3);\draw[arr](p3)--node[lab,above]{state}(p4);\draw[arr](p2)--node[lab,right]{positions}(p4);\draw[arr](p4)--(p5);\draw[arr](p4)--(d2);\draw[arr](d1)--(p5);\draw[arr](d2)-|(p5);\draw[arr](p5)--node[lab,above]{reports}(co);
+\end{tikzpicture}}
+\caption{Data flow diagram, level 1}\label{fig:dfd}
+\end{figure}
+
+\section{User Interface Diagrams}
+The page structure is shown in Figure~\ref{fig:sitemap}. The navigation bar contains six areas. The Vest area provides the live view, stored sessions, injury risk, pitch marking and a sensor check. The Setup area follows the order in which a ground is prepared.
+
+\begin{figure}[!htbp]\centering
+\diagram{\begin{tikzpicture}[pg/.style={box,minimum width=25mm,minimum height=7mm},node distance=2.2mm and 4mm]
+\node[pg](h){Home};\node[pg,right=of h](v){Vest};\node[pg,right=of v](l){Live match};\node[pg,right=of l](m){Matches};\node[pg,right=of m](s){Squad};\node[pg,right=of s](e){Setup};
+\node[pg,below=5mm of v](v1){Live};\node[pg,below=of v1](v2){Sessions};\node[pg,below=of v2](v3){Injury risk};\node[pg,below=of v3](v4){Mark pitch};\node[pg,below=of v4](v5){Vest check};
+\node[pg,below=5mm of l](l1){Camera};\node[pg,below=of l1](l2){Board, heat};\node[pg,below=of l2](l3){Players};
+\node[pg,below=5mm of m](m1){Video, timeline};\node[pg,below=of m1](m2){Board, 3D};\node[pg,below=of m2](m3){Coaching, Plan};\node[pg,below=of m3](m4){Physical, Load};\node[pg,below=of m4](m5){Teams, Shots};
+\node[pg,below=5mm of e](e1){Cameras};\node[pg,below=of e1](e2){Pitch, kits};\node[pg,below=of e2](e3){Vest firmware};\node[pg,below=of e3](e4){Models};\node[pg,below=of e4](e5){Test results};
+\foreach \x in {v,l,m,e}{\draw(\x)--(\x1);}
+\end{tikzpicture}}
+\caption{Page structure of the dashboard}\label{fig:sitemap}
+\end{figure}
+
+Three principles guided the interface. Graphical elements are preferred to text: location is displayed on a map or pitch, heart rate on a dial with its zones, and efforts as bars. One colour scale represents intensity on all pages. Additional detail, such as the evidence for a recommendation, is displayed on request. Representative screens are presented in Section~\ref{sec:screens}.

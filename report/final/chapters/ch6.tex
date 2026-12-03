@@ -1,0 +1,33 @@
+\chapter{CONCLUSIONS AND FUTURE DIRECTIONS}
+\section{Conclusions}
+This project designed and implemented Touchline, an integrated platform that combines single-camera player tracking with a custom wearable vest for football teams with limited resources. Positions, identities, physical workload and tactical context are presented on a common pitch and a common clock, and all computation is performed on one laptop.
+
+The principal conclusions are as follows.
+\begin{itemize}[leftmargin=*]
+\item The tracking subsystem achieved 69.7 HOTA and 86.4 IDF1 on the 49 test clips of SoccerNet-Tracking, compared with 56.7 and 64.8 for ByteTrack with identical detections, and reduced identity switches by 63 percent.
+\item On nine validation clips the live tracker processed 24.9 frames per second with a median latency of 33.4 ms.
+\item The PTZ camera model agreed with the visible field markings in all 885 frames of an international match that was not part of the training data.
+\item The vest transmitted all inertial and ECG samples during a 60 s live measurement with a median latency of 0.26 s, and the relay supported eleven senders without loss.
+\item The injury-risk model obtained an AUC of 0.642 on athletes excluded from training, compared with 0.556 for weekly distance alone. It is therefore presented as a relative indicator.
+\item The dashboard supports vest-only training, live matches and match review, with recommendations linked to their evidence.
+\end{itemize}
+
+\section{Environmental, Economic and Societal Benefits}
+\textbf{Environmental benefits.} The platform reuses the laptop and phone already owned by the team. The vest contains one rechargeable cell, and its modules can be replaced individually, which reduces electronic waste. Local processing avoids the continuous upload and storage of match video in remote data centres.
+
+\textbf{Economic benefits.} Commercial services are charged per player and year. The proposed vest is assembled once from standard modules, and the software has no licence fee apart from a small relay server. College and district teams can therefore monitor training without a recurring subscription.
+
+\textbf{Societal benefits.} Objective workload information supports the health of players by indicating overload early. Player data remains under the control of the team, and the accuracy of the indicator is displayed with its value. The platform also serves as a teaching resource for electronics, signal processing, computer vision and web engineering.
+
+\section{Reflections}
+The project required continuous integration of hardware, signal processing, machine learning and web development. Agreement on message formats between the vest, the relay and the laptop at an early stage allowed firmware and software to be developed and tested independently. Evaluation on matches outside the training data was valuable, because it showed how the system behaves under different lighting, kits and camera positions, and it motivated the verification of the pitch registration in every frame. The work also emphasised the difference between the accuracy of a component and the accuracy of a complete measurement chain, and the importance of withholding a value when the evidence is insufficient.
+
+\section{Future Work}
+\begin{itemize}[leftmargin=*]
+\item Extended field trials with several players, and fine-tuning of the detector on footage from the ground of the team.
+\item Collection of training load and injury records over at least one season, so that the risk models can be trained on football players.
+\item Replacement of the NEO-6M by a multi-band GNSS receiver for sub-metre positioning.
+\item A sewn vest with a moulded enclosure and textile electrodes, and several vests for a complete team.
+\item Use of two synchronised cameras to keep all players in view.
+\item Improved ball detection at long range and jersey number recognition for distant players.
+\end{itemize}
