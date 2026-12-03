@@ -2,6 +2,9 @@ import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState } fro
 import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import { BoardLegend, BoardPitch, type BoardMode } from '../components/BoardPitch';
 import { Glyph, type GlyphName } from '../components/Glyph';
+import { CallCard } from '../components/CallCard';
+import { ShotView } from '../components/ShotView';
+import { BallChip, useBallSpeed } from '../components/BallSpeed';
 import { MatchStrip } from '../components/MatchStrip';
 import { PlayerCard } from '../components/PlayerCard';
 import { PhysicalView } from '../components/PhysicalView';
@@ -22,7 +25,6 @@ const BOARD: { key: BoardTab; label: string; g: GlyphName }[] = [
 type LowerTab = 'findings' | 'plan' | 'load' | 'check' | 'players' | 'teams' | 'shots';
 
 const RANK: Record<Insight['confidence'], number> = { high: 3, medium: 2, low: 1 };
-const STRENGTH: Record<Insight['confidence'], string> = { high: 'Strong evidence', medium: 'Fair evidence', low: 'Early sign' };
 
 export const ReviewPage = () => {
   const { id } = useParams();
@@ -96,9 +98,11 @@ export const ReviewPage = () => {
     return { passes: [n('pass', 1), n('pass', 2)], shots: [n('shot', 1), n('shot', 2)], won: [n('turnover', 1), n('turnover', 2)], sprints: [n('sprint', 1), n('sprint', 2)] };
   }, [a]);
 
+  const ballKmh = useBallSpeed(a, t);
+
   if (error && !a) return <div className="page"><p className="notice bad">{error}</p></div>;
   if (list && !list.length) return <div className="page"><div className="empty"><Glyph g="review" size={40} /><h1>No analysed match yet</h1>
-    <p>Calibrate the pitch, then add footage.</p><div style={{ display: 'flex', gap: 8 }}><Link className="btn ghost" to="/prepare/pitch">Pitch setup</Link><Link className="btn" to="/ingest">Add footage</Link></div></div></div>;
+    <p>Calibrate the pitch, then add footage.</p><div style={{ display: 'flex', gap: 8 }}><Link className="btn ghost" to="/setup/pitch">Pitch setup</Link><Link className="btn" to="/ingest">Add footage</Link></div></div></div>;
   if (!a) return <div className="page"><p className="loading-line">Opening the match</p></div>;
 
   const q = a.quality;
@@ -147,13 +151,7 @@ export const ReviewPage = () => {
           {a.video_url ? <video ref={video} src={apiUrl(a.video_url)} playsInline muted preload="auto" onClick={toggle}
             onTimeUpdate={e => setT(e.currentTarget.currentTime)} onPlay={() => setPlaying(true)} onPause={() => setPlaying(false)} />
             : <div className="empty" style={{ color: '#b8bdb4' }}><Glyph g="camera" size={32} /></div>}
-        </div>
-        <div className="transport">
-          <button className="icon-btn" onClick={() => seek(Math.max(0, t - 5))} aria-label="Back 5 seconds"><Glyph g="back" size={16} /></button>
-          <button className="btn small" onClick={toggle} aria-label={playing ? 'Pause' : 'Play'}><Glyph g={playing ? 'pause' : 'play'} size={15} /></button>
-          <button className="icon-btn" onClick={() => seek(Math.min(a.match.duration_s, t + 5))} aria-label="Forward 5 seconds"><Glyph g="fwd" size={16} /></button>
-          <div className="seg" role="group" aria-label="Speed">{[0.25, 0.5, 1, 2].map(r => <button key={r} aria-pressed={rate === r} onClick={() => setRate(r)}>{r}x</button>)}</div>
-          <time>{clock(t)} / {clock(a.match.duration_s)}</time>
+          {q.metric && <BallChip kmh={ballKmh} />}
         </div>
       </section>
 
@@ -171,18 +169,13 @@ export const ReviewPage = () => {
             <button className="icon-btn" onClick={toggleFull} title={full ? 'Exit full screen (F)' : 'Full screen (F)'}><Glyph g={full ? 'shrink' : 'expand'} size={16} /></button>
           </div>
         </div>
-        {!q.metric ? <div className="empty"><Glyph g="pitch" size={36} /><span>Calibrate the pitch to place players</span><Link className="btn ghost small" to="/prepare/pitch">Pitch setup</Link></div>
+        {!q.metric ? <div className="empty"><Glyph g="pitch" size={36} /><span>Calibrate the pitch to place players</span><Link className="btn ghost small" to="/setup/pitch">Pitch setup</Link></div>
           : board === '3d' ? <Suspense fallback={<div className="empty">Loading 3D</div>}><Replay3D analysis={a} t={t} selected={selected} /></Suspense>
           : <><div className="board-wrap"><BoardPitch analysis={a} t={t} mode={board} team={team} selected={selected} onSelect={id => { setSelected(id); setParam('tab', 'players'); }} /></div><BoardLegend mode={board} analysis={a} t={t} /></>}
       </section>
     </div>
 
-    <section className="panel" aria-label="Match strip">
-      <div className="panel-head" style={{ marginBottom: 4 }}>
-        <p className="legend"><span><i className="lg-pass" />pass</span><span><i className="lg-won" />ball won</span><span><i className="lg-shot" />shot</span><span><i className="lg-sprint" />sprint</span><span><i className="lg-check" />to check</span></p>
-      </div>
-      <MatchStrip analysis={a} t={t} onSeek={seek} focus={focus} onEvent={e => setFocus(e.id)} />
-    </section>
+    <MatchStrip analysis={a} t={t} onSeek={seek} focus={focus} onEvent={e => setFocus(e.id)} playing={playing} onToggle={toggle} rate={rate} onRate={setRate} />
 
     <section className="panel">
       <div className="tabs" role="tablist" aria-label="Details">
@@ -205,23 +198,7 @@ export const ReviewPage = () => {
         const notes = a.insights.filter(c => c.kind === 'data');
         return <div className="calls">
           {!calls.length && <div className="empty"><Glyph g="tactics" size={32} />No coaching call has enough evidence yet</div>}
-          {calls.map(g => { const c = g[0], teams = g.map(x => x.team).filter((t): t is 1 | 2 => t === 1 || t === 2);
-            const moments = [...new Set(g.flatMap(x => x.moments))].sort((x, y) => x - y);
-            return <article key={c.id} className="call" style={{ borderLeftColor: teams.length === 1 ? TEAM_HEX[teams[0]] : 'var(--rule-strong)' }}>
-            <div className="call-main">
-              <div className="call-meta">{teams.length ? teams.map(t => <span key={t} className="team-tag"><i className="dot" style={{ background: TEAM_HEX[t] }} />{name(t)}</span>)
-                : <span className="team-tag">Both teams</span>}
-                <span className={`strength ${c.confidence}`}>{STRENGTH[c.confidence]}</span></div>
-              <h3>{headline(c)}</h3>
-              <p className="call-do"><b>Do</b>{c.action}</p>
-              {g.map(x => x.evidence.length > 0 && <ul key={x.id} className="call-ev">
-                {g.length > 1 && x.team ? <li className="ev-team"><i className="dot" style={{ background: TEAM_HEX[x.team] }} /></li> : null}
-                {x.evidence.slice(0, 3).map(ev => <li key={ev.label}><b className="num">{ev.value}</b>{ev.label}</li>)}</ul>)}
-              <details className="call-why"><summary>Why</summary>{g.map(x => <p key={x.id}>{x.finding}</p>)}</details>
-            </div>
-            {moments.length > 0 && <div className="call-moments" aria-label="See it">{moments.slice(0, 3).map(m =>
-              <button key={m} className="btn ghost small" onClick={() => seek(m)}><Glyph g="play" size={11} />{clock(m)}</button>)}</div>}
-          </article>; })}
+          {calls.map(g => <CallCard key={g[0].id} a={a} group={g} headline={headline(g[0])} name={name} onSeek={m => { seek(m); window.scrollTo({ top: 0, behavior: 'smooth' }); }} />)}
           {notes.length > 0 && <details className="call-notes"><summary>About this footage ({notes.length})</summary>
             <ul>{notes.map(n => <li key={n.id}><b>{n.title}.</b> {n.action}</li>)}</ul></details>}
         </div>;
@@ -259,16 +236,25 @@ export const ReviewPage = () => {
         })}
       </div>}
 
-      {lower === 'shots' && (!shots.length ? <div className="empty"><Glyph g="target" size={32} />No shots in this footage</div>
-        : <div className="lower">{shots.map(s => s.breakdown && <div key={s.id} className="panel shot-card">
-          <div className="panel-head"><h2><i className="dot" style={{ background: TEAM_HEX[s.team], marginRight: 8 }} />{clock(s.t)} {name(s.team)}</h2>
-            <div style={{ display: 'flex', gap: 6 }}>
-              <button className="btn ghost small" onClick={() => replay(s)}><Glyph g="cube" size={14} />Replay</button>
-              {clip(s.t) && <a className="btn ghost small" href={clip(s.t)!} download><Glyph g="save" size={14} />Clip</a>}
-            </div></div>
-          <dl><div><dt>Speed</dt><dd>{s.breakdown.shot_speed_kmh ?? 'n/a'}<small> km/h</small></dd></div><div><dt>To goal</dt><dd>{s.breakdown.distance_to_goal_m}<small> m</small></dd></div>
-            <div><dt>Angle</dt><dd>{s.breakdown.goal_angle_deg}°</dd></div><div><dt>In the way</dt><dd>{s.breakdown.players_in_the_way ?? 'n/a'}</dd></div><div><dt>xG</dt><dd>{s.xg?.toFixed(2)}</dd></div></dl>
-        </div>)}</div>)}
+      {lower === 'shots' && <>
+        {a.ball_speed?.top_kmh != null && <div className="ball-summary">
+          <button className="bs-top" onClick={() => a.ball_speed!.top_t != null && seek(Math.max(0, a.ball_speed!.top_t - 1))}><b>{Math.round(a.ball_speed.top_kmh)}</b><span>km/h fastest ball</span></button>
+          <div><b>{a.ball_speed.moving_kmh != null ? Math.round(a.ball_speed.moving_kmh) : '--'}</b><span>km/h usual moving ball</span></div>
+          <div><b>{Math.round(a.ball_speed.seen_s)}</b><span>seconds measured</span></div>
+        </div>}
+        {!shots.length ? <div className="empty"><Glyph g="target" size={32} />No shots in this footage</div>
+          : <div className="shots">{shots.map(s => s.breakdown && <article key={s.id} className="shot">
+            <ShotView a={a} e={s} />
+            <div className="shot-side">
+              <h2><i className="dot" style={{ background: TEAM_HEX[s.team] }} />{name(s.team)}{s.players[0] != null ? `, player ${s.players[0]}` : ''}</h2>
+              <p className="shot-speed"><b>{s.breakdown.shot_speed_kmh ?? '--'}</b>km/h</p>
+              <ul><li><b>{s.breakdown.distance_to_goal_m}</b>m out</li><li><b>{Math.round(s.breakdown.goal_angle_deg)}°</b>of goal</li><li><b>{s.breakdown.players_in_the_way ?? '--'}</b>in the way</li><li><b>{s.xg != null ? s.xg.toFixed(2) : '--'}</b>chance</li></ul>
+              <div className="shot-act"><button className="btn small" onClick={() => replay(s)}><Glyph g="cube" size={14} />Replay</button>
+                {clip(s.t) && <a className="btn ghost small" href={clip(s.t)!} download><Glyph g="save" size={14} />Clip</a>}
+                <span className="muted">{clock(s.t)}{s.breakdown.outcome === 'in' ? ', into the goal' : s.breakdown.outcome === 'stopped' ? ', stopped' : ''}</span></div>
+            </div>
+          </article>)}</div>}
+      </>}
     </section>
   </div>;
 };

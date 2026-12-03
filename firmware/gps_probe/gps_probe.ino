@@ -24,7 +24,7 @@
 #include <Arduino.h>
 #include "driver/gpio.h"
 
-const int GPS_TX_WIRE = 16;   // GPS TX -> ESP32 GPIO 16 (BUILD_GUIDE section 3)
+const int GPS_TX_WIRE = 16;   // GPS TX -> ESP32 GPIO 16
 const int GPS_RX_WIRE = 17;   // ESP32 GPIO 17 -> 1 kOhm -> GPS RX
 const int SPARE_TX = 47;      // UART TX parked here when listening on GPIO 17
 
@@ -48,7 +48,7 @@ uint32_t bestBaud = 0;
 int busyPins[4];
 size_t busyN = 0;
 
-// ---------------------------------------------------------------- 1. line level
+// 1. line level
 void lineLevel(int pin) {
   // digital first: the plainest evidence
   pinMode(pin, INPUT_PULLDOWN);
@@ -65,7 +65,7 @@ void lineLevel(int pin) {
   pinMode(pin, INPUT);
 }
 
-// ---------------------------------------------------------------- 2. edges
+// 2. edges
 void edgeScan() {
   for (size_t i = 0; i < SCAN_N; ++i) {
     edges[i] = 0;
@@ -107,7 +107,7 @@ void edgeScan() {
   Serial.println("   (0, 4, 5 are normal)");
 }
 
-// ---------------------------------------------------------------- 3. UART
+// 3. UART
 int nmeaValid(const char *line) {                  // "$....*HH"
   if (line[0] != '$') return 0;
   const char *star = strchr(line, '*');
@@ -166,7 +166,7 @@ void listen(int rxPin, uint32_t baud, uint32_t ms, bool print) {
   if (valid > 0 && bestPin < 0) { bestPin = rxPin; bestBaud = baud; }
 }
 
-// ---------------------------------------------------------------- 4. UBX
+// 4. UBX
 void sendUbx(uint8_t cls, uint8_t id, const uint8_t *payload, uint16_t len) {
   uint8_t a = 0, b = 0;
   auto ck = [&](uint8_t v) { a += v; b += a; };
@@ -206,7 +206,7 @@ void ubxPoll(uint32_t baud) {
   Serial.printf("  MON-VER at %lu baud: no reply (%u bytes heard, all NMEA or noise)\n", (unsigned long)baud, (unsigned)n);
 }
 
-// ---------------------------------------------------------------- report
+// report
 void report() {
   bestPin = -1;
   bestBaud = 0;

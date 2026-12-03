@@ -44,7 +44,24 @@ def test_replay_pages_do_not_skip_a_filtered_suffix():
     assert len(seen) == len(set(seen))
 
 
-def test_slow_client_gets_an_explicit_recovery_marker():
+def test_waiting_readings_go_out_together_and_in_order():
+    async def check():
+        relay = MemoryRelay()
+        box, _ = relay.subscribe(object(), 0, None, 7)
+        for index in range(1, 20):
+            envelope, _ = relay.register(observation(index))
+            await relay.broadcast(envelope)
+        message = await box.get()
+        seqs = [d["relay_seq"] for d in message["data"]]
+        assert message["type"] == "wearable_batch" and len(seqs) > 5 and seqs == sorted(seqs)
+        assert box.qsize() == 0
+    asyncio.run(check())
+
+
+def test_slow_client_gets_an_explicit_recovery_marker(monkeypatch):
+    from cpg44_api.hostinger_sensor_relay import Outbox
+    monkeypatch.setattr(Outbox, "LIMIT", 10)
+
     async def check():
         relay = MemoryRelay()
         queue, _ = relay.subscribe(object(), 0, None, 7)

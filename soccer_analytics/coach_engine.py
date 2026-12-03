@@ -89,24 +89,40 @@ class CoachEngine:
         self.L, self.W = pitch_length, pitch_width
         self.attack_dir = attack_dir or {}
         self.min_tactical_s = 60.0
+        self.keepers: set = set()         # identities known to be goalkeepers
 
-    # ------------------------------------------------------------------ #
+    # #
     def _infer_attack_dir(self, samples: Sequence[Sample]) -> Dict[int, int]:
-        """Team whose mean x is smaller attacks towards +x (defends left goal)."""
-        xs = {1: [], 2: []}
+        """Which way each side plays, from the offside law: at each end the last
+        outfield player belongs almost always to the side that defends there. The
+        mean position is not used: a camera that follows an attack sees mostly the
+        attackers of one side. A goalkeeper who stays in front of a goal decides."""
+        keeper = 0.0
+        votes = 0.0
         for s in samples:
-            for (x, y, team, _) in s.players.values():
-                if team in xs:
+            xs = {1: [], 2: []}
+            for pid, (x, y, team, _) in s.players.items():
+                if team not in xs:
+                    continue
+                if pid in self.keepers:
+                    # +1: side 1 defends the goal at x = 0
+                    keeper += (1 if team == 1 else -1) * (1 if x < self.L / 2 else -1)
+                else:
                     xs[team].append(x)
-        if not xs[1] or not xs[2]:
-            return {1: 1, 2: -1}
-        return {1: 1, 2: -1} if np.mean(xs[1]) < np.mean(xs[2]) else {1: -1, 2: 1}
+            if xs[1] and xs[2]:
+                # only an end that is in the picture tells who defends it
+                if min(xs[1] + xs[2]) < 0.3 * self.L:
+                    votes += float(np.clip((min(xs[2]) - min(xs[1])) / 6.0, -1, 1))
+                if max(xs[1] + xs[2]) > 0.7 * self.L:
+                    votes += float(np.clip((max(xs[2]) - max(xs[1])) / 6.0, -1, 1))
+        score = keeper if abs(keeper) >= 15 else votes
+        return {1: 1, 2: -1} if score >= 0 else {1: -1, 2: 1}
 
     def _rel_x(self, x: float, team: int) -> float:
         """Distance from own goal line along the attack direction (0..L)."""
         return x if self.attack_dir.get(team, 1) > 0 else self.L - x
 
-    # ------------------------------------------------------------------ #
+    # #
     def analyse(self, samples: Sequence[Sample], vests: Optional[Dict[int, VestSeries]] = None,
                 quality: Optional[dict] = None) -> List[Insight]:
         if not self.attack_dir:
@@ -132,7 +148,7 @@ class CoachEngine:
         cards.sort(key=lambda c: -c.priority)
         return cards
 
-    # ---------------- data quality ---------------- #
+    # data quality ---------------- #
     def _data_quality(self, samples, q) -> List[Insight]:
         out = []
         seen = float(np.mean([s.ball is not None for s in samples])) if samples else 0.0
@@ -152,7 +168,7 @@ class CoachEngine:
                 "high", [{"label": "Pending", "value": str(pending)}], objective="Obj 4", priority=0.25))
         return out
 
-    # ---------------- team shape ---------------- #
+    # team shape ---------------- #
     def _shape(self, samples, team) -> List[Insight]:
         rows_in, rows_out, lines = [], [], []
         for s in samples:
@@ -211,7 +227,7 @@ class CoachEngine:
                     moments=a[np.argsort(a[:, 2])[:3], 0].tolist(), priority=0.5))
         return out
 
-    # ---------------- turnovers and counter-press ---------------- #
+    # turnovers and counter-press ---------------- #
     def _turnovers(self, samples, team) -> List[Insight]:
         losses = []          # (t, rel_x, y)
         regains = []         # seconds to regain after each loss
@@ -256,7 +272,7 @@ class CoachEngine:
                 priority=0.45 if quick >= 0.4 else 0.6))
         return out
 
-    # ---------------- channels / overloads ---------------- #
+    # channels / overloads ---------------- #
     def _channels(self, samples, team) -> List[Insight]:
         lanes = np.zeros(3)
         for s in samples:
@@ -280,8 +296,8 @@ class CoachEngine:
                 priority=0.4)]
         return []
 
-    # ---------------- vision-only physical ---------------- #
-    # ---------------- wearable + vision fusion ---------------- #
+    # vision-only physical ---------------- #
+    # wearable + vision fusion ---------------- #
     def _fused(self, samples, vests: Dict[int, VestSeries]) -> List[Insight]:
         out = []
         speed_of: Dict[int, List[Tuple[float, float]]] = {}

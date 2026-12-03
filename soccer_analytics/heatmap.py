@@ -24,9 +24,9 @@ from scipy.ndimage import gaussian_filter
 from .config import PitchConfig
 
 
-# --------------------------------------------------------------------------- #
+# #
 # matplotlib pitch + heatmap
-# --------------------------------------------------------------------------- #
+# #
 def draw_pitch(ax, pc: PitchConfig, line_color: str = "white", bg: str = "#1a1a1a"):
     """Draw a to-scale football pitch onto a matplotlib Axes (metres)."""
     L, W = pc.length, pc.width
@@ -72,9 +72,9 @@ def generate_heatmap(positions: List[Tuple[float, float]], pc: PitchConfig,
     return out_path
 
 
-# --------------------------------------------------------------------------- #
+# #
 # fast top-down radar for per-frame overlay
-# --------------------------------------------------------------------------- #
+# #
 def radar_frame(players_by_team: Dict[int, List[Tuple[float, float]]],
                 ball: Optional[Tuple[float, float]], pc: PitchConfig,
                 width_px: int = 400, team_bgr=((0, 140, 255), (255, 90, 0)),

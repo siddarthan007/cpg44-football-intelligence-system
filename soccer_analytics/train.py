@@ -187,9 +187,9 @@ def _safe_train(yolo, args: dict):
         raise
 
 
-# --------------------------------------------------------------------------- #
+# #
 # CLI
-# --------------------------------------------------------------------------- #
+# #
 def main(argv: Optional[List[str]] = None) -> int:
     p = argparse.ArgumentParser(description="Train / fine-tune the SoccerNet YOLOv8 detector.")
     sub = p.add_subparsers(dest="cmd", required=True)

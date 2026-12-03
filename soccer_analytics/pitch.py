@@ -1,4 +1,4 @@
-"""Build a :class:`~soccer_analytics.view.ViewTransformer` (image px → pitch m).
+"""Build a :class:`~soccer_analytics.view.ViewTransformer` (image px -> pitch m).
 
 Two ways to calibrate, so this works on ANY footage (not one hardcoded clip like
 the reference repos):
@@ -24,7 +24,7 @@ from .view import ViewTransformer
 
 
 def known_lines(pc: PitchConfig) -> Dict[str, tuple]:
-    """Pitch lines usable as calibration constraints: name → (axis, value)."""
+    """Pitch lines usable as calibration constraints: name -> (axis, value)."""
     if pc.kind == "futsal":
         # only full-length straight lines; the penalty area is mostly arcs
         return {"far_touchline": ("y", 0.0), "near_touchline": ("y", pc.width),
@@ -119,6 +119,7 @@ def calibration_meta(path: str) -> dict:
         "k1": float(lens.get("k1", 0.0)),
         "camera": str(data.get("camera", "auto")),
         "image_size": data.get("image_size"),
+        "camera_position": data.get("camera_position"),
     }
 
 
@@ -164,3 +165,13 @@ def save_calibration(path: str, named_px: Dict[str, Sequence[float]]) -> None:
     with open(path, "w", encoding="utf-8") as fh:
         yaml.safe_dump({"points": {k: [float(v[0]), float(v[1])]
                                    for k, v in named_px.items()}}, fh, sort_keys=False)
+
+
+def remember_camera_position(path: str, position: Sequence[float]) -> None:
+    """Keep the camera position found by a recorded match with its calibration, so that
+    the live view of the same ground starts from it."""
+    with open(path, "r", encoding="utf-8") as fh:
+        data = yaml.safe_load(fh) or {}
+    data["camera_position"] = [round(float(v), 2) for v in position]
+    with open(path, "w", encoding="utf-8") as fh:
+        yaml.safe_dump(data, fh, sort_keys=False)

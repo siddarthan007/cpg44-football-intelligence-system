@@ -53,7 +53,7 @@ class Rail:
     hi: float
 
 
-# ---------------------------------------------------------------- rails (V) --
+# rails (V) --
 BATTERY = Rail("battery (LiPo, in use)", 3.0, 4.2)       # 3.0 V: the cell's own protection or the vest's low warning
 RAIL_3V3 = Rail("3.3 V rail (TPS63020 out)", 3.20, 3.40)  # fixed-output module, +-3 % allowed
 LDO_DROP = 0.15                                           # pessimistic drop of the modules' small regulators
@@ -61,7 +61,7 @@ GY87_INT = Rail("GY-87 internal rail", RAIL_3V3.lo - LDO_DROP, RAIL_3V3.hi)
 GPS_INT = Rail("GPS module internal rail", RAIL_3V3.lo - LDO_DROP, RAIL_3V3.hi)
 AD8232_RAIL = Rail("AD8232 supply (after 10 Ohm filter)", RAIL_3V3.lo - 10 * 230e-6, RAIL_3V3.hi)
 
-# --------------------------------------------------- supply ranges per chip --
+# supply ranges per chip --
 SUPPLIES = [
     ("ESP32-S3 module", RAIL_3V3, 3.0, 3.6, "esp32"),
     ("TPS63020 input", BATTERY, 1.8, 5.5, "tps63020"),
@@ -72,7 +72,7 @@ SUPPLIES = [
     ("NEO-6M", GPS_INT, 2.7, 3.6, "neo6"),
 ]
 
-# ------------------------------------------------------------ wiring (nets) --
+# wiring (nets) --
 # name, ESP32 GPIO, firmware #define, direction seen from the ESP32, other end
 WIRES = [
     ("I2C SDA", 4, "I2C_SDA", "bidir", "GY-87 SDA"),
@@ -93,7 +93,7 @@ RESERVED = {0: "strapping", 3: "strapping", 45: "strapping", 46: "strapping", 19
             **{g: "octal PSRAM (N16R8)" for g in (33, 34, 35, 36, 37)}}
 ADC1 = set(range(1, 11))
 
-# ------------------------------------------------------------ loads (mA) --
+# loads (mA) --
 # (average, peak) at 3.3 V
 LOADS = {
     "ESP32-S3, Wi-Fi sending every 1 s": (120.0, 355.0),     # 355 mA: 802.11b TX peak, table 6-4

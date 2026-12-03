@@ -11,7 +11,7 @@ exactly these cues; this module quantifies them.
 Design
 ------
 :class:`SubstitutionAdvisor` consumes periodic snapshots of each player's
-accumulated :class:`WorkloadFeatures` (already produced by the Catapult load
+accumulated :class:`WorkloadFeatures` (already produced by the load
 engine every analytics tick). From the snapshot series it computes early-window
 vs recent-window RATES (m/min HSR, sprints/min, m/min work rate, W/kg metabolic
 power), turning cumulative counters into fatigue trajectories:
@@ -64,7 +64,7 @@ class SubstitutionAdvisor:
         self.early_frac = early_frac
         self.recent_frac = recent_frac
 
-    # ------------------------------------------------------------------ #
+    # #
     def update(self, t: float, features: Dict[int, WorkloadFeatures]):
         """Record a snapshot of every player's cumulative load at time ``t`` (s).
         Call on the analytics cadence (~every few seconds of play)."""
@@ -90,7 +90,7 @@ class SubstitutionAdvisor:
             return 0.0
         return float(np.clip((early - recent) / early, 0.0, 1.0))
 
-    # ------------------------------------------------------------------ #
+    # #
     def advise(self, load_indicators: Optional[Dict[int, float]] = None
                ) -> List[SubAdvice]:
         """Ranked substitution candidates (highest priority first)."""

@@ -112,7 +112,7 @@ def test_kalman_recovers_constant_velocity():
 
 
 def test_metabolic_energy_cost_flat():
-    from soccer_analytics.catapult import energy_cost
+    from soccer_analytics.workload import energy_cost
     assert abs(energy_cost(0.0) - 3.6) < 1e-6   # hard flat surface, constant speed = 3.6 J/kg/m
     assert abs(energy_cost(0.0, 1.29) - 4.644) < 1e-3   # natural grass (Osgnach et al. 2010)
     assert energy_cost(3.0) > energy_cost(0.0)   # accelerating costs more
@@ -120,7 +120,7 @@ def test_metabolic_energy_cost_flat():
 
 
 def test_loadengine_metabolic_power():
-    from soccer_analytics.catapult import LoadEngine
+    from soccer_analytics.workload import LoadEngine
     le = LoadEngine(mass_kg=75)
     # constant 6 m/s (HSR) for 5 s, no acceleration
     for i in range(125):
@@ -157,17 +157,17 @@ def test_pressing_and_thirds():
 
 
 def test_line_height_both_directions():
-    # regression for the defensive-line-height sign bug: a deep line must read as
+    # a deep line must read as
     # a small metres-from-own-goal for BOTH attack directions.
     from soccer_analytics.tactical_engine import TacticalEngine
     pc = PitchConfig()  # 105 x 68
-    # team attacking +x (own goal x=0), deep back line near x=20 → line height ~20
+    # team attacking +x (own goal x=0), deep back line near x=20 -> line height ~20
     eng1 = TacticalEngine(pc)
     for _ in range(10):
         eng1.update({1: {i: (18 + i, 34) for i in range(6)}, 2: {}}, (50, 34), 1)
     r1 = eng1.report(1, 50.0)
     assert r1.avg_line_height < 40, r1.avg_line_height
-    # team attacking -x (own goal x=105), deep line near x=85 → height = 105-85 ≈ 20
+    # team attacking -x (own goal x=105), deep line near x=85 -> height = 105-85 ≈ 20
     eng2 = TacticalEngine(pc)
     for _ in range(10):
         eng2.update({1: {}, 2: {i: (82 + i, 34) for i in range(6)}}, (50, 34), 2)
@@ -212,8 +212,8 @@ def test_xg_geometry_and_model():
     far = m.xg(25.0, 34.0, 0.0)       # 25 m central
     wide = m.xg(11.0, 55.0, 0.0)      # 11 m but wide angle
     central = m.xg(11.0, 34.0, 0.0)   # 11 m central
-    assert close > far                # closer → higher xG
-    assert central > wide             # tighter angle when wide → lower xG
+    assert close > far                # closer -> higher xG
+    assert central > wide             # tighter angle when wide -> lower xG
     assert 0 < far < close < 1
 
 
@@ -221,11 +221,11 @@ def test_shot_detection():
     from soccer_analytics.shots import ShotDetector
     sd = ShotDetector()
     goals = {1: 105.0, 2: 0.0}
-    # team 1 fires from (80,34) toward x=105 at 12 m/s → one shot
+    # team 1 fires from (80,34) toward x=105 at 12 m/s -> one shot
     sd.update(0, (80.0, 34.0), (12.0, 0.0), 1, goals, nearest_player=9)
     # ball still fast next frame, no double count (debounced by _in_shot)
     sd.update(1, (82.0, 34.0), (12.0, 0.0), 1, goals, nearest_player=9)
-    # slow ball → nothing
+    # slow ball -> nothing
     sd.update(2, (50.0, 34.0), (1.0, 0.0), 1, goals)
     s = sd.summary()
     assert s[1]["shots"] == 1 and s[1]["xg"] > 0
@@ -265,7 +265,7 @@ def test_autobind_uniqueness_and_manual():
     sync = SensorVideoSync()
     sync.bind(99, 3)                        # manual binding, authoritative
     ab = AutoBinder(StubReader(10), {10: 7}, every=1)
-    for fi in range(6):                     # track 5 reads #10 → player 7
+    for fi in range(6):                     # track 5 reads #10 -> player 7
         ab.step(fi, None, [(5, (0, 0, 10, 20)), (99, (0, 0, 10, 20))], sync)
     assert sync.player_of(5) == 7
     assert sync.player_of(99) == 3          # manual bind not clobbered
@@ -280,8 +280,8 @@ def test_shot_rebound_counted():
     goals = {1: 105.0, 2: 0.0}
     sd.update(0, (80.0, 34.0), (12.0, 0.0), 1, goals)   # shot 1
     sd.update(1, (85.0, 34.0), (12.0, 0.0), 1, goals)   # same shot (no double)
-    sd.update(2, (90.0, 20.0), (0.0, 12.0), 1, goals)   # off-cone → clears flag
-    sd.update(3, (92.0, 34.0), (12.0, 0.0), 1, goals)   # rebound toward goal → shot 2
+    sd.update(2, (90.0, 20.0), (0.0, 12.0), 1, goals)   # off-cone -> clears flag
+    sd.update(3, (92.0, 34.0), (12.0, 0.0), 1, goals)   # rebound toward goal -> shot 2
     assert sd.summary()[1]["shots"] == 2                # ball never slowed below 6 m/s
 
 
@@ -308,7 +308,7 @@ def test_shot_detector_flags_shot():
     sd.update(1, (90.0, 34.0), (10.0, 0.0), 1, {1: 105.0, 2: 0.0}, nearest_player=9)
     s = sd.summary()
     assert s[1]["shots"] == 1 and s[1]["xg"] > 0
-    # slow ball → no shot
+    # slow ball -> no shot
     sd2 = ShotDetector()
     sd2.update(1, (90.0, 34.0), (1.0, 0.0), 1, {1: 105.0, 2: 0.0})
     assert sd2.summary()[1]["shots"] == 0
@@ -321,12 +321,12 @@ def test_jersey_vote_tracker():
         v.add(7, 10)
     v.add(7, 23)                       # one noisy read
     assert v.confident_number(7) == 10
-    v.add(9, 5); v.add(9, 6)           # tie / too few → not confident
+    v.add(9, 5); v.add(9, 6)           # tie / too few -> not confident
     assert v.confident_number(9) is None
 
 
 def test_team_assign_shadow_invariant():
-    # regression for the team-mixing bug: a white jersey in SHADOW (low Lab-L) must
+    # a white jersey in SHADOW (low Lab-L) must
     # be assigned to the same team as a bright white jersey, clustering on chroma
     # (a,b), not lightness. Colours are (L, a, b).
     from soccer_analytics.team_assign import TeamAssigner
@@ -343,7 +343,7 @@ def test_team_assign_shadow_invariant():
 def test_line_circle_constrained_homography():
     # synthesize a camera H, generate: 2 exact points, points on pitch lines
     # (touchline y=0, halfway x=52.5), and points ON the centre circle, the
-    # constrained fit must recover the mapping (sideline-compression regression).
+    # constrained fit must recover the mapping.
     from soccer_analytics.view import fit_homography_lines, apply_homography
     Hcam = np.array([[8.0, 2.0, 300.0], [0.5, 10.0, 150.0], [0.0005, 0.001, 1.0]])
     P = lambda pts: apply_homography(Hcam, np.asarray(pts, float))
@@ -408,7 +408,7 @@ def test_trajectory_model_forward():
     m = TrajectoryLSTM(hidden=32)
     out = m(torch.randn(4, K_IN, 2))
     assert out.shape == (4, H_OUT, 2)
-    # constant-velocity trajectory → predict_positions returns H future points
+    # constant-velocity trajectory -> predict_positions returns H future points
     xy = np.cumsum(np.tile([0.01, 0.0], (K_IN + 2, 1)), axis=0).astype(np.float32)
     fut = m.predict_positions(xy)
     assert fut.shape == (H_OUT, 2)
@@ -439,7 +439,7 @@ def test_substitution_advisor_ranks_fatigued_player():
 
 
 def test_hardware_chain_end_to_end():
-    """Wearable JSON → sync → fusion → Catapult load → injury → substitution.
+    """Wearable JSON -> sync -> fusion -> load -> injury -> substitution.
     The exact chain campus hardware will drive (transport differs, logic identical)."""
     import math
     from soccer_analytics.sensors import FusionEngine, SensorVideoSync, HeuristicInjuryModel
@@ -498,7 +498,7 @@ if __name__ == "__main__":
 
 
 def test_live_load_counts_held_efforts_not_noise_and_resets():
-    from soccer_analytics.catapult import LoadEngine
+    from soccer_analytics.workload import LoadEngine
     eng = LoadEngine()
     dt = 0.04
     # jogging at 4 m/s with one-frame tracking spikes to 9 m/s and 8 m/s² jolts
@@ -521,7 +521,7 @@ def test_live_load_counts_held_efforts_not_noise_and_resets():
 
 def test_live_load_brakes_as_well_as_accelerates():
     """Speed up 3 -> 7 m/s over 1.5 s, hold, slow back down: one effort each way."""
-    from soccer_analytics.catapult import LoadEngine
+    from soccer_analytics.workload import LoadEngine
     eng, dt, v = LoadEngine(), 0.04, 3.0
     profile = [3.0] * 25 + [3.0 + 4.0 * k / 37 for k in range(38)] + [7.0] * 25 + [7.0 - 4.0 * k / 37 for k in range(38)] + [3.0] * 25
     for v in profile:

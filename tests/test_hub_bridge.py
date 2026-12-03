@@ -1,4 +1,4 @@
-"""Tests for the ESP32 hub → vision fusion bridge (no GPU, no FastAPI server)."""
+"""Tests for the ESP32 hub -> vision fusion bridge (no GPU, no FastAPI server)."""
 
 from soccer_analytics.sensors.hub import relay_envelope_to_packet
 from soccer_analytics.sensors.hub_bridge import sample_to_observation, snapshot_to_sample
@@ -30,7 +30,7 @@ def test_snapshot_to_sample_converts_units_and_vitals():
     assert abs(s.hr - 148.0) < 1e-6
     assert abs(s.rmssd - 42.0) < 1e-6
     assert abs(s.accel[2] - 1.0) < 1e-6          # 1 g
-    assert abs(s.gyro[2] - 180.0) < 0.01         # rad/s → deg/s
+    assert abs(s.gyro[2] - 180.0) < 0.01         # rad/s -> deg/s
     assert s.gps == (30.1, 76.2)
     assert abs(s.t - 1_700_000_000.5) < 1e-6
     assert s.transport_delay_ms == 48.5

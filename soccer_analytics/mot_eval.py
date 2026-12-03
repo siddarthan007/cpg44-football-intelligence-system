@@ -93,7 +93,7 @@ def evaluate(gt: Frames, pred: Frames) -> dict:
                       MOTA=0.0 if n_gt_dets else 1.0, IDSW=0, FP=n_pr_dets, FN=n_gt_dets)
         return result
 
-    # ---------------- HOTA (TrackEval procedure) ---------------- #
+    # HOTA (TrackEval procedure) ---------------- #
     potential = np.zeros((ng, npr))
     gt_count = np.zeros((ng, 1))
     pr_count = np.zeros((1, npr))
@@ -139,7 +139,7 @@ def evaluate(gt: Frames, pred: Frames) -> dict:
     loca = np.maximum(EPS, loc) / np.maximum(EPS, tp)
     hota = np.sqrt(det * ass)
 
-    # ---------------- IDF1 ---------------- #
+    # IDF1 ---------------- #
     id_overlap = np.zeros((ng, npr))
     for g, p, sim in seq:
         if len(g) and len(p):
@@ -157,7 +157,7 @@ def evaluate(gt: Frames, pred: Frames) -> dict:
     idfn = n_gt_dets - idtp
     idfp = n_pr_dets - idtp
 
-    # ---------------- CLEAR MOT ---------------- #
+    # CLEAR MOT ---------------- #
     prev = np.full(ng, -1)
     prev_any = np.full(ng, -1)
     c_tp = c_fp = c_fn = idsw = 0

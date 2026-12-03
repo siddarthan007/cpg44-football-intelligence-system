@@ -1,4 +1,4 @@
-"""Neutral load/injury data types shared by :mod:`soccer_analytics.catapult`
+"""Neutral load/injury data types shared by :mod:`soccer_analytics.workload`
 (which produces them) and :mod:`soccer_analytics.sensors` (which consumes them).
 
 Kept in its own module, with no dependency on either package, so the two can
@@ -15,7 +15,7 @@ from typing import Dict
 class WorkloadFeatures:
     """Accumulated per-player load features, the injury model's input vector.
 
-    Catapult-aligned: external load comes from vision (distance, speed zones, HSR,
+    External load comes from vision (distance, speed zones, HSR,
     sprints, accel/decel efforts, metabolic power/energy) and, when the wearable
     is present, internal load from the chest ECG (heart rate, TRIMP) and true
     IMU PlayerLoad augment it."""
@@ -26,7 +26,7 @@ class WorkloadFeatures:
     accel_efforts: int = 0                # high accelerations (>2 m/s²)
     decel_efforts: int = 0                # high decelerations (<-2 m/s²)
     player_load: float = 0.0              # vision dynamic load proxy (accel-based)
-    player_load_imu: float = float("nan") # true Catapult PlayerLoad from IMU (if worn)
+    player_load_imu: float = float("nan") # body load from the IMU (if worn)
     metabolic_power_avg: float = 0.0      # W/kg (di Prampero from speed+accel)
     metabolic_power_peak: float = 0.0     # W/kg
     high_metabolic_distance: float = 0.0  # m spent above 20 W/kg

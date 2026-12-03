@@ -1,0 +1,18 @@
+{
+ "what": "shirt numbers given only above a certainty (share of legibility times best number), SoccerNet jersey test tracks, every second track for choosing",
+ "threshold": 0.85,
+ "chosen_on": {
+  "tracks": 604,
+  "named": 110,
+  "right": 0.891
+ },
+ "held_out": {
+  "tracks": 603,
+  "named": 85,
+  "right": 0.894
+ },
+ "without_limit": {
+  "held_out_named": 464,
+  "right": 0.435
+ }
+}
