@@ -2,10 +2,11 @@
 
 Capstone project CPG 2026-44, Thapar Institute of Engineering and Technology, Patiala.
 
-Touchline shows what a football player does and how hard the body works, on one screen.
-A single camera tracks all players and the ball. A sensor vest (ESP32-S3 with GPS,
-accelerometer, gyroscope and chest ECG) measures one player. The vest is matched to the
-player on the video by movement, so nobody has to be tagged by hand.
+Touchline tracks football players with one camera and joins the result with data from a
+sensor vest. The camera part follows all players and the ball and gives their positions in
+metres. The vest (ESP32-S3 with GPS, accelerometer, gyroscope and chest ECG) measures the
+speed, heart rate and load of one player. The system finds the player who wears the vest by
+comparing the movement in both recordings.
 
 It works in two ways:
 
