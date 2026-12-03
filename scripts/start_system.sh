@@ -130,7 +130,7 @@ else
   echo "No relay in .env, so the vest pages stay empty."
 fi
 
-python -m uvicorn cpg44_api.main:app --host "$API_HOST" --port "$API_PORT" &
+python -m uvicorn cpg44_api.main:app --host "$API_HOST" --port "$API_PORT" --no-access-log &
 PIDS+=("$!")
 
 backend_ready=0
