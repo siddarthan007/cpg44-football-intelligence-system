@@ -41,11 +41,11 @@ Against the previous production tracker on unseen test clips: **HOTA +13.0,
 IDF1 +21.6, ID switches −63 %, spurious identities from 2.5x to 1.13x the
 true count**. Tracker timing excludes ReID embedding and camera-motion
 estimation, which are computed once per frame and cached here. The tracker is
-evaluated on players, keepers and referees together. For context only
-(different detectors and training data): published SoccerNet-Tracking results
-for Deep-EIoU are 85.4 HOTA and GTA 83.1 HOTA with stronger detectors
-[T3, T6]; DetA here (72.9) shows the detector is now the main limit, which is
-why the detector experiments in section 6 matter.
+evaluated on players, keepers and referees together. Published baselines of
+the dataset paper that also use their own detections are lower (47.2 for ByteTrack,
+57.9 for a fine-tuned FairMOT) [T1]. Higher published values such as 85.4 for
+Deep-EIoU use the true boxes of the dataset and cannot be compared with ours.
+DetA (72.9) is now the main limit.
 
 ## 3. How each component was chosen (validation clips)
 
@@ -141,25 +141,6 @@ the best of a 36-setting grid on validation. Spare balls near the touchline or
 goal remain the main false-positive source; the shot detector therefore needs
 a sustained strike next to a player.
 
-## 8. Physics checks with known ground truth (`evaluation/evaluate_physics.py`)
-
-3D ball from one camera (40 random shots per noise level, broadcast-like camera
-recovered from its homography):
-
-| Pixel noise | Median 3D error | Peak-height error | Aerial arcs found | Ground-projection error |
-|---|---|---|---|---|
-| 0.5 px | 0.18 m | 0.07 m | 39/40 | 5.1 m |
-| 1 px | 0.39 m | 0.15 m | 40/40 | 5.2 m |
-| 2 px | 1.18 m | 0.44 m | 37/40 | 5.2 m |
-| 3 px | 1.99 m | 0.78 m | 35/40 | 5.2 m |
-
-Vest heart rate while running (20 synthetic cadence/heart-rate combinations):
-band-pass only MAE 47.5 bpm (locks onto step cadence); 3-axis NLMS 2.9 bpm;
-after the quality gate 1.2 bpm with 14/20 windows accepted.
-
-These verify the methods. Field accuracy needs real references: labelled 3D
-ball data (SoccerNet-v3D [B3]) and a chest-strap ECG for heart rate.
-
 ## 8b. Getting tracked players onto the board
 
 The first version placed players through an online Kalman gate. Whenever a
@@ -191,8 +172,7 @@ residual 2.4 px and 6.5 px) and rolling balls are fitted through the
 homography itself, the same map that places the players. On SNMOT-074 the
 median distance from a rolling ball to the nearest player fell from 5.0 m to
 1.75 m, and the share of ground-ball moments with a player within 2 m rose
-from 10 % to 55 %. The synthetic 3D benchmark (section 8) is unchanged, as
-expected for an exact camera (`test_rolling_ball_agrees_with_a_non_physical_homography`).
+from 10 % to 55 %.
 
 Goalkeepers wear a third kit, so colour clustering leaves them without a
 side. The side is now read from the offside law: in each moment the side
@@ -248,3 +228,36 @@ the transformer where it pays off cheaply, in the detector (RT-DETR comparison,
 section 6), and uses physics and global association for identity. A
 transformer tracker becomes worth revisiting once labelled campus clips exist
 to fine-tune on, using the same cached-detection protocol for a fair test.
+
+## Live view (December 2026)
+
+Nine validation clips are played as a 25 frame per second camera
+(`evaluation/live_benchmark.py`). A frame that passes while the tracker is busy is
+lost. Every frame is scored with the newest result that was ready at that moment.
+
+| Version | Frames/s | Delay p50 / p95 (ms) | HOTA live | IDF1 | Switches |
+|---|---|---|---|---|---|
+| before | 18.9 | 77.8 / 107.9 | 59.0 | 76.2 | 391 |
+| now | 24.9 | 33.4 / 47.9 | 69.4 | 84.9 | 243 |
+
+What changed: TensorRT build of the same detector (2,663 boxes compared, none lost),
+one copy of the frame on the graphics card for detection, appearance and camera
+motion, detection of the next frame while the last one is tracked, and sides decided
+per player once a second.
+
+## Matches outside the training data (December 2026)
+
+`evaluation/unseen_matches.py` marks the first frame of a shot by hand and then
+measures the share of visible pitch lines that lie on line pixels. Results are in
+`data/benchmarks/unseen_matches.json` and `unseen_futsal.json`. The earlier mapping
+chained free homographies and reported full calibration while being metres wrong; the
+camera model in `soccer_analytics/ptz_camera.py` replaced it. Three faults were found
+on the way and are covered by `tests/test_unseen_footage.py`: shirt colour read from
+the grass, green seats taken for grass, and officials in red counted as players.
+
+Shirt numbers are given only above a certainty of 0.85
+(`data/benchmarks/jersey_certainty.json`): 89 % right on held-out tracks, against 44 %
+without the limit.
+
+A second, closer look for the ball in four quarters of the frame was tried and not
+kept: recall rose on some clips, precision fell on most.

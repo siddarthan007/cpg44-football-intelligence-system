@@ -66,7 +66,7 @@ export const ResultsPage = () => {
   const det = e.detector_test_soccernet ?? {}, cmp = e.detector_compare ?? {};
   const bestDet = Object.entries(cmp).sort((a: any, b: any) => (b[1].map50_95 ?? 0) - (a[1].map50_95 ?? 0))[0]?.[1] as J | undefined;
   const nowDet = bestDet && bestDet.map50_95 > (det.soccernet?.map50_95 ?? 0) ? bestDet : det.soccernet;
-  const reid = e.reid_val, teams = e.team_separation_val, phys = e.physics_synthetic, vest = e.vest_recorded_sessions, today = e.vest_delivery_now;
+  const reid = e.reid_val, teams = e.team_separation_val, live = e.live_tracking, unseen = e.unseen_matches, number = e.jersey_certainty, vest = e.vest_recorded_sessions, today = e.vest_delivery_now;
 
   const rows: Row[] = [];
   if (old && now) {
@@ -81,43 +81,27 @@ export const ResultsPage = () => {
     rows.push({ label: 'Ball AP50', before: det.soccernet_v2.per_class.ball.ap50 * 100, after: (nowDet.per_class.ball.ap50) * 100, note: '49 test clips' });
   }
 
-  const b3 = phys?.ball3d_monocular as J | undefined;
-  const noise = b3 ? Object.entries(b3).map(([k, v]: [string, any]) => ({ k: k.replace('noise_', '').replace('px', ''), med: v.median_3d_error_m, ground: v.ground_homography_error_m })) : [];
-  const maxE = Math.max(6, ...noise.map(n => n.ground));
-
   return <div className="page">
     <div className="top"><h1>Test results</h1></div>
 
     {old && now && <div className="ev-grid" style={{ gridTemplateColumns: 'repeat(auto-fit, minmax(200px, 1fr))' }}>
       <Tile g="squad" value={`${Math.round((1 - now.IDSW / old.IDSW) * 100)}% fewer`} label={`ID switches (${old.IDSW} to ${now.IDSW})`} />
       <Tile g="eye" value={`${old.pred_ids} to ${now.pred_ids}`} label={`identities created, true ${now.gt_ids}`} />
-      {phys?.ecg_heart_rate && <Tile g="pulse" value={`${phys.ecg_heart_rate.naive_peak_mae_bpm} to ${phys.ecg_heart_rate.hr_mae_bpm}`} label="ECG heart rate error, bpm" />}
-      {b3 && <Tile g="ball" value={`${b3['noise_1.0px'].median_3d_error_m} m`} label="3D ball error at 1 px noise" />}
+      {teams?.live && <Tile g="kits" value={`${Math.round(teams.live.accuracy * 100)}%`} label="live side right, every player and frame" />}
+      {number && <Tile g="check" value={`${Math.round(number.held_out.right * 100)}%`} label={`shirt numbers right when given (${Math.round((number.held_out.named / number.held_out.tracks) * 100)}% named)`} />}
     </div>}
 
     <div className="ev-grid">
       <section className="panel"><div className="panel-head"><h2>Before and after</h2></div><BeforeAfter rows={rows} /></section>
 
-      {noise.length > 0 && <section className="panel ev-chart"><div className="panel-head"><h2>Ball height from one camera</h2></div>
-        <div className="ev-legend"><span><i style={{ background: 'var(--ink)' }} />physics fit</span><span><i style={{ background: '#b9c4bf' }} />ground projection</span></div>
-        <svg viewBox="0 0 420 210" role="img" aria-label="3D ball error by pixel noise">
-          {[0, 2, 4, 6].map(v => <g key={v}><line x1={40} x2={410} y1={180 - (v / maxE) * 160} y2={180 - (v / maxE) * 160} className="gl" /><text x={34} y={184 - (v / maxE) * 160} textAnchor="end">{v} m</text></g>)}
-          {noise.map((n, i) => { const cx = 70 + i * 92; return <g key={n.k}>
-            <rect x={cx} y={180 - (n.ground / maxE) * 160} width={26} height={(n.ground / maxE) * 160} rx={3} className="before"><title>{`ground projection ${n.ground} m`}</title></rect>
-            <rect x={cx + 30} y={180 - (n.med / maxE) * 160} width={26} height={Math.max(2, (n.med / maxE) * 160)} rx={3} className="after"><title>{`physics fit ${n.med} m`}</title></rect>
-            <text x={cx + 43} y={176 - (n.med / maxE) * 160} textAnchor="middle" className="val">{n.med}</text>
-            <text x={cx + 28} y={198} textAnchor="middle">{n.k} px</text></g>; })}
-        </svg>
-        <p className="muted" style={{ margin: 0, fontSize: 12.5 }}>median error, 40 synthetic shots per noise level</p>
-      </section>}
+      {live && <section className="panel"><div className="panel-head"><h2>Live view</h2><span className="muted">nine clips played at 25 frames a second</span></div>
+        <div className="res-live">{([['Frames a second', live.before.fps, live.after.fps, 25, 1], ['Delay, ms', live.before.latency_p50_ms, live.after.latency_p50_ms, 100, 0], ['HOTA as seen live', live.before.streaming.HOTA * 100, live.after.streaming.HOTA * 100, 100, 1]] as [string, number, number, number, number][]).map(([k, u, v, top, d]) =>
+          <figure key={k}><figcaption>{k}</figcaption><div><i style={{ height: `${Math.min(1, u / top) * 100}%` }}><b>{u.toFixed(d)}</b></i><i className="now" style={{ height: `${Math.min(1, v / top) * 100}%` }}><b>{v.toFixed(d)}</b></i></div><span>before</span><span>now</span></figure>)}</div></section>}
 
-      {phys?.ecg_heart_rate && <section className="panel"><div className="panel-head"><h2>Chest ECG</h2><span className="muted">{phys.ecg_heart_rate.cases} recordings, rest to hard running</span></div>
-        <div className="ev-grid" style={{ gridTemplateColumns: 'repeat(2, minmax(0, 1fr))', gap: 10 }}>
-          <Tile g="pulse" value={`${Math.round(phys.ecg_heart_rate.beat_sensitivity * 100)}%`} label="beats found" />
-          <Tile g="check" value={phys.ecg_heart_rate.hr_within_3bpm} label="heart rate within 3 bpm" />
-          <Tile g="run" value={`${phys.ecg_heart_rate.hard_running_mae_bpm} bpm`} label="error while sprinting" />
-          <Tile g="x" value={`${phys.ecg_heart_rate.naive_peak_mae_bpm} bpm`} label="simple peak counting" />
-        </div></section>}
+      {unseen && <section className="panel"><div className="panel-head"><h2>A match never trained on</h2><span className="muted">{unseen.match}</span></div>
+        <div className="ba">{unseen.shots.map((r: J) => <div key={r.name} className="ba-row"><span className="ba-label">{r.name}</span><span className="ba-bars"><i className="before" style={{ width: `${r.old * 100}%` }} /><i className="after" style={{ width: `${r.new * 100}%` }} /></span>
+          <span className="ba-val num"><small>{Math.round(r.old * 100)}</small>{Math.round(r.new * 100)}</span></div>)}</div>
+        <p className="muted" style={{ margin: '10px 0 0', fontSize: 12.5 }}>Visible pitch lines that lie on painted lines, percent. {unseen.frames_on_lines} of {unseen.frames} frames agree.</p></section>}
 
       {e.load_models && <section className="panel res-wide"><div className="panel-head"><h2>Injury indicator</h2><span className="muted">{e.load_models.injury.athletes} athletes, {e.load_models.injury.injuries} injuries, tested on athletes not seen in training</span></div>
         <div className="res-pair"><Roc models={e.load_models.injury.models} /><figure><Calibration rows={e.load_models.injury.reliability} /><figcaption>predicted chance against what happened</figcaption></figure></div></section>}

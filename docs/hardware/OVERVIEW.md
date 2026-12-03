@@ -93,5 +93,5 @@ taken); the third by replacing the optical sensor with a chest ECG.
 - Use strain relief, an insulated enclosure and a protected battery supply.
 
 Validate every assembled unit using
-`docs/CAPSTONE_ACCURACY_PROTOCOL.md`. Do not use the module data sheet as the
+`docs/FIELD_TEST_PLAN.md`. Do not use the module data sheet as the
 accuracy result for the complete wearable.

@@ -5,121 +5,151 @@
   "metric": true,
   "provenance": {
     "kind": "vision_analysis",
-    "generated_at": 1796292827.4764388,
+    "generated_at": 1796299373.9154396,
     "detector_weights": "runs/detect/soccernet/weights/best.pt",
     "wearable_source": "none",
     "synthetic_telemetry": false,
     "analysis_schema": "cpg44.match_analysis/1"
   },
   "possession_pct": {
-    "1": 52.8,
-    "2": 47.2
+    "1": 40.7,
+    "2": 59.3
   },
   "passes": {
-    "team1": 0,
+    "team1": 1,
     "team2": 3
   },
   "players": {
-    "11": {
+    "10": {
       "team": 1,
-      "distance_m": 57.7,
-      "top_speed_ms": 4.027777777777778,
-      "hsr_m": 0.7
-    },
-    "12": {
-      "team": 1,
-      "distance_m": 57.2,
-      "top_speed_ms": 6.055555555555555,
-      "hsr_m": 5.7
-    },
-    "9": {
-      "team": 1,
-      "distance_m": 27.6,
-      "top_speed_ms": 2.611111111111111,
-      "hsr_m": 0.0
+      "distance_m": 79.8,
+      "top_speed_ms": 7.194444444444444,
+      "hsr_m": 15.9
     },
     "6": {
       "team": 1,
-      "distance_m": 32.1,
-      "top_speed_ms": 3.6666666666666665,
+      "distance_m": 69.0,
+      "top_speed_ms": 4.777777777777778,
       "hsr_m": 0.4
     },
-    "2": {
+    "11": {
       "team": 1,
-      "distance_m": 51.7,
-      "top_speed_ms": 5.972222222222222,
-      "hsr_m": 8.3
+      "distance_m": 71.7,
+      "top_speed_ms": 5.055555555555555,
+      "hsr_m": 3.1
     },
-    "10": {
+    "12": {
       "team": 1,
-      "distance_m": 34.8,
-      "top_speed_ms": 5.249999999999999,
-      "hsr_m": 1.2
+      "distance_m": 66.5,
+      "top_speed_ms": 6.111111111111111,
+      "hsr_m": 9.0
+    },
+    "22": {
+      "team": 1,
+      "distance_m": 61.6,
+      "top_speed_ms": 5.972222222222222,
+      "hsr_m": 6.9
+    },
+    "9": {
+      "team": 1,
+      "distance_m": 33.5,
+      "top_speed_ms": 3.416666666666667,
+      "hsr_m": 0.0
     },
     "8": {
       "team": 1,
-      "distance_m": 21.3,
-      "top_speed_ms": 4.055555555555555,
-      "hsr_m": 0.0
+      "distance_m": 39.2,
+      "top_speed_ms": 3.8333333333333335,
+      "hsr_m": 0.2
     },
-    "21": {
+    "23": {
       "team": 1,
-      "distance_m": 6.3,
-      "top_speed_ms": 1.611111111111111,
+      "distance_m": 40.6,
+      "top_speed_ms": 3.9166666666666665,
       "hsr_m": 0.0
     },
-    "4": {
-      "team": 2,
-      "distance_m": 49.0,
-      "top_speed_ms": 3.1666666666666665,
-      "hsr_m": 0.4
+    "2": {
+      "team": 1,
+      "distance_m": 60.2,
+      "top_speed_ms": 6.583333333333333,
+      "hsr_m": 28.1
     },
-    "17": {
-      "team": 2,
-      "distance_m": 58.2,
-      "top_speed_ms": 7.027777777777778,
-      "hsr_m": 5.4
-    },
-    "14": {
-      "team": 2,
-      "distance_m": 40.1,
-      "top_speed_ms": 5.444444444444445,
-      "hsr_m": 2.8
-    },
-    "13": {
-      "team": 2,
-      "distance_m": 50.3,
-      "top_speed_ms": 4.611111111111112,
-      "hsr_m": 2.8
+    "25": {
+      "team": 1,
+      "distance_m": 9.5,
+      "top_speed_ms": 1.9166666666666667,
+      "hsr_m": 0.0
     },
     "7": {
       "team": 2,
-      "distance_m": 41.7,
-      "top_speed_ms": 4.888888888888889,
-      "hsr_m": 0.4
+      "distance_m": 91.9,
+      "top_speed_ms": 6.027777777777778,
+      "hsr_m": 7.6
     },
-    "18": {
+    "4": {
       "team": 2,
-      "distance_m": 43.7,
-      "top_speed_ms": 4.527777777777778,
-      "hsr_m": 0.6
+      "distance_m": 54.6,
+      "top_speed_ms": 4.333333333333333,
+      "hsr_m": 0.2
     },
-    "15": {
+    "13": {
       "team": 2,
-      "distance_m": 27.2,
-      "top_speed_ms": 4.555555555555555,
-      "hsr_m": 0.5
-    },
-    "20": {
-      "team": 2,
-      "distance_m": 17.1,
-      "top_speed_ms": 2.8055555555555554,
-      "hsr_m": 0.0
+      "distance_m": 77.3,
+      "top_speed_ms": 5.277777777777778,
+      "hsr_m": 4.6
     },
     "3": {
       "team": 2,
-      "distance_m": 14.2,
-      "top_speed_ms": 4.25,
+      "distance_m": 68.4,
+      "top_speed_ms": 6.694444444444445,
+      "hsr_m": 13.4
+    },
+    "17": {
+      "team": 2,
+      "distance_m": 71.6,
+      "top_speed_ms": 5.527777777777778,
+      "hsr_m": 11.0
+    },
+    "15": {
+      "team": 2,
+      "distance_m": 48.0,
+      "top_speed_ms": 4.527777777777778,
+      "hsr_m": 0.0
+    },
+    "14": {
+      "team": 2,
+      "distance_m": 44.4,
+      "top_speed_ms": 5.444444444444445,
+      "hsr_m": 3.3
+    },
+    "19": {
+      "team": 2,
+      "distance_m": 40.6,
+      "top_speed_ms": 3.888888888888889,
+      "hsr_m": 0.0
+    },
+    "18": {
+      "team": 2,
+      "distance_m": 55.1,
+      "top_speed_ms": 6.138888888888889,
+      "hsr_m": 8.8
+    },
+    "20": {
+      "team": 2,
+      "distance_m": 21.1,
+      "top_speed_ms": 4.055555555555555,
+      "hsr_m": 0.4
+    },
+    "21": {
+      "team": 2,
+      "distance_m": 9.7,
+      "top_speed_ms": 2.2222222222222223,
+      "hsr_m": 0.0
+    },
+    "24": {
+      "team": 2,
+      "distance_m": 3.4,
+      "top_speed_ms": 1.4444444444444444,
       "hsr_m": 0.0
     }
   },

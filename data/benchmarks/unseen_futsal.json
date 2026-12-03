@@ -4,19 +4,19 @@
   {
    "name": "Futsal",
    "frames": 900,
-   "old": 0.091,
-   "new": 0.508,
+   "old": 0.139,
+   "new": 0.608,
    "old_claimed_valid": 1.0,
-   "on_lines": 731,
-   "withheld": 2,
+   "on_lines": 889,
+   "withheld": 0,
    "camera_position_m": [
-    20.6,
-    31.4,
-    -5.0
+    20.0,
+    29.9,
+    -4.7
    ]
   }
  ],
  "frames": 900,
- "frames_on_lines": 731,
- "withheld": 2
+ "frames_on_lines": 889,
+ "withheld": 0
 }

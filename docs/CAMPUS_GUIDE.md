@@ -164,4 +164,4 @@ findings, the game plan and anything left to check.
 Measure on your ground before relying on numbers: walk a player along a
 taped 30 m line and compare the reported distance; place cones at known
 positions and compare the board. The protocol is in
-`docs/CAPSTONE_ACCURACY_PROTOCOL.md`.
+`docs/FIELD_TEST_PLAN.md`.

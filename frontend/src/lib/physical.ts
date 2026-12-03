@@ -90,7 +90,9 @@ function speeds(t: number[], x: number[], y: number[]): number[] {
     const w = [raw[i - 1], raw[i], raw[i + 1]].filter(Number.isFinite).sort((a, b) => a - b);
     return w.length ? w[Math.floor(w.length / 2)] : 0;
   });
-  const out = med.map(v => Math.min(v, MAX_SPEED));
+  // faster than a footballer can run is a tracking error, not a top speed: take the last sound value
+  const out: number[] = [];
+  med.forEach((v, i) => out.push(v <= MAX_SPEED ? v : i && t[i] - t[i - 1] <= GAP_S ? out[i - 1] : 0));
   for (let i = 1; i < n; i++) {
     const dt = t[i] - t[i - 1];
     if (dt > 0 && dt <= GAP_S) out[i] = Math.min(Math.max(out[i], out[i - 1] - MAX_ACCEL * dt), out[i - 1] + MAX_ACCEL * dt);
@@ -150,7 +152,7 @@ export function physicalReport(a: Analysis, massOf: MassOf = () => SQUAD_MASS_KG
         blocks[Math.min(blockCount - 1, Math.floor(t[i] / blockS))] += step;
       }
       cum.push(distance);
-      top = Math.max(top, s[i] * 3.6);
+      if (i >= 2 && t[i] - t[i - 2] <= 2 * GAP_S) top = Math.max(top, Math.min(s[i], s[i - 1], s[i - 2]) * 3.6);   // held, not touched
     }
     // accelerations over a one-second span, so single-frame noise is not an effort
     const acc = s.map((_, i) => {

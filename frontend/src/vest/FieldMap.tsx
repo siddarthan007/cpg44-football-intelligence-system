@@ -20,8 +20,8 @@ const project = (lat: number, lon: number, z: number) => {
 };
 const mPerPx = (lat: number, z: number) => (156543.034 * Math.cos((lat * Math.PI) / 180)) / 2 ** z;
 
-export function FieldMap({ trail, position, satellites, live = true, children }: {
-  trail: TrailPoint[]; position?: VestLive['now']['position']; satellites?: number | null; live?: boolean; children?: React.ReactNode;
+export function FieldMap({ trail, position, satellites, live = true, offline = false, children }: {
+  trail: TrailPoint[]; position?: VestLive['now']['position']; satellites?: number | null; offline?: boolean; live?: boolean; children?: React.ReactNode;
 }) {
   const box = useRef<HTMLDivElement>(null);
   const { ground } = useGround();
@@ -59,9 +59,9 @@ export function FieldMap({ trail, position, satellites, live = true, children }:
   }, [position, live, trail]);
   useEffect(() => { setDrag([0, 0]); }, [z, live]);
 
-  if (!centre) return <div className="fieldmap searching" ref={box}>
+  if (!centre) return <div className={`fieldmap searching ${offline ? 'off' : ''}`} ref={box}>
     <svg viewBox="0 0 200 200" aria-hidden="true"><circle cx="100" cy="100" r="30" /><circle cx="100" cy="100" r="60" /><circle cx="100" cy="100" r="90" /><path d="M100,100L100,10A90,90 0 0 1 178,55Z" className="sweep" /></svg>
-    <div><b>Looking for satellites</b><span>{satellites ? `${satellites} in view` : 'Take the vest outside, under open sky'}</span></div>
+    <div><b>{offline ? 'The vest is off' : 'Looking for satellites'}</b><span>{offline ? 'Switch it on and wait for its light' : satellites ? `${satellites} in view` : 'Take the vest outside, under open sky'}</span></div>
     {children}
   </div>;
 

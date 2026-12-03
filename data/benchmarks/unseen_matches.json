@@ -5,42 +5,42 @@
    "name": "Build-up",
    "frames": 145,
    "old": 0.823,
-   "new": 0.837,
+   "new": 0.888,
    "old_claimed_valid": 1.0,
    "on_lines": 145,
    "withheld": 0,
    "camera_position_m": [
-    49.1,
-    96.9,
-    -11.3
+    50.6,
+    98.2,
+    -11.4
    ]
   },
   {
    "name": "Counter",
    "frames": 207,
    "old": 0.06,
-   "new": 0.862,
+   "new": 0.886,
    "old_claimed_valid": 1.0,
    "on_lines": 207,
    "withheld": 0,
    "camera_position_m": [
-    52.3,
-    98.7,
-    -11.8
+    52.6,
+    99.3,
+    -11.7
    ]
   },
   {
    "name": "Goal 3",
    "frames": 225,
    "old": 0.101,
-   "new": 0.93,
+   "new": 0.952,
    "old_claimed_valid": 1.0,
    "on_lines": 225,
    "withheld": 0,
    "camera_position_m": [
-    52.7,
-    100.8,
-    -11.3
+    52.6,
+    101.6,
+    -11.8
    ]
   },
   {
@@ -52,23 +52,23 @@
    "on_lines": 204,
    "withheld": 0,
    "camera_position_m": [
-    54.1,
-    98.3,
-    -11.4
+    54.6,
+    97.0,
+    -11.3
    ]
   },
   {
    "name": "Free kick",
    "frames": 104,
    "old": 0.83,
-   "new": 0.912,
+   "new": 0.777,
    "old_claimed_valid": 1.0,
    "on_lines": 104,
    "withheld": 0,
    "camera_position_m": [
-    52.1,
-    100.2,
-    -11.9
+    54.5,
+    94.5,
+    -10.6
    ]
   }
  ],

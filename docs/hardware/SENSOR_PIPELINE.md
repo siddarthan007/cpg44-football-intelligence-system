@@ -2,7 +2,7 @@
 
 All numbers below come from the 21 recorded vest sessions in
 `data/live_sessions/` (August 2026, prototype vest, relay at
-cpg44.nivaspms.com) unless a test or synthetic benchmark is named.
+cpg44.nivaspms.com) unless a test is named.
 
 ## 1. Delivery: half of the samples never arrived
 
@@ -118,17 +118,8 @@ Heart rate also feeds training load as Edwards' TRIMP (minutes in each zone of
 maximum heart rate, weighted 1 to 5), which replaces the old optical SpO2 input
 of the load indicator.
 
-| Synthetic check (`evaluation/evaluate_physics.py`, 18 recordings, 60 to 190 bpm, rest to hard running) | Result |
-|---|---|
-| Beats found | 100 % |
-| Heart rate within 3 bpm | 18 of 18 |
-| Mean heart-rate error | 0.52 bpm (0.62 bpm while sprinting) |
-| Simple peak counting on the same signals | 11.2 bpm |
-
-The end-to-end check (`scripts/e2e_live.py`), with a simulated vest posting
-through a local relay, reads 150.0 bpm for a 150 bpm signal and the trace on
-the vest page shows the expected beats. Field accuracy needs a session beside a
-chest-strap reference.
+The accuracy of the heart rate on a person, at rest and running, is measured against
+a chest strap (FT-4 in `docs/FIELD_TEST_PLAN.md`).
 
 ## 6. Build check
 

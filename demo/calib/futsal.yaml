@@ -37,3 +37,7 @@ points:
   half_top:
   - 796.0
   - 352.0
+camera_position:
+- 20.0
+- 31.3
+- -4.9

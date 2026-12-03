@@ -682,7 +682,8 @@ class RealtimePipeline:
         if self.metric and fixed:
             pitch_tracker = StaticPitch(self.view.H, self.cfg.pitch.length, self.cfg.pitch.width)
         else:
-            pitch_tracker = PTZTracker(self.view.H, (H, W), self.cfg.pitch, fps, live=True) if self.metric else None
+            pitch_tracker = PTZTracker(self.view.H, (H, W), self.cfg.pitch, fps,
+                                       getattr(self, "camera_position", None), live=True) if self.metric else None
         cam = None if self.metric else CameraMotionEstimator((H, W))
 
         if self.sensor_source is not None:
@@ -941,7 +942,7 @@ class RealtimePipeline:
                     # shown only while the ball is really being seen
                     fresh = fi - last_ball_seen <= max(2, int(0.2 * fps)) and ball_kf.initialized
                     v = 3.6 * ball_kf.speed if fresh else None
-                    self._ball_kmh = None if v is None or v > 160 else round(v, 0)
+                    self._ball_kmh = None if v is None or v > 115 else round(v, 0)
 
                 # possession uses the ACTUALLY-OBSERVED ball (ball_pitch), not the
                 # Kalman-coasted ball_used, coasting to the last-seen position
@@ -1581,14 +1582,14 @@ def main(argv=None) -> int:
 
     cfg = PipelineConfig(weights=args.weights, conf=args.conf, imgsz=args.imgsz,
                          device=args.device, tracker=args.tracker)
-    lens_k1, camera_mode = 0.0, "auto"
+    lens_k1, camera_mode, position = 0.0, "auto", None
     if args.calibration:
         from .config import PitchConfig
         from .pitch import calibration_meta, load_calibration
         meta = calibration_meta(args.calibration)
         cfg.pitch = PitchConfig.for_kind(meta["pitch_kind"], meta["pitch_length"], meta["pitch_width"])
         view = load_calibration(args.calibration, cfg.pitch)
-        lens_k1, camera_mode = meta["k1"], meta["camera"]
+        lens_k1, camera_mode, position = meta["k1"], meta["camera"], meta["camera_position"]
     else:
         view = ViewTransformer()
 
@@ -1628,7 +1629,7 @@ def main(argv=None) -> int:
                           snapshot_every=max(1, args.snapshot_every),
                           latency_budget_ms=args.latency_budget_ms,
                           product_api=args.product_api, camera_id=args.camera_id)
-    rt.lens_k1, rt.camera_mode = lens_k1, camera_mode
+    rt.lens_k1, rt.camera_mode, rt.camera_position = lens_k1, camera_mode, position
     if cfg.pitch.kind == "futsal":                     # hard court: no grass running cost
         from .workload import TERRAIN_KT
         rt.fusion.load.kt = TERRAIN_KT["court"]

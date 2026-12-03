@@ -91,7 +91,7 @@ export const VestLivePage = () => {
 
     <div className="vgrid">
       <section className="tile map" aria-label="Live location">
-        <FieldMap trail={trail} position={n.position} satellites={n.satellites}>
+        <FieldMap trail={trail} position={n.position} satellites={n.satellites} offline={!v.connected}>
           {hasGps && <div className="map-figures"><span><b>{dist}</b>{distUnit}</span><span><b>{T.sprints ?? 0}</b>{T.sprints === 1 ? 'sprint' : 'sprints'}</span><span><b>{Math.round(T.high_speed_m ?? 0)}</b>m fast</span></div>}
         </FieldMap>
       </section>

@@ -54,7 +54,7 @@ def share(H, X, seg_tracker, dt, blocked, size):
     if inside.sum() < 15:
         return np.nan
     w = seg_tracker._weights(uv)[inside]
-    return float((w * (v[inside] <= Z.ON_LINE)).sum() / max(w.sum(), 1e-9))
+    return float((w * (v[inside] <= seg_tracker.on)).sum() / max(w.sum(), 1e-9))
 
 
 def run(video: Path, det) -> dict:
@@ -82,7 +82,9 @@ def run(video: Path, det) -> dict:
     ref = Z.PTZTracker(H0, (size[1], size[0]), pc)
     a, b = [], []
     for i, f in enumerate(frames_of(video)):
-        dt = cv2.distanceTransform((1 - Z.line_pixels(f, boxes[i])).astype(np.uint8), cv2.DIST_L2, 3).astype(np.float32)
+        got = []
+        lines = Z.line_pixels(f, boxes[i], field=got)
+        dt = Z.distance_map(lines, got[0])
         bl = np.zeros(dt.shape, bool)
         for x1, y1, x2, y2 in (boxes[i] * Z.SCALE).astype(int):
             bl[max(0, y1 - 2):y2 + 2, max(0, x1 - 2):x2 + 2] = True

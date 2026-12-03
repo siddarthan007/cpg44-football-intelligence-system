@@ -24,8 +24,6 @@ sports-field registration (Chen & Little, CVPRW 2019; Sha et al., CVPR 2020).
 
 from __future__ import annotations
 
-import copy
-import threading
 from dataclasses import dataclass, field
 from typing import List, Optional, Sequence, Tuple
 
@@ -36,8 +34,8 @@ from .config import PitchConfig
 
 SCALE = 0.5               # working image scale for a recording
 CAP = 8.0                 # px at working scale: a sample further than this carries no pull
-ON_LINE = 1.5             # px at working scale: a sample this close is on a line
-SHARE_OK = 0.45           # visible lines on line pixels for a frame to count as calibrated
+ON_LINE = 1.5             # px in a picture 640 wide (0.23 % of the width): a sample this close is on a line
+SHARE_OK = 0.33           # visible lines on line pixels for a frame to count (a wrong mapping reaches 0.06 to 0.15)
 HOLD_S = 0.6              # how long flow alone may carry the mapping
 
 
@@ -97,23 +95,46 @@ def _court_mask(small: np.ndarray) -> np.ndarray:
     return ((d < 22) | glare).astype(np.uint8)
 
 
-def line_pixels(frame: np.ndarray, boxes: Optional[np.ndarray] = None, scale: float = SCALE) -> np.ndarray:
-    """Thin bright marks on grass, with people removed. Returns a 0/1 mask."""
-    small = cv2.resize(frame, None, fx=scale, fy=scale, interpolation=cv2.INTER_AREA)
+def field_region(small: np.ndarray) -> np.ndarray:
+    """Where the playing surface is. Grass is green and smooth; green seats, flags and
+    a crowd in green are not smooth, and are not joined to it."""
     hsv = cv2.cvtColor(small, cv2.COLOR_BGR2HSV)
     grass = ((hsv[..., 0] >= 30) & (hsv[..., 0] <= 90) & (hsv[..., 1] >= 40) & (hsv[..., 2] >= 30)).astype(np.uint8)
     if grass[grass.shape[0] // 2:].mean() < 0.35:
-        grass = _court_mask(small)                  # indoor court or another surface
-    # the field is the large green region; boards and stands are outside its hull
-    closed = cv2.morphologyEx(grass, cv2.MORPH_CLOSE, np.ones((15, 15), np.uint8))
+        ground = _court_mask(small)                 # indoor court or another surface
+    else:
+        v = hsv[..., 2].astype(np.float32)
+        k = max(7, int(round(small.shape[1] / 64)) | 1)
+        m = cv2.blur(v, (k, k))
+        rough = np.sqrt(np.maximum(cv2.blur(v * v, (k, k)) - m * m, 0))
+        ground = grass & (rough < 16.0).astype(np.uint8)
+    e = max(3, int(round(small.shape[1] / 200)))
+    ground = cv2.morphologyEx(ground, cv2.MORPH_OPEN, np.ones((e, e), np.uint8))
+    c = max(9, int(round(small.shape[1] / 32)))
+    closed = cv2.morphologyEx(ground, cv2.MORPH_CLOSE, np.ones((c, c), np.uint8))
     n, lab, stats, _ = cv2.connectedComponentsWithStats(closed)
-    field_mask = np.zeros_like(grass)
+    out = np.zeros_like(closed)
     if n > 1:
         big = 1 + int(np.argmax(stats[1:, cv2.CC_STAT_AREA]))
         cnt, _ = cv2.findContours((lab == big).astype(np.uint8), cv2.RETR_EXTERNAL, cv2.CHAIN_APPROX_SIMPLE)
-        cv2.drawContours(field_mask, [cv2.approxPolyDP(max(cnt, key=cv2.contourArea), 3, True)], -1, 1, -1)
+        # a rectangle seen in perspective is convex: people in front of it do not cut pieces out
+        cv2.drawContours(out, [cv2.convexHull(max(cnt, key=cv2.contourArea))], -1, 1, -1)
+        g = max(3, int(round(small.shape[1] / 120)))
+        out = cv2.dilate(out, np.ones((g, g), np.uint8))          # the touchline is the edge of the grass
+    return out
+
+
+def line_pixels(frame: np.ndarray, boxes: Optional[np.ndarray] = None, scale: float = SCALE,
+                field: Optional[list] = None) -> np.ndarray:
+    """Thin bright marks on the playing surface, with people removed. Returns a 0/1 mask;
+    ``field`` (a list) receives the surface mask."""
+    small = cv2.resize(frame, None, fx=scale, fy=scale, interpolation=cv2.INTER_AREA)
+    hsv = cv2.cvtColor(small, cv2.COLOR_BGR2HSV)
+    surface = field_region(small)
+    if field is not None:
+        field[:] = [surface]
     ridge = cv2.morphologyEx(hsv[..., 2], cv2.MORPH_TOPHAT, cv2.getStructuringElement(cv2.MORPH_RECT, (9, 9)))
-    mask = ((ridge >= 16) & (hsv[..., 1] <= 190)).astype(np.uint8) & field_mask
+    mask = ((ridge >= 16) & (hsv[..., 1] <= 190)).astype(np.uint8) & surface
     for b in (boxes if boxes is not None else []):
         x1, y1, x2, y2 = np.asarray(b, float) * scale
         m = 0.15 * (x2 - x1) + 2
@@ -123,6 +144,14 @@ def line_pixels(frame: np.ndarray, boxes: Optional[np.ndarray] = None, scale: fl
     long = np.maximum(stats[:, cv2.CC_STAT_WIDTH], stats[:, cv2.CC_STAT_HEIGHT]) >= 14
     long[0] = False
     return long[lab].astype(np.uint8)
+
+
+def distance_map(lines: np.ndarray, surface: np.ndarray) -> np.ndarray:
+    """Distance to the nearest line pixel. Off the surface it is the cap: a painted
+    line cannot lie in the stands, so a mapping that puts it there must pay."""
+    dt = cv2.distanceTransform((1 - lines).astype(np.uint8), cv2.DIST_L2, 3).astype(np.float32)
+    dt[surface == 0] = np.maximum(dt[surface == 0], CAP)
+    return dt
 
 
 # ------------------------------------------------------------------ geometry
@@ -190,7 +219,7 @@ def project(pose: Pose, C: np.ndarray, size: Tuple[int, int], X: np.ndarray) -> 
     return uv
 
 
-def _sample(dt: np.ndarray, uv: np.ndarray) -> Tuple[np.ndarray, np.ndarray]:
+def _sample(dt: np.ndarray, uv: np.ndarray, cap: float = CAP) -> Tuple[np.ndarray, np.ndarray]:
     """Distance to the nearest line pixel, and which samples are in the image."""
     h, w = dt.shape
     inside = np.isfinite(uv).all(1)
@@ -201,7 +230,7 @@ def _sample(dt: np.ndarray, uv: np.ndarray) -> Tuple[np.ndarray, np.ndarray]:
     fx, fy = x - x0, y - y0
     d = (dt[y0, x0] * (1 - fx) * (1 - fy) + dt[y0, x0 + 1] * fx * (1 - fy)
          + dt[y0 + 1, x0] * (1 - fx) * fy + dt[y0 + 1, x0 + 1] * fx * fy)
-    return np.minimum(d, CAP), inside
+    return np.minimum(d, cap), inside
 
 
 # ------------------------------------------------------------------ tracker
@@ -218,11 +247,16 @@ class PTZTracker:
         # live: a smaller picture, and lines only every few frames
         self.live = live
         self.k = min(1.0, 640.0 / self.size[0]) if live else SCALE
+        self.on = ON_LINE * max(1.0, self.size[0] * self.k / 640.0)
         self.count = 0
         self.H0 = np.asarray(H0, float)
         self.X, self.seg = line_template(self.pc, 1.0 if live else 0.5)
         self.start, C = decompose(self.H0, self.size)
-        self.C = np.asarray(position, float) if position is not None else C
+        self.C = C
+        self.known = position is not None
+        if self.known:                             # the same picture, seen from the position found before
+            X = self._in_picture(self.start, C)
+            self.start, self.C = self._follow(self.start, C, np.asarray(position, float), X), np.asarray(position, float)
         self.pitch_length, self.pitch_width, self.clip_margin = self.pc.length, self.pc.width, 5.0
         self.reset()
 
@@ -234,9 +268,6 @@ class PTZTracker:
         self.valid = True
         self.views: List[Tuple[np.ndarray, np.ndarray, Pose]] = []   # field distance maps for the position fit
         self.relocks = 0
-        self._better = None            # position found in the background, not yet taken over
-        if not hasattr(self, "_refined"):
-            self._refined = False
 
     # .................................................. one frame
     @property
@@ -247,8 +278,6 @@ class PTZTracker:
         """``pairs``: background points (last frame, this frame) in pixels, when some
         other stage has followed them already."""
         boxes = np.zeros((0, 4)) if boxes is None else np.asarray(boxes, float).reshape(-1, 4)
-        if self.live:
-            self._refine_once()
         keep = None
         if pairs is None:
             gray = cv2.resize(cv2.cvtColor(frame, cv2.COLOR_BGR2GRAY), None, fx=self.k, fy=self.k,
@@ -268,13 +297,15 @@ class PTZTracker:
         if self.live and not self.first and moved and self.count % (4 if trusted else 2):
             pred.share, pred.visible, pred.source = self.pose.share, self.pose.visible, "flow"
             self.pose = pred
+            self.lost += int(self.lost > 0)
             self.valid = self.valid and self.lost <= HOLD_S * self.fps
             if pairs is None:
                 self.prev_gray, self.prev_mask = gray, keep
             return pred
 
-        lines = line_pixels(frame, boxes, self.k)
-        dt = cv2.distanceTransform((1 - lines).astype(np.uint8), cv2.DIST_L2, 3).astype(np.float32)
+        got: list = []
+        lines = line_pixels(frame, boxes, self.k, got)
+        dt = distance_map(lines, got[0])
         blocked = np.zeros(dt.shape, bool)
         for x1, y1, x2, y2 in boxes * self.k:
             m = 0.15 * (x2 - x1) + 2
@@ -289,12 +320,14 @@ class PTZTracker:
         self._score(pred, dt, blocked)
         if pred.share > pose.share + 0.02:
             pose = pred
-        if pose.share < SHARE_OK and self.lost >= (6 if self.live else 3) and self.lost % 5 == (1 if self.live else 3):
+        if pose.share < SHARE_OK and self.lost >= (self.fps if self.live else 3) and self.lost % 5 == (1 if self.live else 3):
             again = self._search(pred, dt, blocked, 120 if self.live else 500)
-            if again is not None and again.share >= max(SHARE_OK + 0.1, pose.share + 0.15):
+            if again is not None and again.share >= (0.6 if self.live else max(SHARE_OK + 0.1, pose.share + 0.15)):
                 pose = again
                 self.relocks += 1
         good = pose.share >= SHARE_OK and pose.visible >= (25 if self.live else 40)
+        if not good:
+            self._remember(dt, blocked, pose)            # a poor view may be a poor position: let the search see it
         self.lost = 0 if good else self.lost + 1
         pose.source = "lines" if good else ("flow" if moved else "none")
         self.valid = good or (moved and self.lost <= HOLD_S * self.fps)
@@ -304,28 +337,6 @@ class PTZTracker:
         if pairs is None:
             self.prev_gray, self.prev_mask = gray, keep
         return pose
-
-    def _refine_once(self) -> None:
-        """Live: after a few different views, find the camera position on another thread."""
-        if self._better is not None:
-            C_new, self._better = self._better, None
-            X = self.X[np.isfinite(project(self.pose, self.C, self.size, self.X)).all(1)]
-            if len(X) >= 40:
-                self.pose = self._follow(self.pose, self.C, C_new, X)
-                self.start = self._follow(self.start, self.C, C_new, X)
-                self.C = C_new
-        if self._refined or len(self.views) < 5:
-            return
-        self._refined = True
-        helper = copy.copy(self)                   # the search moves its own position about
-        helper.views = [(a, b, Pose(p.R.copy(), p.f, p.share)) for a, b, p in self.views[:5]]
-        home = self.C.copy()
-
-        def work():
-            C = helper.refit_position(rounds=5)
-            if C is not None and np.isfinite(C).all() and np.linalg.norm(C - home) < 12:
-                self._better = C
-        threading.Thread(target=work, daemon=True).start()
 
     # .................................................. flow
     def _flow(self, gray: np.ndarray) -> Tuple[Pose, bool]:
@@ -395,7 +406,7 @@ class PTZTracker:
         ok[k] &= ~blocked[uv[k, 1].astype(int), uv[k, 0].astype(int)]
         return uv, ok
 
-    def _align(self, pose: Pose, dt: np.ndarray, blocked: np.ndarray, sigma, iters: int = 12) -> Pose:
+    def _align(self, pose: Pose, dt: np.ndarray, blocked: np.ndarray, sigma, iters: int = 12, cap: float = CAP) -> Pose:
         """Pull the projected lines onto line pixels; ``sigma`` (pan/tilt rad, roll rad,
         log focal) is how far the prediction may be wrong."""
         uv, ok = self._visible(pose, blocked)
@@ -408,8 +419,8 @@ class PTZTracker:
         def res(d):
             p = pose.moved(d)
             q = project(p, self.C, self.size, X) * self.k
-            v, inside = _sample(dt, q)
-            v[~inside] = CAP
+            v, inside = _sample(dt, q, cap)
+            v[~inside] = cap
             return v
 
         d = np.zeros(4)
@@ -429,7 +440,7 @@ class PTZTracker:
                 v = d.copy(); v[k] += e
                 m = d.copy(); m[k] -= e
                 J[:, k] = (res(v) - res(m)) / (2 * e)
-            live = r < CAP - 1e-3
+            live = r < cap - 1e-3
             w = wt * np.where(r <= 1.5, 1.0, 1.5 / np.maximum(r, 1e-6)) * live * scale_w ** 2
             A = (J * w[:, None]).T @ J + np.diag(prior ** 2)
             g = (J * w[:, None]).T @ r + prior ** 2 * d
@@ -459,7 +470,7 @@ class PTZTracker:
             return 0.0
         w = self._weights(uv)[ok]
         v, _ = _sample(dt, uv[ok])
-        pose.share = float((w * (v <= ON_LINE)).sum() / max(w.sum(), 1e-9))
+        pose.share = float((w * (v <= self.on)).sum() / max(w.sum(), 1e-9))
         pose.visible = int(ok.sum())
         return pose.share
 
@@ -498,18 +509,18 @@ class PTZTracker:
 
         def res(v):
             p = base.moved(v[:4])
-            q = project(p, C0 + v[4:], self.size, X) * self.k
+            q = project(p, C0 + (0 if self.known else v[4:]), self.size, X) * self.k
             d, inside = _sample(dt, q)
             d[~inside] = CAP
             pull = np.nan_to_num((q - hand) / 12.0, nan=3.0)          # hand marks: about 12 px (working scale)
             return np.r_[wt * d, 0.25 * (wt[:, None] * np.clip(pull, -3, 3)).ravel(),
-                         v[4:] / np.array([8.0, 8.0, 4.0])]
+                         v[4:] / (np.array([1.0, 1.0, 0.5]) if self.known else np.array([8.0, 8.0, 4.0]))]
         try:
             sol = least_squares(res, np.zeros(7), loss="soft_l1", f_scale=1.5,
                                 x_scale=[0.01, 0.01, 0.005, 0.03, 2, 2, 1], diff_step=1e-4, max_nfev=150)
         except ValueError:
             return
-        trial, C = base.moved(sol.x[:4]), C0 + sol.x[4:]
+        trial, C = base.moved(sol.x[:4]), C0 + (0 if self.known else sol.x[4:])
         self._score(base, dt, blocked)
         old, self.C = self.C, C
         self._score(trial, dt, blocked)
@@ -520,7 +531,7 @@ class PTZTracker:
 
     def _remember(self, dt, blocked, pose: Pose) -> None:
         """Keep views that differ in direction or zoom, for the position fit."""
-        if pose.share < 0.6:
+        if pose.share < 0.3 or pose.visible < 60:
             return
         for _, _, p in self.views:
             ang = np.arccos(np.clip((np.trace(p.R @ pose.R.T) - 1) / 2, -1, 1))
@@ -528,6 +539,13 @@ class PTZTracker:
                 return
         if len(self.views) < 8:
             self.views.append((dt, blocked, Pose(pose.R.copy(), pose.f, pose.share)))
+
+    def _in_picture(self, pose: Pose, C: np.ndarray) -> np.ndarray:
+        uv = project(pose, C, self.size, self.X)
+        w, h = self.size
+        with np.errstate(invalid="ignore"):
+            ok = (uv[:, 0] > 0) & (uv[:, 0] < w) & (uv[:, 1] > 0) & (uv[:, 1] < h)
+        return self.X[ok][::3]
 
     def _follow(self, pose: Pose, C_old: np.ndarray, C_new: np.ndarray, X: np.ndarray) -> Pose:
         """The direction and zoom that show the same picture from another position."""
@@ -547,16 +565,18 @@ class PTZTracker:
                 break
         return pose.moved(d)
 
-    def refit_position(self, rounds: int = 8) -> Optional[np.ndarray]:
+    def refit_position(self, rounds: int = 8, fine: bool = False) -> Optional[np.ndarray]:
         """One camera position for all remembered views.
 
         Distance and focal length trade off in any single view, so a local fit
         stops early. Positions nearer, further, higher, lower and to the side are
         tried, every view is aligned again from each, and the best is refined.
+        ``fine`` looks at the best views only and counts small errors: for a start that
+        is already close.
         """
         if len(self.views) < 2:
             return None
-        views = sorted(self.views, key=lambda t: -t[2].share)[:6]
+        views = sorted(self.views, key=lambda t: -t[2].share)[:6] if fine else self.views[:8]
         home = self.C.copy()
 
         def judge(C, poses):
@@ -565,14 +585,18 @@ class PTZTracker:
                 uv, ok = self._visible(p, blocked, self.C)
                 if ok.sum() < 25:
                     return np.inf, poses
-                q = self._follow(p, self.C, C, self.X[ok])
+                q = self._follow(p, self.C, C, self.X[ok][::3])
                 keep, self.C = self.C, C
-                q = self._align(q, dt, blocked, sigma=(0.02, 0.006, 0.06), iters=10)
+                # far lines first (a wrong position can put a touchline 30 px away), then closely
+                if not fine:
+                    q = self._align(q, dt, blocked, sigma=(0.02, 0.006, 0.06), iters=8, cap=40.0)
+                q = self._align(q, dt, blocked, sigma=(0.02, 0.006, 0.06), iters=10 if fine else 6)
                 uv, ok = self._visible(q, blocked)
                 w = self._weights(uv)[ok]
-                v, _ = _sample(dt, uv[ok])
+                v, _ = _sample(dt, uv[ok], 40.0)
                 self.C = keep
-                total += float((w * np.minimum(v, 3.0)).sum() / max(w.sum(), 1e-9))
+                cost = np.minimum(v, 3.0) if fine else np.log1p(v / self.on)
+                total += float((w * cost).sum() / max(w.sum(), 1e-9))
                 out.append(q)
             return total / len(views), out
 
@@ -692,7 +716,8 @@ def calibrate_clip(frames, boxes: Sequence[np.ndarray], H0: np.ndarray, size: Tu
             best = (score, run, tr)
         elif k:
             break                                  # the last position was not better
-        C = tr.refit_position() if k + 1 < passes else None
+        fine = k > 0 or score >= 0.6
+        C = tr.refit_position(fine=fine) if k + 1 < passes else None
         if C is None or (score >= 0.6 and np.linalg.norm(C - tr.C) < 0.5) or (k and score >= 0.8):
             break
         position = C

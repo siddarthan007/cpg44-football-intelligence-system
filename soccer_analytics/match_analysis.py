@@ -45,6 +45,7 @@ from .shots import XGModel
 from .team_assign import TeamAssigner, players_called_officials, split_sides
 from .tracker import Detector
 from .tracklet_link import TrackletLinker, tracklets_from_frames
+from .pitch import remember_camera_position
 from .ptz_camera import calibrate_clip, decompose
 from .video_file import usable
 from .view import ViewTransformer, apply_homography
@@ -66,7 +67,7 @@ def _progress(i, n):
         print(f"[analyze] {i}/{n or '?'} frames", flush=True)
 
 
-STAGE1_VERSION = 4
+STAGE1_VERSION = 9
 
 
 def _stage1_cache_path(video, cfg, view, lens_k1, camera_mode, max_frames) -> Path:
@@ -424,12 +425,13 @@ def build_analysis(video: str, cfg: PipelineConfig, view: ViewTransformer, out_d
             footprints.append(_camera_footprint(raw[f].H, W, Hh, cfg) if metric else None)
 
     coach = CoachEngine(cfg.pitch.length, cfg.pitch.width)
+    coach.keepers = {i for i, r in role_of.items() if r == GOALKEEPER and team_of.get(i) in (1, 2)}
     coach.attack_dir = coach._infer_attack_dir(samples)
     decisions = _decisions(samples, sample_frames, velocity, coach.attack_dir, cfg)
     plan = _game_plan(samples, sample_frames, velocity, decisions, coach.attack_dir, cfg, team_names)
     ball_seen_at = {f for f, p in ball_px.items() if not p[2]}
     ball_kmh = _ball_speed(ball_xyz, fps, observed=ball_seen_at)
-    events = _events(eng, samples, ball_xyz, pos, team_of, fps, cfg, ball_px, n, coach.attack_dir)
+    events = _events(eng, samples, ball_xyz, pos, team_of, fps, cfg, ball_px, n, coach.attack_dir, coach.keepers)
     checks = _checks(linked, tracklets, ident, role_of, team_of, ball_px, fps, n)
     events += checks
 
@@ -893,6 +895,7 @@ def _keepers_by_side(pos, team_of, role_of, team_info, length):
             if role_of.get(i) == GOALKEEPER and not team_of.get(i):
                 kx.setdefault(i, []).append(x)
     done = 0
+    found: Dict[int, Tuple[bool, int, int]] = {}        # keeper -> (left goal, frames for side 1, frames for side 2)
     for i, xs in kx.items():
         if len(xs) < 10:
             continue
@@ -911,12 +914,18 @@ def _keepers_by_side(pos, team_of, role_of, team_info, length):
                     deep[t] = min(deep.get(t, 1e9), abs(x - goal))
             if len(deep) == 2 and abs(deep[1] - deep[2]) > 0.5:
                 votes[min(deep, key=deep.get)] += 1
-        total = votes[1] + votes[2]
-        if total >= 10 and max(votes.values()) >= 0.7 * total:
-            team_of[i] = max(votes, key=votes.get)
+        if votes[1] + votes[2] >= 10:
+            found[i] = (goal == 0.0, votes[1], votes[2])
+    # the two goals belong to different sides: all keepers decide together
+    first_left = sum((a - b) if left else (b - a) for left, a, b in found.values())
+    total = sum(a + b for _, a, b in found.values())
+    if total and abs(first_left) >= 0.3 * total:
+        for i, (left, _, _) in found.items():
+            team_of[i] = 1 if left == (first_left > 0) else 2
             done += 1
     if done:
         team_info["keepers_by_side"] = done
+
 
 def _ball_speed(ball_xyz: Dict[int, Tuple[float, float, float]], fps: float, vmax: float = 45.0,
                 observed=None) -> Dict[int, float]:
@@ -1025,7 +1034,7 @@ def _shot_outcome(ball_xyz, a: int, goal_x: float, pitch, fps: float, n: int) ->
     return None
 
 
-def _events(eng, samples, ball_xyz, pos, team_of, fps, cfg, ball_px, n, attack_dir):
+def _events(eng, samples, ball_xyz, pos, team_of, fps, cfg, ball_px, n, attack_dir, keepers=()):
     ev = []
     ball_kmh = _ball_speed(ball_xyz, fps, observed={f for f, p in ball_px.items() if not p[2]})
     released = []                                  # (frame, side, distance of the end from the goal line)
@@ -1078,6 +1087,8 @@ def _events(eng, samples, ball_xyz, pos, team_of, fps, cfg, ball_px, n, attack_d
         if not near or min(near.values()) > 2.5:
             continue
         kicker = min(near, key=near.get)
+        if kicker in keepers:
+            continue                                   # a goalkeeper's kick is a clearance
         # direction from the net movement over five frames, not one noisy step
         v = (np.asarray(ahead[-1]) - p0) * fps / (len(ahead) - 1)
         for goal_x in (0.0, cfg.pitch.length):
@@ -1545,6 +1556,9 @@ def main(argv=None) -> int:
     analysis = build_analysis(a.video, cfg, view, a.out, a.max_frames, not a.no_render, a.name, None, names,
                               lens_k1=lens_k1, camera_mode=camera_mode, vest_logs=a.vest or None,
                               video_start_unix=a.video_start)
+    cam = analysis["quality"].get("camera") or {}
+    if a.calibration and cam.get("camera_position_m") and cam.get("on_lines", 0) >= 0.8 * max(1, cam.get("frames", 1)):
+        remember_camera_position(a.calibration, cam["camera_position_m"])
     write_legacy_stats(analysis, Path(a.out) / "stats.json")
     return 0
 
