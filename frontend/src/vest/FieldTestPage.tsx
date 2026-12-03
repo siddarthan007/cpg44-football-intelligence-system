@@ -48,6 +48,36 @@ function Reference({ e, save }: { e: Entry; save: (id: string, ref: Ref) => void
   return null;
 }
 
+type Picture = { file: string; at: number };
+const PICTURE_NAMES: Record<string, string> = { 'gps_still.png': 'GPS standing still', 'runs.png': 'Speed against stopwatch', 'heart.png': 'ECG and heart rate', 'taps.png': 'Clock of vest and video', 'jumps.png': 'Jump height', 'session.png': 'Training session', 'joined_speed.png': 'Camera, GPS and joined speed' };
+const pictureName = (f: string) => PICTURE_NAMES[f] ?? f.replace(/^page_/, 'Page: ').replace(/_(\d{2})(\d{2})\.png$/, ', $1:$2').replace(/_/g, ' ');
+
+/** Graphs of the results and pictures of the pages, ready for the report. */
+function Pictures({ day }: { day: string }) {
+  const [rows, setRows] = useState<Picture[]>([]);
+  const [busy, setBusy] = useState('');
+  const [note, setNote] = useState('');
+  useEffect(() => { void getJson<{ pictures: Picture[] }>(`/api/v1/field/${day}/pictures`).then(r => setRows(r.pictures)).catch(() => setRows([])); }, [day]);
+  const run = async (path: 'pictures' | 'pages') => {
+    setBusy(path); setNote('');
+    try {
+      const r = await sendJson<{ pictures: Picture[]; missing?: { title: string; why: string }[] }>('POST', `/api/v1/field/${day}/${path}`, {});
+      setRows(r.pictures);
+      if (r.missing?.length) setNote(`Not drawn: ${r.missing.map(m => `${m.title} (${m.why})`).join(', ')}`);
+    } catch (e) { setNote((e as Error).message); } finally { setBusy(''); }
+  };
+  return <section className="tile ft-pics" aria-label="Pictures">
+    <header><h2>Pictures for the report</h2>
+      <button className="btn" disabled={!!busy} onClick={() => void run('pictures')}>{busy === 'pictures' ? 'Drawing' : 'Draw the graphs'}</button>
+      <button className="btn ghost" disabled={!!busy} onClick={() => void run('pages')}>{busy === 'pages' ? 'Taking' : 'Picture of every page'}</button>
+      {rows.length > 0 && <a className="btn ghost" href={apiUrl(`/api/v1/field/${day}/pictures.zip`)}>Download all</a>}</header>
+    {note && <p className="muted" role="status">{note}</p>}
+    {rows.length > 0 ? <ul>{rows.map(p => <li key={p.file}><a href={apiUrl(`/api/v1/field/${day}/pictures/${p.file}`)} target="_blank" rel="noreferrer">
+      <img loading="lazy" src={apiUrl(`/api/v1/field/${day}/pictures/${p.file}?v=${Math.round(p.at)}`)} alt="" /><span>{pictureName(p.file)}</span></a></li>)}</ul>
+      : <p className="muted">After the tests, draw the graphs. While the player runs, take a picture of every page.</p>}
+  </section>;
+}
+
 /** Marks the start and stop of every test; the figures are worked out from the recorded readings. */
 export const FieldTestPage = () => {
   const [day, setDay] = useState<Day>();
@@ -109,5 +139,6 @@ export const FieldTestPage = () => {
           <td><button className="link-btn" aria-label={`Remove try ${mine.length - i}`} onClick={() => void act('DELETE', `/${day.day}/${e.id}`)}>Remove</button></td></tr>)}
       </tbody></table>}
     </section>
+    <Pictures day={day.day} />
   </div>;
 };

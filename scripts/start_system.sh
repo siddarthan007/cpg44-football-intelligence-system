@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Start the field-PC stack. No generated telemetry or simulated match data is used.
+# Start Touchline on this computer.
 set -euo pipefail
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
@@ -57,6 +57,7 @@ Usage: scripts/start_system.sh [options]
   --match-id ID       Match tag flashed to the wearable (default: live)
   --roster MAP        Stable track:player pairs, comma-separated
   --jerseys MAP       Jersey:player pairs, comma-separated
+  --demo               Play the demo clip; no vest and no relay needed
   --field              Field session: no demo video; the camera is chosen on the Live page
   --headless           Disable the OpenCV desktop window
   --loop               Repeat a recorded source until stopped
@@ -64,8 +65,8 @@ Usage: scripts/start_system.sh [options]
 
 The same values may be set with CPG44_VIDEO_SOURCE,
 CPG44_WEIGHTS, CPG44_CALIBRATION, CPG44_IMU_CALIBRATION, CPG44_PLAYER_ID,
-CPG44_MATCH_ID, CPG44_ROSTER and CPG44_ROSTER_NUMBERS. CPG44_RELAY_URL and
-CPG44_RELAY_TOKEN are required. The ESP32 is never addressed over the LAN.
+CPG44_MATCH_ID, CPG44_ROSTER and CPG44_ROSTER_NUMBERS. The vest needs
+CPG44_RELAY_URL and CPG44_RELAY_TOKEN in .env.
 EOF
 }
 
@@ -81,6 +82,7 @@ while [[ $# -gt 0 ]]; do
     --match-id) MATCH_ID="$2"; shift 2 ;;
     --roster) ROSTER="$2"; shift 2 ;;
     --jerseys) ROSTER_NUMBERS="$2"; shift 2 ;;
+    --demo) VIDEO_SOURCE="demo/clips/futsal_wide.mp4"; CALIBRATION="demo/calib/futsal.yaml"; HEADLESS=1; LOOP_FILE=1; shift ;;
     --field) VIDEO_SOURCE=""; CALIBRATION=""; HEADLESS=1; shift ;;
     --headless) HEADLESS=1; shift ;;
     --loop) LOOP_FILE=1; shift ;;
@@ -109,31 +111,24 @@ export CPG44_SESSION_DIR="$SESSION_DIR"
 RELAY_URL="${CPG44_RELAY_URL:-}"
 RELAY_URL="${RELAY_URL%/}"
 RELAY_TOKEN="${CPG44_RELAY_TOKEN:-}"
-if [[ "$RELAY_URL" != "https://cpg44.nivaspms.com" ]]; then
-  echo "CPG44_RELAY_URL must be https://cpg44.nivaspms.com"
-  exit 2
+if [[ -n "$RELAY_URL" && ${#RELAY_TOKEN} -ge 32 ]]; then
+  [[ "$RELAY_URL" == https://* ]] || { echo "CPG44_RELAY_URL must start with https://"; exit 2; }
+  HUB_CMD=(python -m soccer_analytics.sensors.hub
+    --http-port "$HUB_PORT"
+    --player-id "$PLAYER_ID"
+    --match-id "$MATCH_ID"
+    --relay-url "$RELAY_URL"
+    --record "$SESSION_DIR/wearable_raw.ndjson")
+  if [[ -n "$IMU_CALIBRATION" ]]; then
+    [[ -f "$IMU_CALIBRATION" ]] || { echo "IMU calibration file not found: $IMU_CALIBRATION"; exit 2; }
+    HUB_CMD+=(--calibration "$IMU_CALIBRATION")
+  fi
+  "${HUB_CMD[@]}" &
+  PIDS+=("$!")
+  echo "Wearable processor: http://127.0.0.1:$HUB_PORT"
+else
+  echo "No relay in .env, so the vest pages stay empty."
 fi
-if [[ ${#RELAY_TOKEN} -lt 32 ]]; then
-  echo "CPG44_RELAY_TOKEN must contain at least 32 characters."
-  exit 2
-fi
-
-HUB_CMD=(python -m soccer_analytics.sensors.hub
-  --http-port "$HUB_PORT"
-  --player-id "$PLAYER_ID"
-  --match-id "$MATCH_ID"
-  --relay-url "$RELAY_URL"
-  --record "$SESSION_DIR/wearable_raw.ndjson")
-if [[ -n "$IMU_CALIBRATION" ]]; then
-  [[ -f "$IMU_CALIBRATION" ]] || {
-    echo "IMU calibration file not found: $IMU_CALIBRATION"
-    exit 2
-  }
-  HUB_CMD+=(--calibration "$IMU_CALIBRATION")
-fi
-"${HUB_CMD[@]}" &
-PIDS+=("$!")
-echo "Wearable processor: relay to http://127.0.0.1:$HUB_PORT"
 
 python -m uvicorn cpg44_api.main:app --host "$API_HOST" --port "$API_PORT" &
 PIDS+=("$!")
@@ -153,7 +148,7 @@ fi
 
 if [[ -n "$VIDEO_SOURCE" ]]; then
   if [[ ! -f "$WEIGHTS" ]]; then
-    echo "Detection weights not found: $WEIGHTS"
+    echo "The model files are missing. Run: python scripts/get_models.py"
     exit 2
   fi
   VISION_CMD=(python -m soccer_analytics.realtime
@@ -172,12 +167,11 @@ if [[ -n "$VIDEO_SOURCE" ]]; then
     [[ -f "$CALIBRATION" ]] || { echo "Calibration file not found: $CALIBRATION"; exit 2; }
     VISION_CMD+=(--calibration "$CALIBRATION")
   fi
-  VISION_CMD+=(--sensor-hub "http://127.0.0.1:$HUB_PORT")
+  [[ -n "$RELAY_URL" ]] && VISION_CMD+=(--sensor-hub "http://127.0.0.1:$HUB_PORT")
   [[ -n "$ROSTER" ]] && VISION_CMD+=(--roster "$ROSTER")
   [[ -n "$ROSTER_NUMBERS" ]] && VISION_CMD+=(--roster-numbers "$ROSTER_NUMBERS")
   [[ "$HEADLESS" == "1" ]] && VISION_CMD+=(--no-window)
   [[ "$LOOP_FILE" == "1" ]] && VISION_CMD+=(--loop)
-  [[ -n "${CPG44_RECORD_VIDEO:-}" ]] && VISION_CMD+=(--out "$SESSION_DIR/dashboard.mp4")
   "${VISION_CMD[@]}" &
   PIDS+=("$!")
   echo "Vision/fusion source: $VIDEO_SOURCE"
@@ -192,10 +186,9 @@ fi
 PIDS+=("$!")
 
 echo "Dashboard: http://localhost:$FRONTEND_PORT"
-echo "API documentation: http://localhost:$API_PORT/docs"
-echo "Session evidence: $SESSION_DIR"
+echo "Recordings: $SESSION_DIR"
 if [[ -z "$CALIBRATION" ]]; then
-  echo "Metric speed, distance and load remain withheld until --calibration is supplied."
+  echo "Speed and distance need a marked pitch (Setup, Pitch)."
 fi
 echo "Press Ctrl+C to stop all local services."
 

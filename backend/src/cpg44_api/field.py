@@ -2,17 +2,21 @@
 
 from __future__ import annotations
 
+import io
 import json
 import os
 import re
+import subprocess
+import sys
 import time
 import uuid
+import zipfile
 from datetime import date
 from pathlib import Path
 
 from fastapi import APIRouter, HTTPException
 from fastapi.concurrency import run_in_threadpool
-from fastapi.responses import PlainTextResponse
+from fastapi.responses import FileResponse, PlainTextResponse, Response
 
 from soccer_analytics.sensors import field_test
 
@@ -142,5 +146,59 @@ def make_router(root: Path) -> APIRouter:
     @r.get("/{day}/report.txt")
     async def report(day: str):
         return PlainTextResponse(field_test.text_report(load(day)))
+
+    def pictures_of(day: str) -> Path:
+        path(day)
+        return folder / day / "pictures"
+
+    def listed(day: str) -> list:
+        d = pictures_of(day)
+        return [{"file": f.name, "bytes": f.stat().st_size, "at": f.stat().st_mtime} for f in sorted(d.glob("*.png"))] if d.is_dir() else []
+
+    @r.get("/{day}/pictures")
+    async def pictures(day: str):
+        return {"pictures": listed(day)}
+
+    @r.post("/{day}/pictures")
+    async def draw(day: str):
+        """Draw every picture the recordings of this day allow."""
+        from soccer_analytics.sensors import field_pictures
+        if not path(day).is_file():
+            raise HTTPException(status_code=404, detail="no test was done on this day")
+        rec = await run_in_threadpool(field_pictures.make, root, day)
+        return {**rec, "pictures": listed(day), "drawn": rec["pictures"]}
+
+    @r.post("/{day}/pages")
+    async def pages(day: str):
+        """A picture of every dashboard page as it looks now."""
+        out = pictures_of(day)
+        out.mkdir(parents=True, exist_ok=True)
+        port = os.environ.get("CPG44_FRONTEND_PORT", "5173")
+        run = await run_in_threadpool(subprocess.run, [sys.executable, str(root / "scripts" / "page_pictures.py"), f"http://localhost:{port}", str(out)],
+                                      capture_output=True, text=True, timeout=120)
+        if run.returncode:
+            raise HTTPException(status_code=409, detail=(run.stderr.strip().splitlines() or ["no picture was taken"])[-1][:200])
+        return {"pictures": listed(day), "taken": run.stdout.split()}
+
+    @r.get("/{day}/pictures.zip")
+    async def bundle(day: str):
+        d = pictures_of(day)
+        files = [f for f in sorted(d.glob("*")) if f.suffix in (".png", ".json")] if d.is_dir() else []
+        if not files:
+            raise HTTPException(status_code=404, detail="no pictures yet")
+        buf = io.BytesIO()
+        with zipfile.ZipFile(buf, "w", zipfile.ZIP_STORED) as z:
+            for f in files:
+                z.write(f, f.name)
+            if path(day).is_file():
+                z.writestr("results.txt", field_test.text_report(load(day)))
+        return Response(buf.getvalue(), media_type="application/zip", headers={"Content-Disposition": f'attachment; filename="field_{day}.zip"'})
+
+    @r.get("/{day}/pictures/{name}")
+    async def picture(day: str, name: str):
+        f = pictures_of(day) / name
+        if not re.fullmatch(r"[\w-]+\.png", name) or not f.is_file():
+            raise HTTPException(status_code=404, detail="no such picture")
+        return FileResponse(f, headers={"Cache-Control": "no-cache"})
 
     return r

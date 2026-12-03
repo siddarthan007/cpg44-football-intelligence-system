@@ -19,6 +19,8 @@ from __future__ import annotations
 import os
 import json
 import threading
+import signal
+import sys
 import time
 from collections import defaultdict, deque
 from pathlib import Path
@@ -36,6 +38,7 @@ from .filters import BallKalman, KalmanBank, speed_error
 from .heatmap import LiveHeatmap, radar_frame
 from .metrics import MetricsEngine
 from .live_publish import LiveSnapshotPublisher
+from .live_record import LiveRecorder
 from .profiling import StageProfiler
 from .readiness import ReadinessEngine
 from .coach_engine import CoachEngine, Sample as CoachSample, VestSeries
@@ -602,8 +605,10 @@ class RealtimePipeline:
 
     def run(self, video: str, out_path: Optional[str] = None, max_frames: int = 0,
             stats_out: Optional[str] = None, fused_out: Optional[str] = None,
-            loop_file: bool = False, video_start_epoch: Optional[float] = None):
+            loop_file: bool = False, video_start_epoch: Optional[float] = None,
+            record: Optional[str] = None):
         self._capture = self._writer = self._fused_file = None
+        self.recorder = LiveRecorder(Path(record)) if record else None
         try:
             return self._run(video, out_path, max_frames, stats_out, fused_out,
                              loop_file, video_start_epoch)
@@ -615,6 +620,8 @@ class RealtimePipeline:
                 self._writer.release()
             if self._fused_file is not None:
                 self._fused_file.close()
+            if self.recorder is not None:
+                self.recorder.close()
             if self.sensor_source is not None:
                 self.sensor_source.stop()
             self.dash.close()
@@ -795,6 +802,8 @@ class RealtimePipeline:
                 vt = (video_start_epoch + fi / fps if video_start_epoch is not None and self.loop_count == 0
                       else None) if file_playback else got[3][0]
                 self._video_timestamp = vt
+                if self.recorder is not None and vt is not None:
+                    self.recorder.add(frame, vt)
                 capture_time = got[3][1] if got is not None else time.monotonic()
                 if not file_playback and last_capture_time is not None:
                     dt = max(1e-3, capture_time - last_capture_time)
@@ -1001,6 +1010,8 @@ class RealtimePipeline:
                         vision_state, ball_pitch, injuries, recs, bound,
                     )
                     self.publisher.publish(live_snapshot)
+                    if self.recorder is not None and vt is not None:
+                        self.recorder.rows(vt, live_snapshot["players"])
                     if fused_fh is not None and time.time() - self._fused_at >= 1.0 and fused_fh.tell() < FUSED_LOG_LIMIT:
                         # once a second, without the drawing aids: every frame in full
                         # came to more than a gigabyte an hour
@@ -1018,6 +1029,8 @@ class RealtimePipeline:
                     an.draw_prediction(frame, path)
                 an.draw_possession(frame, engine.possession_pct())
                 self.publisher.publish_frame(frame)
+                if self.recorder is not None:
+                    self.recorder.still(frame)
                 self.profiler.mark("analytics_and_publish")
                 composite = None
                 if out_path or self.dash.windows:
@@ -1545,6 +1558,8 @@ def main(argv=None) -> int:
     p.add_argument("--calibration", default=None, help="pitch calibration .yaml (metric mode)")
     p.add_argument("--out", default=None, help="composite dashboard mp4 output path")
     p.add_argument("--stats", default=None, help="write final stats.json to this path")
+    p.add_argument("--record", default=None, metavar="STEM",
+                   help="keep the camera video, its start time and still pictures under this name")
     p.add_argument("--fused-out", default=None,
                    help="append clock-aligned vision/wearable snapshots as NDJSON")
     p.add_argument("--conf", type=float, default=0.3)
@@ -1583,6 +1598,8 @@ def main(argv=None) -> int:
         help="outcome-labelled workload model; transparent review is used until it exists",
     )
     args = p.parse_args(argv)
+    # Stop on the Live page ends the process: close the recording first
+    signal.signal(signal.SIGTERM, lambda *_: sys.exit(0))
 
     cfg = PipelineConfig(weights=args.weights, conf=args.conf, imgsz=args.imgsz,
                          device=args.device, tracker=args.tracker)
@@ -1638,7 +1655,7 @@ def main(argv=None) -> int:
         from .workload import TERRAIN_KT
         rt.fusion.load.kt = TERRAIN_KT["court"]
     rt.run(video, out_path=args.out, max_frames=args.max_frames,
-           stats_out=args.stats, fused_out=args.fused_out, loop_file=args.loop,
+           stats_out=args.stats, fused_out=args.fused_out, loop_file=args.loop, record=args.record,
            video_start_epoch=args.video_start_epoch)
     return 0
 

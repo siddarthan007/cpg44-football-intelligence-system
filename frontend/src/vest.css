@@ -200,6 +200,11 @@ h1:focus { outline: none; }
 .ft-list > button[aria-current="true"] em { color: rgba(255, 255, 255, .8); }
 .ft-list > button.done em { color: var(--ok); } .ft-list > button.done[aria-current="true"] em { color: #bff0d8; }
 .ft-out { display: grid; gap: 8px; margin: 10px 4px 2px; } .ft-out .btn { justify-content: center; text-align: center; }
+.ft-pics { grid-column: 1 / -1; padding: 22px 26px; }
+.ft-pics header { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; } .ft-pics h2 { font: 800 21px/1.1 var(--display); margin: 0 auto 0 0; }
+.ft-pics ul { list-style: none; margin: 18px 0 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(230px, 1fr)); gap: 14px; }
+.ft-pics li a { display: grid; gap: 8px; color: var(--ink); text-decoration: none; font: 600 14px var(--text); }
+.ft-pics img { width: 100%; aspect-ratio: 16 / 10; object-fit: contain; background: #fff; border: 1px solid var(--line); border-radius: 12px; }
 .ft-list p { margin: 6px 6px 2px; font-size: 13px; }
 .ft-now { padding: 22px 26px; min-height: 420px; }
 .ft-now h2 { font: 800 24px/1.1 var(--display) !important; color: var(--ink); letter-spacing: -.02em; margin: 0 0 6px; }

@@ -172,7 +172,10 @@ class EngineManager:
         elif os.environ.get("CPG44_SESSION_DIR"):
             # what camera and vest measured together, kept beside the vest's own log
             stamp = time.strftime("%H%M%S")
-            command.extend(["--fused-out", str(Path(os.environ["CPG44_SESSION_DIR"]) / f"camera_{stamp}.ndjson")])
+            stem = str(Path(os.environ["CPG44_SESSION_DIR"]) / f"camera_{stamp}")
+            command.extend(["--fused-out", stem + ".ndjson"])
+            if os.environ.get("CPG44_KEEP_VIDEO", "1") != "0":
+                command.extend(["--record", stem])
         sensor_hub = os.environ.get("CPG44_HUB_URL", "").strip()
         if sensor_hub:
             command.extend(["--sensor-hub", sensor_hub])

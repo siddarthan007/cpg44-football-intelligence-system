@@ -63,29 +63,34 @@ flowchart LR
 Measure the 3.3 V line before plugging in any module. Never wear the electrodes while the
 vest is connected to a charger or a laptop.
 
-## Install
+## Run it
 
-You need Linux or WSL2, an NVIDIA card with 8 GB, conda and Node 20 or newer.
+You need Linux or WSL2, Python 3.11 (conda), Node 20 or newer, and for live video an
+NVIDIA card with 8 GB.
 
-    conda create -n soccer python=3.11
+    git clone https://github.com/siddarthan007/cpg44-football-intelligence-system.git
+    cd cpg44-football-intelligence-system
+    conda create -n soccer python=3.11 -y
     conda activate soccer
-    scripts/setup_env.sh
-    pip install -r requirements.txt
-    npm install --prefix frontend
-    cp .env.example .env
+    scripts/setup.sh
 
-Put the relay address and token in `.env`. The detector weights go in
-`runs/detect/soccernet/weights/best.pt`. Build the fast version once for your card:
+`setup.sh` installs the packages and downloads the trained models (about 145 MB) and a demo
+clip. If the download is interrupted, run `python scripts/get_models.py` again.
 
-    python scripts/build_fast_detector.py runs/detect/soccernet/weights/best.pt
+    scripts/start_system.sh --demo
 
-## Start the system
+Open http://localhost:5173. The demo needs no vest. Stop with Ctrl+C in the same window.
 
-    conda activate soccer
+Optional, for more speed on an NVIDIA card, once for each computer:
+
+    pip install tensorrt onnx
+    python scripts/build_fast_detector.py
+
+## Use it with the vest
+
+Put the relay address and token in `.env`, then:
+
     scripts/start_system.sh --field
-
-Open http://localhost:5173. Stop with Ctrl+C in the same window. Without `--field` it
-plays the demo clip.
 
 First time:
 
@@ -104,7 +109,9 @@ Every time:
 3. Press **Finish** and rate the effort.
 4. A recorded match is added under **Matches > Add footage**.
 
-Tests with a player are started and stopped under **Vest > Field test**.
+Tests with a player are started and stopped under **Vest > Field test**. The same page draws
+the result graphs and takes a picture of every page. A live match keeps its video, pictures
+and speeds in `data/live_sessions/`. Set `CPG44_KEEP_VIDEO=0` in `.env` to keep no video.
 
 | Problem | What to do |
 |---|---|
@@ -113,6 +120,7 @@ Tests with a player are started and stopped under **Vest > Field test**.
 | Pads off | clean the skin, push the plug in, new electrodes |
 | Motion sensor not found | check 3.3 V, GND, SDA 4, SCL 5 |
 | Phone video is slow | put phone and laptop on the same hotspot |
+| Model files are missing | `python scripts/get_models.py` |
 
 ## Deploy the relay
 
@@ -153,7 +161,8 @@ Every number comes from a script in `evaluation/` or `training/` and is saved in
 [StatsBomb open data](https://github.com/statsbomb/open-data),
 [SoccerMon](https://zenodo.org/records/10033832) and the runner injury set of
 [Lövdal et al.](https://doi.org/10.34894/UWU9PV). They are not part of this
-repository and keep their own licences.
+repository and keep their own licences. The trained models are
+under the tag [models-v1](https://github.com/siddarthan007/cpg44-football-intelligence-system/tree/models-v1). The demo clip is by La Vinotinto Media (Wikimedia Commons, public domain).
 
 ## Team
 
