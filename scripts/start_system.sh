@@ -22,7 +22,7 @@ MATCH_ID="${CPG44_MATCH_ID:-live}"
 ROSTER="${CPG44_ROSTER:-}"
 ROSTER_NUMBERS="${CPG44_ROSTER_NUMBERS:-}"
 LOOP_FILE="${CPG44_LOOP_FILE:-0}"
-IMGSZ="${CPG44_IMGSZ:-960}"
+IMGSZ="${CPG44_IMGSZ:-1280}"
 ANALYTICS_EVERY="${CPG44_ANALYTICS_EVERY:-10}"
 SNAPSHOT_EVERY="${CPG44_SNAPSHOT_EVERY:-2}"
 LATENCY_BUDGET_MS="${CPG44_LATENCY_BUDGET_MS:-240}"
@@ -49,8 +49,8 @@ usage() {
 Usage: scripts/start_system.sh [options]
 
   --video SOURCE      Camera index, stream URL, or match video path
-  --weights PATH      Detection weights (default: local TensorRT engine)
-  --imgsz PX          Inference input size (default: 960)
+  --weights PATH      Detection weights (default: best measured; its TensorRT build is used when present)
+  --imgsz PX          Inference input size (default: 1280)
   --calibration PATH  Pitch homography YAML; required for metric analytics
   --imu-calibration PATH  Wearable IMU calibration JSON
   --player-id ID      Wearable roster ID (default: 7)

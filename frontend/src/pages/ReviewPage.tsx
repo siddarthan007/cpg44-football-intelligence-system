@@ -3,6 +3,8 @@ import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom'
 import { BoardLegend, BoardPitch, type BoardMode } from '../components/BoardPitch';
 import { Glyph, type GlyphName } from '../components/Glyph';
 import { CallCard } from '../components/CallCard';
+import { ShotView } from '../components/ShotView';
+import { BallChip, useBallSpeed } from '../components/BallSpeed';
 import { MatchStrip } from '../components/MatchStrip';
 import { PlayerCard } from '../components/PlayerCard';
 import { PhysicalView } from '../components/PhysicalView';
@@ -96,6 +98,8 @@ export const ReviewPage = () => {
     return { passes: [n('pass', 1), n('pass', 2)], shots: [n('shot', 1), n('shot', 2)], won: [n('turnover', 1), n('turnover', 2)], sprints: [n('sprint', 1), n('sprint', 2)] };
   }, [a]);
 
+  const ballKmh = useBallSpeed(a, t);
+
   if (error && !a) return <div className="page"><p className="notice bad">{error}</p></div>;
   if (list && !list.length) return <div className="page"><div className="empty"><Glyph g="review" size={40} /><h1>No analysed match yet</h1>
     <p>Calibrate the pitch, then add footage.</p><div style={{ display: 'flex', gap: 8 }}><Link className="btn ghost" to="/setup/pitch">Pitch setup</Link><Link className="btn" to="/ingest">Add footage</Link></div></div></div>;
@@ -147,6 +151,7 @@ export const ReviewPage = () => {
           {a.video_url ? <video ref={video} src={apiUrl(a.video_url)} playsInline muted preload="auto" onClick={toggle}
             onTimeUpdate={e => setT(e.currentTarget.currentTime)} onPlay={() => setPlaying(true)} onPause={() => setPlaying(false)} />
             : <div className="empty" style={{ color: '#b8bdb4' }}><Glyph g="camera" size={32} /></div>}
+          {q.metric && <BallChip kmh={ballKmh} />}
         </div>
       </section>
 
@@ -231,16 +236,25 @@ export const ReviewPage = () => {
         })}
       </div>}
 
-      {lower === 'shots' && (!shots.length ? <div className="empty"><Glyph g="target" size={32} />No shots in this footage</div>
-        : <div className="lower">{shots.map(s => s.breakdown && <div key={s.id} className="panel shot-card">
-          <div className="panel-head"><h2><i className="dot" style={{ background: TEAM_HEX[s.team], marginRight: 8 }} />{clock(s.t)} {name(s.team)}</h2>
-            <div style={{ display: 'flex', gap: 6 }}>
-              <button className="btn ghost small" onClick={() => replay(s)}><Glyph g="cube" size={14} />Replay</button>
-              {clip(s.t) && <a className="btn ghost small" href={clip(s.t)!} download><Glyph g="save" size={14} />Clip</a>}
-            </div></div>
-          <dl><div><dt>Speed</dt><dd>{s.breakdown.shot_speed_kmh ?? 'n/a'}<small> km/h</small></dd></div><div><dt>To goal</dt><dd>{s.breakdown.distance_to_goal_m}<small> m</small></dd></div>
-            <div><dt>Angle</dt><dd>{s.breakdown.goal_angle_deg}°</dd></div><div><dt>In the way</dt><dd>{s.breakdown.players_in_the_way ?? 'n/a'}</dd></div><div><dt>xG</dt><dd>{s.xg?.toFixed(2)}</dd></div></dl>
-        </div>)}</div>)}
+      {lower === 'shots' && <>
+        {a.ball_speed?.top_kmh != null && <div className="ball-summary">
+          <button className="bs-top" onClick={() => a.ball_speed!.top_t != null && seek(Math.max(0, a.ball_speed!.top_t - 1))}><b>{Math.round(a.ball_speed.top_kmh)}</b><span>km/h fastest ball</span></button>
+          <div><b>{a.ball_speed.moving_kmh != null ? Math.round(a.ball_speed.moving_kmh) : '--'}</b><span>km/h usual moving ball</span></div>
+          <div><b>{Math.round(a.ball_speed.seen_s)}</b><span>seconds measured</span></div>
+        </div>}
+        {!shots.length ? <div className="empty"><Glyph g="target" size={32} />No shots in this footage</div>
+          : <div className="shots">{shots.map(s => s.breakdown && <article key={s.id} className="shot">
+            <ShotView a={a} e={s} />
+            <div className="shot-side">
+              <h2><i className="dot" style={{ background: TEAM_HEX[s.team] }} />{name(s.team)}{s.players[0] != null ? `, player ${s.players[0]}` : ''}</h2>
+              <p className="shot-speed"><b>{s.breakdown.shot_speed_kmh ?? '--'}</b>km/h</p>
+              <ul><li><b>{s.breakdown.distance_to_goal_m}</b>m out</li><li><b>{Math.round(s.breakdown.goal_angle_deg)}°</b>of goal</li><li><b>{s.breakdown.players_in_the_way ?? '--'}</b>in the way</li><li><b>{s.xg != null ? s.xg.toFixed(2) : '--'}</b>chance</li></ul>
+              <div className="shot-act"><button className="btn small" onClick={() => replay(s)}><Glyph g="cube" size={14} />Replay</button>
+                {clip(s.t) && <a className="btn ghost small" href={clip(s.t)!} download><Glyph g="save" size={14} />Clip</a>}
+                <span className="muted">{clock(s.t)}{s.breakdown.outcome === 'in' ? ', into the goal' : s.breakdown.outcome === 'stopped' ? ', stopped' : ''}</span></div>
+            </div>
+          </article>)}</div>}
+      </>}
     </section>
   </div>;
 };

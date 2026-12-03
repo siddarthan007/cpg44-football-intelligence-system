@@ -24,6 +24,8 @@ sports-field registration (Chen & Little, CVPRW 2019; Sha et al., CVPR 2020).
 
 from __future__ import annotations
 
+import copy
+import threading
 from dataclasses import dataclass, field
 from typing import List, Optional, Sequence, Tuple
 
@@ -232,6 +234,9 @@ class PTZTracker:
         self.valid = True
         self.views: List[Tuple[np.ndarray, np.ndarray, Pose]] = []   # field distance maps for the position fit
         self.relocks = 0
+        self._better = None            # position found in the background, not yet taken over
+        if not hasattr(self, "_refined"):
+            self._refined = False
 
     # .................................................. one frame
     @property
@@ -242,6 +247,8 @@ class PTZTracker:
         """``pairs``: background points (last frame, this frame) in pixels, when some
         other stage has followed them already."""
         boxes = np.zeros((0, 4)) if boxes is None else np.asarray(boxes, float).reshape(-1, 4)
+        if self.live:
+            self._refine_once()
         keep = None
         if pairs is None:
             gray = cv2.resize(cv2.cvtColor(frame, cv2.COLOR_BGR2GRAY), None, fx=self.k, fy=self.k,
@@ -282,7 +289,7 @@ class PTZTracker:
         self._score(pred, dt, blocked)
         if pred.share > pose.share + 0.02:
             pose = pred
-        if pose.share < SHARE_OK and self.lost >= 3 and self.lost % 5 == 3:
+        if pose.share < SHARE_OK and self.lost >= (6 if self.live else 3) and self.lost % 5 == (1 if self.live else 3):
             again = self._search(pred, dt, blocked, 120 if self.live else 500)
             if again is not None and again.share >= max(SHARE_OK + 0.1, pose.share + 0.15):
                 pose = again
@@ -297,6 +304,28 @@ class PTZTracker:
         if pairs is None:
             self.prev_gray, self.prev_mask = gray, keep
         return pose
+
+    def _refine_once(self) -> None:
+        """Live: after a few different views, find the camera position on another thread."""
+        if self._better is not None:
+            C_new, self._better = self._better, None
+            X = self.X[np.isfinite(project(self.pose, self.C, self.size, self.X)).all(1)]
+            if len(X) >= 40:
+                self.pose = self._follow(self.pose, self.C, C_new, X)
+                self.start = self._follow(self.start, self.C, C_new, X)
+                self.C = C_new
+        if self._refined or len(self.views) < 5:
+            return
+        self._refined = True
+        helper = copy.copy(self)                   # the search moves its own position about
+        helper.views = [(a, b, Pose(p.R.copy(), p.f, p.share)) for a, b, p in self.views[:5]]
+        home = self.C.copy()
+
+        def work():
+            C = helper.refit_position(rounds=5)
+            if C is not None and np.isfinite(C).all() and np.linalg.norm(C - home) < 12:
+                self._better = C
+        threading.Thread(target=work, daemon=True).start()
 
     # .................................................. flow
     def _flow(self, gray: np.ndarray) -> Tuple[Pose, bool]:

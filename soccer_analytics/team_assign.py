@@ -339,7 +339,10 @@ def split_sides(id_cols, role_of, seeds=None, centres_out: Optional[list] = None
     near = d.min(1)
     core = near <= np.quantile(near, 0.8)
     spread = np.median(near[core]) + 1e-6
-    keep = near <= 3.0 * spread + 6
+    # inside a side's own spread; or an outlier that is still far nearer to one kit than
+    # to the other (a shirt with another colour on its back). A referee is far from both.
+    sep = float(np.linalg.norm(C[0] - C[1]))
+    keep = (near <= 3.0 * spread + 6) | ((near <= 0.42 * d.max(1)) & (near <= 0.48 * sep))
     lab = d.argmin(1)
     if seeds is not None:
         s1 = np.r_[0.5 * seeds[1][0], seeds[1][1:]]
@@ -353,7 +356,6 @@ def split_sides(id_cols, role_of, seeds=None, centres_out: Optional[list] = None
     out = {}
     for k, i in enumerate(ids):
         out[i] = 0 if (not keep[k] or margin[k] < 3.0) else int(lab[k]) + 1
-    sep = float(np.linalg.norm(C[0] - C[1]))
     return out, {"method": "identity-level trimmed 2-means on CIELAB (L/2, a, b)",
                  "assigned": int(sum(v > 0 for v in out.values())),
                  "abstained": int(sum(v == 0 for v in out.values())), "kit_separation": round(sep, 1)}
@@ -429,7 +431,9 @@ class LiveSides:
             return 0
         m = np.median(np.asarray(c), axis=0)
         d = np.linalg.norm(self.centres - np.array([0.5 * m[0], m[1], m[2]]), axis=1)
-        return 0 if d.min() > self.reach or abs(d[0] - d[1]) < 3.0 else int(d.argmin()) + 1
+        sep = float(np.linalg.norm(self.centres[0] - self.centres[1]))
+        ok = d.min() <= self.reach or (d.min() <= 0.42 * d.max() and d.min() <= 0.48 * sep)
+        return 0 if not ok or abs(d[0] - d[1]) < 3.0 else int(d.argmin()) + 1
 
     @property
     def ready(self) -> bool:

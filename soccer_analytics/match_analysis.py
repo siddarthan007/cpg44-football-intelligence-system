@@ -45,7 +45,7 @@ from .shots import XGModel
 from .team_assign import TeamAssigner, players_called_officials, split_sides
 from .tracker import Detector
 from .tracklet_link import TrackletLinker, tracklets_from_frames
-from .ptz_camera import calibrate_clip
+from .ptz_camera import calibrate_clip, decompose
 from .video_file import usable
 from .view import ViewTransformer, apply_homography
 
@@ -215,7 +215,7 @@ def build_analysis(video: str, cfg: PipelineConfig, view: ViewTransformer, out_d
                 c.release()
 
             cal = calibrate_clip(frames, [np.asarray([b for _, b, _ in r.tracks]).reshape(-1, 4) for r in raw],
-                                 view.H, (W, Hh), cfg.pitch, fps)
+                                 view.H, (W, Hh), cfg.pitch, fps, passes=3 if len(raw) <= 400 else 2)
             raw = [_RawFrame(r.tracks, r.balls, H) for r, H in zip(raw, cal.H)]
             camera_report = cal.report
             line_refinements = cal.report["on_lines"]
@@ -370,7 +370,23 @@ def build_analysis(video: str, cfg: PipelineConfig, view: ViewTransformer, out_d
     dropped = 0
     if metric and ball_xyz:
         _despike_ground_ball(ball_xyz)
-        flights = _contact_flights(ball_xyz, fps)
+        cams: dict = {}
+
+        def off_picture(f, q):
+            if f not in ball_px or ball_px[f][2] or raw[f].H is None:
+                return None
+            if f not in cams:
+                cams[f] = decompose(raw[f].H, (W, Hh))
+            pose, C = cams[f]
+            # height is up; the camera model has z pointing into the ground when it looks from y beyond the pitch
+            up = -1.0 if C[2] < 0 else 1.0
+            y = pose.R @ (np.array([q[0], q[1], up * q[2]]) - C)
+            if y[2] <= 0.5:
+                return None
+            uv = pose.f * y[:2] / y[2] + np.array([W / 2, Hh / 2])
+            return float(np.hypot(uv[0] - ball_px[f][0], uv[1] - ball_px[f][1]) * 1920.0 / W)
+
+        flights = _contact_flights(ball_xyz, fps, off_picture=off_picture)
         for a_f, b_f in flights:
             ball3d_segments.append({"start": a_f, "end": b_f, "kind": "air", "rmse_px": 0.0,
                                     "launch_speed_mps": None, "peak_height_m": round(9.81 * ((b_f - a_f) / fps) ** 2 / 8, 2),
@@ -489,7 +505,7 @@ def build_analysis(video: str, cfg: PipelineConfig, view: ViewTransformer, out_d
         # every frame, so 3D draws the real path and arcs, not 5 Hz chords
         "ball_track": [[round(f / fps, 3), round(x, 2), round(y, 2), round(z, 2), 0 if ball_px.get(f, (0, 0, True))[2] else 1, ball_kmh.get(f)]
                        for f, (x, y, z) in sorted(ball_xyz.items())],
-        "ball_speed": _ball_summary(ball_kmh, fps),
+        "ball_speed": _ball_summary(ball_kmh, fps, ball_xyz, pos),
         "plan": plan,
         "load": load,
         "possession": _possession_summary(possession_trace, fps),
@@ -558,7 +574,7 @@ def _drop_impossible_ball(ball_xyz: Dict[int, Tuple[float, float, float]], fps: 
     return dropped
 
 def _contact_flights(ball_xyz: Dict[int, Tuple[float, float, float]], fps: float,
-                     roll_max: float = 30.0) -> List[Tuple[int, int]]:
+                     roll_max: float = 30.0, off_picture=None, off_max: float = 14.0) -> List[Tuple[int, int]]:
     """Rebuild balls that 'roll' faster than any ball can as flights.
 
     The pitch mapping places an airborne ball where its line of sight meets
@@ -569,7 +585,11 @@ def _contact_flights(ball_xyz: Dict[int, Tuple[float, float, float]], fps: float
     motion: horizontal position moves at constant speed and height follows
     z = g/2 (t - t0)(t1 - t), whose apex is g T^2 / 8 for a flight of T
     seconds. The unreliable positions in between are replaced; the ends are
-    kept as measured."""
+    kept as measured.
+
+    ``off_picture(frame, xyz)`` gives the distance in pixels between a position and
+    the ball in the picture. A flight that does not pass over the ball as seen is not
+    the flight, and the stretch is left without positions."""
     frames = sorted(ball_xyz)
     if len(frames) < 6:
         return []
@@ -606,12 +626,20 @@ def _contact_flights(ball_xyz: Dict[int, Tuple[float, float, float]], fps: float
             continue
         T = (landing - a_f) / fps
         p1 = np.asarray(ball_xyz[landing][:2])
+        path = {}
         for g in range(a_f, landing + 1):
             u = (g - a_f) / fps
             xy = p0 + (p1 - p0) * (u / T)
-            ball_xyz[g] = (float(xy[0]), float(xy[1]), float(0.5 * 9.81 * u * (T - u)))
-        out.append((a_f, landing))
+            path[g] = (float(xy[0]), float(xy[1]), float(0.5 * 9.81 * u * (T - u)))
         used = landing
+        if off_picture is not None:
+            miss = [m for m in (off_picture(g, q) for g, q in path.items()) if m is not None]
+            if len(miss) < 4 or np.median(miss) > off_max:
+                for g in range(a_f + 1, landing):
+                    ball_xyz.pop(g, None)
+                continue
+        ball_xyz.update(path)
+        out.append((a_f, landing))
     return out
 
 def _robust_track_mask(frames: np.ndarray, xy: np.ndarray, fps: float, vmax: float,
@@ -952,8 +980,11 @@ def _drop_lonely_ball(ball_xyz, pos, fps: float, reach: float = 4.0) -> int:
     return gone
 
 
-def _ball_summary(ball_kmh: Dict[int, float], fps: float) -> dict:
-    """Fastest moment held for a tenth of a second, and the usual speed of a moving ball."""
+def _ball_summary(ball_kmh: Dict[int, float], fps: float, ball_xyz=None, pos=None) -> dict:
+    """Fastest moment held for a tenth of a second, and the usual speed of a moving ball.
+
+    With the players' positions given, the fastest moment must follow a kick: the ball
+    was within reach of somebody in the 0.8 s before, on an unbroken path."""
     if not ball_kmh:
         return {"top_kmh": None, "top_t": None, "moving_kmh": None, "seen_s": 0.0}
     k = max(2, int(round(0.1 * fps)))
@@ -961,7 +992,17 @@ def _ball_summary(ball_kmh: Dict[int, float], fps: float) -> dict:
     v = np.array([ball_kmh[i] for i in f])
     held = np.array([v[i:i + k].min() if i + k <= len(v) and f[i + k - 1] - f[i] == k - 1 else -1 for i in range(len(v))])
     moving = v[v > 10.0]
-    j = int(held.argmax())
+    def kicked(i):
+        if ball_xyz is None or pos is None:
+            return True
+        for g in range(f[i], max(f[0], f[i] - int(0.8 * fps)) - 1, -1):
+            if g not in ball_kmh or g not in ball_xyz:
+                return False
+            if any(np.hypot(x - ball_xyz[g][0], y - ball_xyz[g][1]) <= 2.5 for x, y, *_ in pos.get(int(g), {}).values()):
+                return True
+        return False
+
+    j = next((int(i) for i in np.argsort(-held) if held[i] <= 0 or kicked(i)), int(held.argmax()))
     return {"top_kmh": round(float(held[j]), 0) if held[j] > 0 else None, "top_t": round(float(f[j] / fps), 2) if held[j] > 0 else None,
             "moving_kmh": round(float(np.median(moving)), 0) if len(moving) else None, "seen_s": round(len(v) / fps, 1)}
 
@@ -1061,7 +1102,7 @@ def _events(eng, samples, ball_xyz, pos, team_of, fps, cfg, ball_px, n, attack_d
             defenders = [(x, y) for i, (x, y, _, _) in pos.get(a, {}).items() if team_of.get(i) not in (0, shooter_team)]
             m = shot_metrics(np.asarray(seg), np.r_[np.nan, sp], goal_x, cfg.pitch.width, np.asarray(defenders) if defenders else None)
             first = [ball_kmh[f] for f in range(a, min(a + max(4, int(0.4 * fps)), n)) if f in ball_kmh]
-            m["shot_speed_kmh"] = round(max(first), 0) if first else m["shot_speed_kmh"]
+            m["shot_speed_kmh"] = round(max(first), 0) if first else None
             m["outcome"] = _shot_outcome(ball_xyz, a, goal_x, cfg.pitch, fps, n)
             seen = np.mean([f in ball_px and not ball_px[f][2] for f in range(max(0, a - 10), min(n, a + 10))])
             ev.append({"id": f"shot-{len(ev)}", "type": "shot", "t": round(a / fps, 2), "frame": int(a),

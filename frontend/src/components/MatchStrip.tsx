@@ -48,7 +48,7 @@ export function MatchStrip({ analysis, t, onSeek, focus, onEvent, playing, onTog
       <div className="scrub-marks">{events.map(e => {
         const check = ['check', 'confirmed', 'dismissed'].includes(e.status), m = MARK[e.type];
         return <button key={e.id} className={`mark ${check ? `check ${e.status}` : e.type} ${focus === e.id ? 'sel' : ''}`} style={{ left: at(e.t!), ['--c' as string]: check ? undefined : TEAM_HEX[e.team] ?? TEAM_HEX[0] }}
-          title={check ? e.detail ?? 'To check' : `${m.label}, ${clock(e.t!)}`} aria-label={check ? `To check at ${clock(e.t!)}` : `${m.label} at ${clock(e.t!)}`} onClick={() => { onEvent?.(e); onSeek(e.t!); }}>
+          title={check ? e.detail ?? 'To check' : `${m.label}, ${clock(e.t!)}${e.type === 'pass' && e.speed_kmh ? `, ${e.speed_kmh} km/h` : e.type === 'shot' && e.breakdown?.shot_speed_kmh ? `, ${e.breakdown.shot_speed_kmh} km/h` : ''}`} aria-label={check ? `To check at ${clock(e.t!)}` : `${m.label} at ${clock(e.t!)}`} onClick={() => { onEvent?.(e); onSeek(e.t!); }}>
           <Glyph g={check ? 'eye' : m.g} size={14} /></button>; })}</div>
       <div ref={ref} className="scrub-track" role="slider" tabIndex={0} aria-label="Match time" aria-valuemin={0} aria-valuemax={dur} aria-valuenow={t} aria-valuetext={clock(t)}
         onPointerDown={e => { e.currentTarget.setPointerCapture(e.pointerId); seek(e.clientX); }}

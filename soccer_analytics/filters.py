@@ -132,6 +132,13 @@ class TrackKalman:
         return float(np.hypot(self.x[2], self.x[5]))
 
 
+def speed_error(kf: "TrackKalman") -> Optional[float]:
+    """One standard error of a filter's speed (m/s), from its own covariance."""
+    if not kf.initialized:
+        return None
+    return float(np.sqrt(max(0.0, (kf.P[1, 1] + kf.P[4, 4]) / 2)))
+
+
 class BallKalman(TrackKalman):
     """Ball filter, higher process noise (fast, erratic) and higher speed cap."""
 

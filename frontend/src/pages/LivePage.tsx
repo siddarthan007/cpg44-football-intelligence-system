@@ -4,6 +4,8 @@ import { Glyph, type GlyphName } from '../components/Glyph';
 import { LiveBoard } from '../components/LiveBoard';
 import { api, apiUrl } from '../lib/api';
 import { clock, TEAM_HEX } from '../lib/analysis';
+import { BallChip } from '../components/BallSpeed';
+import { Joined } from '../components/Joined';
 import { Dial } from '../vest/Dials';
 import { ZONES } from '../lib/physical';
 import type { Insight } from '../lib/analysis';
@@ -167,6 +169,7 @@ export const LivePage = () => {
           <img src={apiUrl('/api/v1/live/mjpeg')} alt="Processed camera view" onLoad={() => setFrameOk(true)} onError={() => setFrameOk(false)}
             style={{ width: '100%', height: '100%', objectFit: 'contain', display: frameOk ? 'block' : 'none' }} />
           {!frameOk && <progress className="spinner light" aria-label="Waiting for the camera" />}
+          {metric && frameOk && <BallChip kmh={data?.ball?.speed_kmh} />}
         </div>
       </section>
       <section className="panel board-panel" aria-label="Pitch" style={{ padding: 10 }} ref={boardPanel}>
@@ -198,6 +201,8 @@ export const LivePage = () => {
         <span />
       </div>)}
     </section>}
+
+    {vestLive?.connected && <Joined vest={vestLive} player={players.find(p => p.wearable)} onPick={setSelected} colour={TEAM_HEX} />}
 
     <div className="lower">
       <section className="panel" aria-label="Players">
