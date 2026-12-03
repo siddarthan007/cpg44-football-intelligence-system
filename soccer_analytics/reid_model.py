@@ -103,6 +103,24 @@ class ReIDEncoder:
             return np.zeros((len(boxes_xyxy), 512), np.float32)
         return self.embed_crops(crop_boxes(frame, boxes_xyxy))
 
+    def from_gpu(self, gpu, boxes_xyxy) -> np.ndarray:
+        """Features for boxes of a frame that is already on the GPU."""
+        import torch
+        if not self.available or len(boxes_xyxy) == 0:
+            return np.zeros((len(boxes_xyxy), 512), np.float32)
+        with torch.inference_mode():
+            if not hasattr(self, "_norm"):
+                kind = torch.half if self.half else torch.float32
+                self._norm = (torch.tensor(MEAN, device=self.device, dtype=kind).view(1, 3, 1, 1),
+                              torch.tensor(STD, device=self.device, dtype=kind).view(1, 3, 1, 1))
+            # a fixed batch size: a new size makes the first pass several times slower
+            n = len(boxes_xyxy)
+            room = int(np.ceil(n / 16) * 16)
+            boxes = np.concatenate((np.asarray(boxes_xyxy, np.float32).reshape(-1, 4),
+                                    np.tile(np.float32([[0, 0, 8, 16]]), (room - n, 1))))
+            x = (gpu.crops(boxes, tuple(INPUT_HW)) - self._norm[0]) / self._norm[1]
+            return self.model(x if self.half else x.float())[:n].float().cpu().numpy()
+
     def embed_crops(self, crops: np.ndarray, batch: int = 128) -> np.ndarray:
         import torch
         out = []

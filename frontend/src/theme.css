@@ -79,7 +79,7 @@ a { color: inherit; }
 .seg { display: inline-flex; border: 1px solid var(--rule-strong); border-radius: 9px; padding: 2px; gap: 2px; background: var(--paper);
   max-width: 100%; overflow-x: auto; scrollbar-width: none; }
 .seg button { border: 0; background: transparent; border-radius: 7px; padding: 6px 11px; min-height: 30px; font: 500 12.5px var(--text);
-  color: var(--ink-2); cursor: pointer; display: inline-flex; gap: 6px; align-items: center; white-space: nowrap; }
+  color: var(--ink-2); cursor: pointer; display: inline-flex; gap: 6px; align-items: center; justify-content: center; white-space: nowrap; }
 .seg button[aria-pressed="true"], .seg button[aria-selected="true"] { background: var(--ink); color: var(--paper); }
 .seg button:disabled { opacity: .4; cursor: not-allowed; }
 .dot { display: inline-block; width: 9px; height: 9px; border-radius: 50%; flex: none; }
@@ -621,8 +621,6 @@ progress.spinner.light:indeterminate { --spinner-color: #f3efe5; --track-color: 
 .lead-bar i { display: block; height: 100%; border-radius: 3px; }
 .leader-list b { font: 700 14px var(--mono); white-space: nowrap; }
 .leader-list b small { font: 600 11px var(--text); color: var(--ink-3); margin-left: 3px; }
-.seg.seg-wrap { flex-wrap: wrap; display: flex; }
-.seg.seg-wrap button { flex: 1 1 auto; }
 
 
 /* vest heart panel: live chest ECG on a paper grid */

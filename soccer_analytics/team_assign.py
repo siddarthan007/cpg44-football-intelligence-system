@@ -89,19 +89,18 @@ class TeamAssigner:
             return None
         small = cv2.resize(patch, (min(patch.shape[1], 24), min(patch.shape[0], 24)),
                            interpolation=cv2.INTER_AREA)
-        hsv = cv2.cvtColor(small, cv2.COLOR_BGR2HSV)
-        lab = cv2.cvtColor(small, cv2.COLOR_BGR2LAB)
-
-        # Grass mask: Hue 35-85, Saturation > 35, Value > 30
-        grass_mask = (hsv[:, :, 0] >= 35) & (hsv[:, :, 0] <= 85) & (hsv[:, :, 1] >= 35) & (hsv[:, :, 2] >= 30)
-
-        # If non-grass pixels exist, isolate player kit; otherwise use entire torso
-        non_grass_lab = lab[~grass_mask].astype(float)
-        if len(non_grass_lab) >= max(8, int(0.65 * grass_mask.size)):
-            pts = non_grass_lab
+        lab = cv2.cvtColor(small, cv2.COLOR_BGR2LAB).astype(float)
+        ground = self._ground_colour(frame, x1, y1, x2, y2)
+        if ground is not None:
+            # this player's own background: a green shirt of another shade stays
+            away = (np.hypot(lab[:, :, 1] - ground[1], lab[:, :, 2] - ground[2]) > 13) \
+                | (np.abs(lab[:, :, 0] - ground[0]) > 42)
         else:
-            pts = lab.reshape(-1, 3).astype(float)
-
+            hsv = cv2.cvtColor(small, cv2.COLOR_BGR2HSV)
+            away = ~((hsv[:, :, 0] >= 35) & (hsv[:, :, 0] <= 85) & (hsv[:, :, 1] >= 35) & (hsv[:, :, 2] >= 30))
+        pts = lab[away]
+        if len(pts) < max(6, int(0.12 * away.size)):
+            pts = lab.reshape(-1, 3)               # shirt of the same green as the pitch
         if len(pts) < 4:
             return None
         # This patch contains at most 576 pixels. A small deterministic Lloyd
@@ -122,6 +121,32 @@ class TeamAssigner:
         n0 = int((labels == 0).sum())
         jersey = 0 if n0 >= len(labels) - n0 else 1     # dominant cluster = jersey
         return pts[labels == jersey].mean(axis=0)       # mean full-Lab of the jersey cluster
+
+    @staticmethod
+    def _ground_colour(frame, x1: int, y1: int, x2: int, y2: int) -> Optional[np.ndarray]:
+        """Median colour of the grass on both sides of a player, or None when the
+        player stands in front of something else (boards, stands)."""
+        w, h = x2 - x1, y2 - y1
+        m = max(4, int(0.45 * w))
+        top, bot = y1 + int(0.35 * h), y1 + int(0.95 * h)
+        left, right = frame[top:bot, max(0, x1 - m):x1], frame[top:bot, x2:x2 + m]
+        side = [p.reshape(-1, 3) for p in (left, right) if p.size]
+        if not side:
+            return None
+        px = np.concatenate(side)[None]
+        if px.shape[1] > 400:
+            px = px[:, ::px.shape[1] // 400]
+        hsv = cv2.cvtColor(px, cv2.COLOR_BGR2HSV)[0]
+        green = (hsv[:, 0] >= 28) & (hsv[:, 0] <= 92) & (hsv[:, 1] >= 30) & (hsv[:, 2] >= 25)
+        lab = cv2.cvtColor(px, cv2.COLOR_BGR2LAB)[0].astype(float)
+        if green.sum() >= 12 and green.mean() >= 0.4:
+            return np.median(lab[green], axis=0)
+        # a court of another colour: one even colour on both sides
+        mid = np.median(lab, axis=0)
+        if len(lab) >= 30 and np.median(np.hypot(lab[:, 1] - mid[1], lab[:, 2] - mid[2])) < 6 \
+                and np.hypot(mid[1] - 128, mid[2] - 128) > 10:
+            return mid
+        return None
 
     # ---- team model ----------------------------------------------------- #
     def _team_feat(self, colors) -> np.ndarray:
@@ -259,3 +284,153 @@ class TeamAssigner:
 
     def assign(self, track_id: int, frame, bbox) -> int:
         return self.assign_from_color(track_id, self.shirt_color(frame, bbox))
+
+
+def split_sides(id_cols, role_of, seeds=None, centres_out: Optional[list] = None, start=None):
+    """Cluster identities (not frames) by median kit colour; abstain on outliers.
+
+    Features are CIELAB with lightness down-weighted by half: chroma separates
+    most kit pairs, but dark-vs-white kits differ mainly in lightness, which a
+    chroma-only model misses. A trimmed 2-means drops referees, keepers and
+    occlusion blends (far from both centres) before the final fit, so a bright
+    third kit cannot capture a cluster. Calibrated kit seeds from the review
+    desk, when present, decide which cluster is side 1.
+    """
+    ids = [i for i, c in id_cols.items() if len(c) >= 3 and role_of.get(i) == PLAYER]
+    if len(ids) < 4:
+        return {}, {"method": "insufficient", "assigned": 0}
+    med = np.asarray([np.median(np.asarray(id_cols[i]), axis=0) for i in ids], float)
+    feat = np.column_stack((0.5 * med[:, 0], med[:, 1], med[:, 2]))
+    weight = np.asarray([len(id_cols[i]) for i in ids], float)
+
+    # Trimmed 2-means (Cuesta-Albertos, Gordaliza & Matrán 1997): every pair
+    # of identities seeds a run, the 20% of identities farthest from their
+    # centre are ignored when re-estimating, and the lowest trimmed inertia wins.
+    # Referees and keepers therefore cannot capture one of the two clusters.
+    n = len(ids)
+    pairs = [(i, j) for i in range(n) for j in range(i + 1, n)]
+    rng = np.random.default_rng(0)
+    most = 300 if start is None else 8               # known centres: a few other starts are enough
+    if len(pairs) > most:
+        pairs = [pairs[k] for k in rng.choice(len(pairs), most, replace=False)]
+    best = None
+    for C in [feat[[i, j]].copy() for i, j in pairs] + ([np.asarray(start, float).copy()] if start is not None else []):
+        for _ in range(15):
+            dd = np.sqrt(((feat[:, None] - C[None]) ** 2).sum(2))
+            near = dd.min(1)
+            kept = near <= np.quantile(near, 0.8)
+            lab = dd.argmin(1)
+            newC = np.stack([np.average(feat[kept & (lab == k)], axis=0, weights=weight[kept & (lab == k)])
+                             if (kept & (lab == k)).any() else C[k] for k in range(2)])
+            if np.allclose(newC, C):
+                break
+            C = newC
+        dd = np.sqrt(((feat[:, None] - C[None]) ** 2).sum(2))
+        near = dd.min(1)
+        kept = near <= np.quantile(near, 0.8)
+        cost = float((weight[kept] * near[kept] ** 2).sum())
+        balanced = min((dd.argmin(1)[kept] == 0).sum(), (dd.argmin(1)[kept] == 1).sum()) >= 2
+        if balanced and (best is None or cost < best[0]):
+            best = (cost, C)
+    if best is None:
+        return {}, {"method": "insufficient", "assigned": 0}
+    C = best[1]
+    d = np.sqrt(((feat[:, None] - C[None]) ** 2).sum(2))
+    near = d.min(1)
+    core = near <= np.quantile(near, 0.8)
+    spread = np.median(near[core]) + 1e-6
+    keep = near <= 3.0 * spread + 6
+    lab = d.argmin(1)
+    if seeds is not None:
+        s1 = np.r_[0.5 * seeds[1][0], seeds[1][1:]]
+        s2 = np.r_[0.5 * seeds[2][0], seeds[2][1:]]
+        if np.linalg.norm(C[0] - s2) + np.linalg.norm(C[1] - s1) < np.linalg.norm(C[0] - s1) + np.linalg.norm(C[1] - s2):
+            lab = 1 - lab
+            C = C[::-1]
+    margin = np.abs(d[:, 0] - d[:, 1])
+    if centres_out is not None:
+        centres_out[:] = [C, 3.0 * spread + 6]
+    out = {}
+    for k, i in enumerate(ids):
+        out[i] = 0 if (not keep[k] or margin[k] < 3.0) else int(lab[k]) + 1
+    sep = float(np.linalg.norm(C[0] - C[1]))
+    return out, {"method": "identity-level trimmed 2-means on CIELAB (L/2, a, b)",
+                 "assigned": int(sum(v > 0 for v in out.values())),
+                 "abstained": int(sum(v == 0 for v in out.values())), "kit_separation": round(sep, 1)}
+
+
+def players_called_officials(id_cols, role_of, got, referee_role) -> Dict[int, int]:
+    """Identities the detector calls officials although they wear a team's kit.
+
+    The detector learned referees in yellow, black and red on grass; on another
+    court a whole side in pink was called officials. A kit colour as close to a
+    side as its own players are outweighs that label.
+    """
+    if not got:
+        return {}
+    C, reach = got
+    close = max(9.0, (reach - 6.0) / 3.0 * 2.2)           # reach = 3 x median distance + 6
+    out = {}
+    for i, c in id_cols.items():
+        if role_of.get(i) != referee_role or len(c) < 8:
+            continue
+        m = np.median(np.asarray(c, float), axis=0)
+        d = np.linalg.norm(np.asarray(C) - np.array([0.5 * m[0], m[1], m[2]]), axis=1)
+        if d.min() <= close and abs(d[0] - d[1]) >= 1.2 * d.min():
+            out[i] = int(d.argmin()) + 1
+    return out
+
+
+class LiveSides:
+    """Sides for the live view, decided per player and not per frame.
+
+    Each player keeps the shirt colours of the last seconds. Every second all
+    players are split again with :func:`split_sides`, and the two groups keep their
+    numbers by staying nearest to the last centres (or to the saved kits). A player
+    who has just appeared is placed by distance to the centres.
+    """
+
+    def __init__(self, seeds=None, keep: int = 60):
+        self.seeds = seeds
+        self.cols: Dict[int, deque] = defaultdict(lambda: deque(maxlen=keep))
+        self.last_seen: Dict[int, int] = {}
+        self.centres: Optional[np.ndarray] = None
+        self.reach = 20.0
+        self.side: Dict[int, int] = {}
+
+    def add(self, pid: int, colour, frame: int) -> None:
+        self.last_seen[pid] = frame
+        if colour is not None and np.isfinite(colour).all():
+            self.cols[pid].append(np.asarray(colour, float))
+
+    def refit(self, frame: int, window: int = 1500) -> None:
+        for pid in [p for p, f in self.last_seen.items() if frame - f > window]:
+            self.cols.pop(pid, None); self.last_seen.pop(pid, None); self.side.pop(pid, None)
+        rows = {p: list(c) for p, c in self.cols.items() if len(c) >= 3}
+        got: list = []
+        sides, _ = split_sides(rows, {p: PLAYER for p in rows}, self.seeds, got, self.centres)
+        if not got:
+            return
+        C, reach = got
+        if self.centres is not None and self.seeds is None:
+            stay = np.linalg.norm(C[0] - self.centres[0]) + np.linalg.norm(C[1] - self.centres[1])
+            swap = np.linalg.norm(C[0] - self.centres[1]) + np.linalg.norm(C[1] - self.centres[0])
+            if swap < stay:
+                C = C[::-1]
+                sides = {p: (3 - t if t else 0) for p, t in sides.items()}
+        self.centres, self.reach = np.ascontiguousarray(C), float(reach)
+        self.side.update(sides)
+
+    def of(self, pid: int) -> int:
+        if pid in self.side:
+            return self.side[pid]
+        c = self.cols.get(pid)
+        if self.centres is None or not c:
+            return 0
+        m = np.median(np.asarray(c), axis=0)
+        d = np.linalg.norm(self.centres - np.array([0.5 * m[0], m[1], m[2]]), axis=1)
+        return 0 if d.min() > self.reach or abs(d[0] - d[1]) < 3.0 else int(d.argmin()) + 1
+
+    @property
+    def ready(self) -> bool:
+        return self.centres is not None

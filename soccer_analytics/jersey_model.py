@@ -163,7 +163,15 @@ class TrackVote:
 
 
 class MILVote:
-    """Per-track bag of crop embeddings, pooled by the MIL attention."""
+    """Per-track bag of crop embeddings, pooled by the MIL attention.
+
+    A number is given only when the reader is sure. Without this limit a given
+    number was right 44 to 46 % of the time on the SoccerNet test tracks. The limit
+    was chosen on one half of those tracks (89 % right) and holds on the other half
+    (89 % right, 14 % of tracks named). A wrong number is worse than none.
+    """
+
+    SURE = 0.85
 
     def __init__(self, reader: "JerseyReader", keep: int = 64):
         self.reader, self.keep = reader, keep
@@ -183,8 +191,8 @@ class MILVote:
         if not bag or len(bag) < 3:
             return None, 0.0
         p_leg, P = self.reader.pool(np.stack(bag))
-        n = int(P.argmax())
-        return (n if p_leg >= self.reader.threshold else None), float(P.max() * p_leg)
+        n, sure = int(P.argmax()), float(P.max() * p_leg)
+        return (n if p_leg >= self.reader.threshold and sure >= self.SURE else None), sure
 
 
 class CropVote(TrackVote):

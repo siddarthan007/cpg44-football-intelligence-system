@@ -6,8 +6,11 @@ methods assign sides:
 
 * ``frame_vote`` - previous behaviour: fit 2-means on warm-up colours, then a
   rolling per-track vote (team_assign.TeamAssigner.assign_from_color);
-* ``identity_cluster`` - new: cluster *identities* by median kit colour with
-  outlier abstention (match_analysis._assign_teams).
+* ``identity_cluster`` - cluster *identities* by median kit colour with outlier
+  abstention (team_assign.split_sides), used for recordings;
+* ``live`` - the same split repeated every second on the live tracker's own
+  numbers (team_assign.LiveSides), scored on every player in every frame from
+  the third second.
 
 Predicted identities are matched to ground-truth tracklets by majority IoU;
 accuracy is computed up to the left/right label swap over players and
@@ -27,9 +30,8 @@ import numpy as np
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import benchmark_tracking as bt  # noqa: E402
 from soccer_analytics.core import PLAYER  # noqa: E402
-from soccer_analytics.match_analysis import _assign_teams  # noqa: E402
 from soccer_analytics.mot_eval import box_iou_xywh  # noqa: E402
-from soccer_analytics.team_assign import TeamAssigner  # noqa: E402
+from soccer_analytics.team_assign import LiveSides, TeamAssigner, split_sides  # noqa: E402
 from soccer_analytics.tracklet_link import TrackletLinker, tracklets_from_frames  # noqa: E402
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -69,7 +71,7 @@ def run(seq):
                     warm.append(c)
     # new: identity-level clustering
     id_cols = {i: [c for _, _, c in rows] for i, rows in colours.items()}
-    new_team, _ = _assign_teams(id_cols, {i: PLAYER for i in id_cols}, TeamAssigner())
+    new_team, _ = split_sides(id_cols, {i: PLAYER for i in id_cols})
     # old: frame-level vote keyed by raw track id, then majority per identity
     old = TeamAssigner()
     old.fit(warm)
@@ -80,16 +82,19 @@ def run(seq):
             if t:
                 votes.setdefault(i, []).append(t)
     old_team = {i: Counter(v).most_common(1)[0][0] for i, v in votes.items()}
-    # ReID-embedding clustering of identities
-    from soccer_analytics.match_analysis import _assign_teams_embedding
-    id_emb = {}
-    emb_map = bt.det_embeddings(pf, dets, reid)
-    for tid, per in emb_map.items():
-        v = np.mean(list(per.values()), axis=0)
-        id_emb.setdefault(ident[tid], []).append((len(per), v))
-    id_vec = {i: np.average([v for _, v in rows], axis=0, weights=[w for w, _ in rows]) for i, rows in id_emb.items()}
-    id_n = {i: sum(w for w, _ in rows) for i, rows in id_emb.items()}
-    reid_team, _ = _assign_teams_embedding(id_vec, id_n, {i: PLAYER for i in id_vec})
+    # live: players as the live tracker numbers them, split again every second
+    live, live_rows = LiveSides(), []
+    per_frame = {}
+    for i, rows in colours.items():
+        for f, tid, c in rows:
+            per_frame.setdefault(f, []).append((tid, i, c))
+    for f in sorted(per_frame):
+        for tid, _, c in per_frame[f]:
+            live.add(tid, c, f)
+        if f % 24 == 0:
+            live.refit(f)
+        if f >= 50:
+            live_rows += [(i, live.of(tid)) for tid, i, _ in per_frame[f]]
 
     gt = bt.gt_for(seq)[0]
     sides = gt_sides(seq)
@@ -107,12 +112,17 @@ def run(seq):
     # linked ids are already final identities
     matched = {i: c.most_common(1)[0][0] for i, c in overlap.items()}
     out = {}
-    for name, team in (("frame_vote", old_team), ("identity_cluster", new_team), ("reid_cluster", reid_team)):
+    for name, team in (("frame_vote", old_team), ("identity_cluster", new_team)):
         pairs = [(team.get(i, 0), sides.get(g)) for i, g in matched.items() if sides.get(g)]
         assigned = [(t, s) for t, s in pairs if t in (1, 2)]
         a = sum(1 for t, s in assigned if (t == 1) == (s == "L"))
         acc = max(a, len(assigned) - a) / max(1, len(assigned))
         out[name] = {"accuracy": acc, "coverage": len(assigned) / max(1, len(pairs)), "identities": len(pairs)}
+    pairs = [(t, sides.get(matched.get(i))) for i, t in live_rows if sides.get(matched.get(i))]
+    assigned = [(t, sd) for t, sd in pairs if t]
+    a = sum(1 for t, sd in assigned if (t == 1) == (sd == "L"))
+    out["live"] = {"accuracy": max(a, len(assigned) - a) / max(1, len(assigned)),
+                   "coverage": len(assigned) / max(1, len(pairs)), "identities": len(pairs)}
     return out
 
 
@@ -122,7 +132,7 @@ def main():
         rows[seq.name] = run(seq)
         print(seq.name, rows[seq.name], flush=True)
     summary = {m: {k: float(np.mean([r[m][k] for r in rows.values()])) for k in ("accuracy", "coverage")}
-               for m in ("frame_vote", "identity_cluster", "reid_cluster")}
+               for m in ("frame_vote", "identity_cluster", "live")}
     summary["per_clip"] = rows
     out = ROOT / "data" / "benchmarks" / "team_separation_val.json"
     out.write_text(json.dumps(summary, indent=2))

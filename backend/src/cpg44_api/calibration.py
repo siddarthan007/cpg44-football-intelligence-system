@@ -25,6 +25,7 @@ from soccer_analytics.config import PitchConfig
 from soccer_analytics.lens import loo_errors, fit_k1, undistort_frame, undistort_points
 from soccer_analytics.line_refine import refine as refine_lines
 from soccer_analytics.pitch import view_from_named_points
+from soccer_analytics.video_file import usable
 
 SAFE = re.compile(r"^[a-z0-9-]{1,64}$")
 
@@ -91,7 +92,7 @@ class CalibrationStudio:
         if suffix in {".jpg", ".jpeg", ".png", ".webp", ".bmp"}:
             frame = cv2.imread(str(src))
         else:
-            cap = cv2.VideoCapture(str(src))
+            cap = cv2.VideoCapture(usable(str(src)))
             fps = cap.get(cv2.CAP_PROP_FPS) or 25
             n = int(cap.get(cv2.CAP_PROP_FRAME_COUNT) or 0)
             cap.set(cv2.CAP_PROP_POS_FRAMES, min(max(0, int(at_s * fps)), max(0, n - 1)))
@@ -103,7 +104,7 @@ class CalibrationStudio:
         h, w = frame.shape[:2]
         duration = None
         if suffix not in {".jpg", ".jpeg", ".png", ".webp", ".bmp"}:
-            cap = cv2.VideoCapture(str(src))
+            cap = cv2.VideoCapture(usable(str(src)))
             fps, n = cap.get(cv2.CAP_PROP_FPS) or 25, int(cap.get(cv2.CAP_PROP_FRAME_COUNT) or 0)
             duration = round(n / fps, 2) if fps else None
             cap.release()
@@ -118,7 +119,7 @@ class CalibrationStudio:
         src = next((p for p in d.glob("source.*")), None)
         if src is None or src.suffix.lower() in {".jpg", ".jpeg", ".png", ".webp", ".bmp"}:
             raise ValueError("this calibration was started from a photo")
-        cap = cv2.VideoCapture(str(src))
+        cap = cv2.VideoCapture(usable(str(src)))
         fps = cap.get(cv2.CAP_PROP_FPS) or 25
         n = int(cap.get(cv2.CAP_PROP_FRAME_COUNT) or 0)
         cap.set(cv2.CAP_PROP_POS_FRAMES, min(max(0, int(at_s * fps)), max(0, n - 1)))
