@@ -17,6 +17,8 @@ Signals
   acceleration is visible in both.
 * optional GNSS: when the vest has a fix, the distance between its position
   on the pitch and each track is a far stronger cue and is combined in.
+* without a working motion sensor the GNSS speed takes the place of the body
+  acceleration, so a vest can still be linked outdoors.
 
 Both are resampled to 5 Hz. The correlation is computed over the overlap at
 lags of -max_lag..+max_lag; tracks seen for less than ``min_overlap_s`` are
@@ -81,6 +83,11 @@ def _ncc(a: np.ndarray, b: np.ndarray) -> Tuple[float, int]:
     x, y = a[ok] - a[ok].mean(), b[ok] - b[ok].mean()
     d = float(np.sqrt((x @ x) * (y @ y)))
     return (float(x @ y / d) if d > 0 else float("nan")), n
+
+
+def speed_envelope(t: np.ndarray, speed: np.ndarray) -> Tuple[np.ndarray, np.ndarray]:
+    """GNSS speed on the 5 Hz grid, comparable with a track's speed."""
+    return track_envelope(t, speed)
 
 
 @dataclass
@@ -163,6 +170,7 @@ class LiveAssociator:
         from collections import defaultdict, deque
         self.window_s, self.every_s, self.confirm, self.min_overlap_s = window_s, every_s, confirm, min_overlap_s
         self.vest = defaultdict(lambda: deque(maxlen=int(window_s * 60)))     # pid -> (t, ax, ay, az) m/s^2
+        self.gps = defaultdict(lambda: deque(maxlen=int(window_s * 12)))      # pid -> (t, speed m/s)
         self.track = defaultdict(lambda: deque(maxlen=int(window_s * 30)))    # tid -> (t, speed)
         self._last_run = 0.0
         self._streak: Dict[int, Tuple[Optional[int], int]] = {}
@@ -170,6 +178,11 @@ class LiveAssociator:
 
     def add_vest(self, player_id: int, t: float, accel_g) -> None:
         self.vest[int(player_id)].append((t, *(9.80665 * np.asarray(accel_g, float))))
+
+    def add_gps_speed(self, player_id: int, t: float, speed: float) -> None:
+        q = self.gps[int(player_id)]
+        if np.isfinite(speed) and (not q or t > q[-1][0] + 0.05):
+            q.append((t, float(speed)))
 
     def add_track(self, track_id: int, t: float, speed: float) -> None:
         if np.isfinite(speed):
@@ -186,6 +199,10 @@ class LiveAssociator:
             a = np.asarray([r for r in rows if lo <= r[0] <= now])
             if len(a) >= 50 * 20:
                 vests[pid] = imu_envelope(a[:, 0], a[:, 1:4])
+        for pid, rows in self.gps.items():
+            a = np.asarray([r for r in rows if lo <= r[0] <= now])
+            if pid not in vests and len(a) >= FS * 8:
+                vests[pid] = speed_envelope(a[:, 0], a[:, 1])
         tracks = {}
         for tid, rows in self.track.items():
             a = np.asarray([r for r in rows if lo <= r[0] <= now])

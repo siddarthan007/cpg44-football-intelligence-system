@@ -119,6 +119,7 @@ def calibration_meta(path: str) -> dict:
         "k1": float(lens.get("k1", 0.0)),
         "camera": str(data.get("camera", "auto")),
         "image_size": data.get("image_size"),
+        "camera_position": data.get("camera_position"),
     }
 
 
@@ -164,3 +165,13 @@ def save_calibration(path: str, named_px: Dict[str, Sequence[float]]) -> None:
     with open(path, "w", encoding="utf-8") as fh:
         yaml.safe_dump({"points": {k: [float(v[0]), float(v[1])]
                                    for k, v in named_px.items()}}, fh, sort_keys=False)
+
+
+def remember_camera_position(path: str, position: Sequence[float]) -> None:
+    """Keep the camera position found by a recorded match with its calibration, so that
+    the live view of the same ground starts from it."""
+    with open(path, "r", encoding="utf-8") as fh:
+        data = yaml.safe_load(fh) or {}
+    data["camera_position"] = [round(float(v), 2) for v in position]
+    with open(path, "w", encoding="utf-8") as fh:
+        yaml.safe_dump(data, fh, sort_keys=False)

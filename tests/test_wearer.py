@@ -6,7 +6,7 @@ import numpy as np
 import pytest
 
 from soccer_analytics.sensors import wearer
-from soccer_analytics.sensors.hub import HR_BINS, HR_LOW, GpsLoad, heart_zones
+from soccer_analytics.sensors.hub import HR_BINS, HR_LOW, heart_zones
 
 
 def test_wearer_is_the_squad_player_holding_the_vest(tmp_path):
@@ -39,25 +39,3 @@ def test_heart_zones_use_the_wearers_maximum_and_wait_without_one():
     assert z["trimp"] == pytest.approx(300 / 60 * 3 + 60 / 60 * 5)
     unknown = heart_zones(s, {})
     assert unknown["seconds"] is None and unknown["trimp"] is None and unknown["recorded_s"] == 960
-
-
-def test_gps_load_counts_a_held_sprint_and_realistic_energy():
-    g = GpsLoad()
-    speeds = [3.0] * 50 + [min(7.5, 3 + i * 0.3) for i in range(20)] + [7.5] * 15 \
-        + [max(2.0, 7.5 - i * 0.75) for i in range(10)] + [2.0] * 20
-    for i, v in enumerate(speeds):                                 # 5 a second
-        g.update(i * 0.2, v)
-    out = g.summary(70)
-    assert out["sprints"] == 1 and out["top_kmh"] == 27.0
-    assert 30 < out["high_speed_m"] < 60
-    assert 3.0 < out["max_decel"] < 4.5                            # 0.75 m/s per 0.2 s, over a second
-    # about 90 m of running: 4-6 J/kg/m on grass, so 5-10 kcal for 70 kg
-    assert 5 <= out["energy_kcal"] <= 10
-    assert g.summary(None)["energy_kcal"] is None                  # no weight, no kcal
-
-
-def test_a_brief_burst_is_not_a_sprint():
-    g = GpsLoad()
-    for i, v in enumerate([3.0] * 10 + [7.4] * 4 + [3.0] * 10):  # 0.8 s above 25.2 km/h
-        g.update(i * 0.2, v)
-    assert g.summary(70)["sprints"] == 0

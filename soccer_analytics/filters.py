@@ -5,7 +5,7 @@ smooth **position, velocity and acceleration** estimates. This is the single
 biggest accuracy lever downstream: raw finite-difference speed is dominated by
 detection jitter (which is why unfiltered speeds needed hard clamping), whereas
 the filter yields physically plausible velocity and, crucially, acceleration,
-which the metabolic-power / Catapult load model in :mod:`soccer_analytics.catapult`
+which the metabolic-power load model in :mod:`soccer_analytics.workload`
 depends on.
 
 State per track: [x, vx, ax, y, vy, ay] (metres, m/s, m/s²). Measurement: (x, y).
@@ -130,6 +130,13 @@ class TrackKalman:
         if not self._initialized:
             return 0.0
         return float(np.hypot(self.x[2], self.x[5]))
+
+
+def speed_error(kf: "TrackKalman") -> Optional[float]:
+    """One standard error of a filter's speed (m/s), from its own covariance."""
+    if not kf.initialized:
+        return None
+    return float(np.sqrt(max(0.0, (kf.P[1, 1] + kf.P[4, 4]) / 2)))
 
 
 class BallKalman(TrackKalman):

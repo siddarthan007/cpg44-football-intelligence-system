@@ -35,6 +35,8 @@ import cv2
 import numpy as np
 import yaml
 
+from soccer_analytics.video_file import usable
+
 ROOT = Path(__file__).resolve().parents[1]
 WORK = ROOT / "data" / "adapt"
 CLASSES = ["ball", "goalkeeper", "player", "referee"]          # SoccerNet/yolo order
@@ -53,7 +55,7 @@ def _proj(name: str) -> Path:
 
 def add_video(project: str, video: str, n: int = 60, min_diff: float = 6.0) -> int:
     d = _proj(project)
-    cap = cv2.VideoCapture(str(video))
+    cap = cv2.VideoCapture(usable(str(video)))
     total = int(cap.get(cv2.CAP_PROP_FRAME_COUNT) or 0)
     if total <= 0:
         raise ValueError("could not read the video")

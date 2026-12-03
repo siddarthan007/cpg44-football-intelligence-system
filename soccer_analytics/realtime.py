@@ -1,11 +1,11 @@
 """Near-real-time streaming pipeline with a live multi-window dashboard, Kalman
-trajectory smoothing, Catapult-style load, and optional wearable fusion.
+trajectory smoothing, workload, and optional wearable fusion.
 
 Single forward pass (no look-ahead) so it runs live:
 
     warmup (fit team colours) to per frame:
         detect(GPU) to track to team to homography to Kalman(pos/vel/accel)
-        to possession/passes to Catapult load (metabolic power…) to fuse wearable
+        to possession/passes to workload (metabolic power…) to fuse wearable
         to explainable load review to recommendations to dashboard
 
 Physical-load / injury analytics require metric mode (a pitch calibration), since
@@ -32,7 +32,7 @@ from .config import PipelineConfig
 from .core import PLAYER, REFEREE, foot_points, centers
 from .dashboard import Dashboard, DashboardState, compose_dashboard, render_dashboard_panel
 from .device import resolve_device
-from .filters import BallKalman, KalmanBank
+from .filters import BallKalman, KalmanBank, speed_error
 from .heatmap import LiveHeatmap, radar_frame
 from .metrics import MetricsEngine
 from .live_publish import LiveSnapshotPublisher
@@ -45,12 +45,17 @@ from .reid import ReIDManager
 from .shots import ShotDetector
 from .substitution import SubstitutionAdvisor
 from .tactical_engine import TacticalEngine
-from .team_assign import TeamAssigner
+from .team_assign import LiveSides, TeamAssigner
 from .tracker import Detector, SoccerTracker, pick_ball
-from .view import CameraMotionEstimator, PitchHomographyTracker, StaticPitch, ViewTransformer
+from .ptz_camera import PTZTracker
+from .video_file import usable
+from .view import CameraMotionEstimator, StaticPitch, ViewTransformer
 from .lens import undistort_frame
 from .sensors import FusionEngine, HeuristicInjuryModel, RecommendationEngine, SensorVideoSync
 from .sensors.source import SensorSource
+
+
+FUSED_LOG_LIMIT = 200_000_000        # bytes per session
 
 
 class TimedFrameQueue:
@@ -310,6 +315,133 @@ class LatestFrameCapture:
             self._thread.join(timeout=1.0)
 
 
+class PacedFile:
+    """A recording played at its own speed, read like a camera.
+
+    Frames that pass while the tracker is busy are skipped without being decoded.
+    ``last_index`` is the frame's number in the file and ``loops`` how often the
+    file has started again."""
+
+    def __init__(self, path: str, loop: bool = False):
+        self.cap = cv2.VideoCapture(path)
+        self.loop = loop
+        self.fps = self.cap.get(cv2.CAP_PROP_FPS) or 25.0
+        self.loops = self.last_index = 0
+        self.last_loops = 0
+        self.last_frame_mono = self.last_frame_epoch = 0.0
+        self._cond = threading.Condition()
+        self._slot = None
+        self._seen = (-1, -1)
+        self._running = self.cap.isOpened()
+        self._thread = None
+
+    def isOpened(self) -> bool:
+        return self._running
+
+    def get(self, prop: int) -> float:
+        return float(self.cap.get(prop))
+
+    def _play(self) -> None:
+        t0, k = time.monotonic(), 0
+        while self._running:
+            wait = t0 + k / self.fps - time.monotonic()
+            if wait > 0:
+                time.sleep(wait)
+            if wait < -2.0 / self.fps:
+                ok, frame = self.cap.grab(), None
+            else:
+                ok, frame = self.cap.read()
+            if not ok:
+                if not self.loop or k == 0:
+                    break
+                self.cap.set(cv2.CAP_PROP_POS_FRAMES, 0)
+                self.loops += 1
+                t0, k = time.monotonic(), 0
+                continue
+            if frame is not None:
+                with self._cond:
+                    self._slot = (frame, k, self.loops, time.monotonic(), time.time())
+                    self._cond.notify_all()
+            k += 1
+        with self._cond:
+            self._running = False
+            self._cond.notify_all()
+
+    def read(self):
+        if self._thread is None and self._running:
+            self._thread = threading.Thread(target=self._play, daemon=True)
+            self._thread.start()
+        with self._cond:
+            fresh = lambda: self._slot is not None and (self._slot[2], self._slot[1]) > self._seen
+            self._cond.wait_for(lambda: fresh() or not self._running, timeout=2.0)
+            if not fresh():
+                return False, None
+            frame, self.last_index, self.last_loops, self.last_frame_mono, self.last_frame_epoch = self._slot
+            self._seen = (self.last_loops, self.last_index)
+            return True, frame
+
+    def release(self) -> None:
+        self._running = False
+        if self._thread is not None:
+            self._thread.join(timeout=1.0)
+        self.cap.release()
+
+
+class DetectAhead:
+    """Reads and detects on its own thread, so the next frame is already being
+    looked at while the last one is tracked. Only the newest result is kept."""
+
+    def __init__(self, cap, detector, lens_k1: float = 0.0):
+        self.cap, self.detector, self.lens_k1 = cap, detector, lens_k1
+        self._cond = threading.Condition()
+        self._slot = None
+        self._running = True
+        self.detect_ms: deque = deque(maxlen=300)
+        self._thread = threading.Thread(target=self._work, daemon=True)
+        self._thread.start()
+
+    def _work(self) -> None:
+        while self._running:
+            ok, frame = self.cap.read()
+            if not ok:
+                if self.cap.isOpened():
+                    continue                     # a live source paused: wait for it
+                break
+            when = (self.cap.last_frame_epoch, self.cap.last_frame_mono,
+                    getattr(self.cap, "last_index", None), getattr(self.cap, "last_loops", 0))
+            t = time.perf_counter()
+            frame = undistort_frame(frame, self.lens_k1)
+            det = self.detector.detect(frame)
+            self.detect_ms.append(1000 * (time.perf_counter() - t))
+            with self._cond:
+                while self._slot is not None and self._running:
+                    # tracking is still busy: let it finish, the camera keeps the newest frame
+                    self._cond.wait(timeout=0.5)
+                self._slot = (frame, det, self.detector.gpu_frame, when)
+                self._cond.notify_all()
+        with self._cond:
+            self._running = False
+            self._cond.notify_all()
+
+    def get(self):
+        with self._cond:
+            self._cond.wait_for(lambda: self._slot is not None or not self._running, timeout=2.0)
+            if self._slot is None:
+                return None
+            out, self._slot = self._slot, None
+            self._cond.notify_all()
+            return out
+
+    @property
+    def open(self) -> bool:
+        return self._running
+
+    def close(self) -> None:
+        self._running = False
+        with self._cond:
+            self._cond.notify_all()
+
+
 class RealtimePipeline:
     def __init__(self, cfg: PipelineConfig, view: ViewTransformer,
                  sensor_source: Optional[SensorSource] = None,
@@ -328,7 +460,7 @@ class RealtimePipeline:
 
         self.detector = Detector(cfg.weights, imgsz=cfg.imgsz, device=self.dev.device,
                                  person_conf=cfg.conf, ball_conf=min(cfg.conf, 0.1),
-                                 half=self.dev.half_ok, track_low_conf=cfg.track_low_conf)
+                                 half=self.dev.half_ok, track_low_conf=cfg.track_low_conf, fast=True)
         self.team = TeamAssigner()
         self.warmup = warmup
 
@@ -353,6 +485,8 @@ class RealtimePipeline:
         self.dash = Dashboard(windows=dashboard)
         self.live_heat = LiveHeatmap(cfg.pitch)
         self._position_quality = {}
+        self._speed_error = {}
+        self._ball_kmh = None
         self._calibration_quality = {"valid": self.metric}
         self._team_calibration_warning = None
         self.analytics_every = analytics_every
@@ -364,6 +498,7 @@ class RealtimePipeline:
         self.camera_id = camera_id or None
         self.loop_count = 0
         self.profiler = StageProfiler()
+        self.on_frame = None          # called with (ids, boxes, teams) once a frame's players are known
         self.readiness = ReadinessEngine()
         # Live coach engine: rolling 10-minute window of 5 Hz camera samples and
         # quality-gated vest heart rate per roster-bound track.
@@ -492,6 +627,8 @@ class RealtimePipeline:
             raise ValueError("video_start_epoch must be finite")
         self._wearable_time_supported = not file_playback or video_start_epoch is not None
         self._video_timestamp = None
+        if file_playback:
+            video = usable(video)
         if isinstance(video, str) and video.startswith("phone://"):
             from .phone_camera import PhoneCamera
             cap = PhoneCamera(video)
@@ -499,7 +636,8 @@ class RealtimePipeline:
             # a paired phone through the local API: capture-timed and played out evenly
             cap = TimedStreamCapture(video)
         else:
-            cap = cv2.VideoCapture(video) if file_playback else LatestFrameCapture(video)
+            paced = file_playback and (self.dash.windows or bool(self.publisher.url)) and not out_path
+            cap = PacedFile(video, loop_file) if paced else cv2.VideoCapture(video) if file_playback else LatestFrameCapture(video)
         self._capture = cap
         if not cap.isOpened():
             raise FileNotFoundError(
@@ -525,6 +663,7 @@ class RealtimePipeline:
             self._vest_rows.clear()
             self._traj_hist.clear()
             self._coach_samples.clear()
+            self.sides = LiveSides(self.team._seeds)
             eng = MetricsEngine(fps=fps, metric=self.metric,
                                 possession_dist=2.0 if self.metric else 70.0,
                                 max_speed_mps=self.cfg.max_speed_mps,
@@ -543,19 +682,26 @@ class RealtimePipeline:
         if self.metric and fixed:
             pitch_tracker = StaticPitch(self.view.H, self.cfg.pitch.length, self.cfg.pitch.width)
         else:
-            pitch_tracker = PitchHomographyTracker(
-                self.view.H, (H, W), pitch_length=self.cfg.pitch.length,
-                pitch_width=self.cfg.pitch.width) if self.metric else None
+            pitch_tracker = PTZTracker(self.view.H, (H, W), self.cfg.pitch, fps,
+                                       getattr(self, "camera_position", None), live=True) if self.metric else None
         cam = None if self.metric else CameraMotionEstimator((H, W))
 
         if self.sensor_source is not None:
             self.sensor_source.start()
 
         print("[realtime] warmup…")
-        self._warmup(cap, rewind=file_playback)
+        paced = isinstance(cap, PacedFile)
+        if paced:
+            ahead_look = cv2.VideoCapture(video)        # the first frames, before the clock starts
+            self._warmup(ahead_look, rewind=False)
+            ahead_look.release()
+        else:
+            self._warmup(cap, rewind=file_playback)
 
+        ahead = DetectAhead(cap, self.detector, getattr(self, "lens_k1", 0.0)) if paced or not file_playback else None
         writer = None   # created lazily once we know the composite size
         fused_fh = None
+        self._fused_at = 0.0
         if fused_out:
             fused_path = Path(fused_out)
             fused_path.parent.mkdir(parents=True, exist_ok=True)
@@ -564,6 +710,8 @@ class RealtimePipeline:
             print(f"[realtime] recording aligned fusion snapshots to {fused_path}")
 
         cum = np.array([0.0, 0.0])
+        self.sides = LiveSides(self.team._seeds)
+        sides_at, processed = -15, 0
         fi = 0
         last_ball_seen = -999          # frame index the ball was last actually detected
         last_ball_px = None            # last ball image centre (for the ROI zoom search)
@@ -572,7 +720,7 @@ class RealtimePipeline:
         # its source clock. If inference falls behind, frames are skipped instead
         # of letting the dashboard become an increasingly delayed slow-motion view.
         self.source_kind = "recorded_file" if file_playback else "live_camera"
-        pace_live = file_playback and (self.dash.windows or bool(self.publisher.url))
+        pace_live = file_playback and not paced and (self.dash.windows or bool(self.publisher.url))
         t_start = time.time()
         frames_dropped = 0
         t_prev = time.time()
@@ -602,42 +750,66 @@ class RealtimePipeline:
                 dt = (1 + dropped_now) / fps       # true elapsed time between frames
                 if max_frames and fi >= max_frames:
                     break
-                ok, frame = cap.read()
-                if not ok and loop_file and file_playback:
+                got = None
+                if ahead is not None:
+                    got = ahead.get()
+                    ok, frame = got is not None, got[0] if got is not None else None
+                    if not ok and not ahead.open:
+                        break
+                else:
+                    ok, frame = cap.read()
+                again = False
+                if paced and ok:
+                    again = got[3][3] != self.loop_count
+                    dropped_now = 0 if again else max(0, got[3][2] - fi)
+                    frames_dropped += dropped_now
+                    dt = (1 + dropped_now) / fps
+                    fi = got[3][2]
+                    self.loop_count = got[3][3]
+                elif not ok and loop_file and file_playback:
                     cap.set(cv2.CAP_PROP_POS_FRAMES, 0)
                     ok, frame = cap.read()
-                    if ok:
-                        self.loop_count += 1
-                        # the clip jumped back to its first frame: the camera
-                        # pan estimate and motion compensation start over too
-                        if hasattr(pitch_tracker, "reset"):
-                            pitch_tracker.reset()
-                        if cam is not None:
-                            cam = CameraMotionEstimator((H, W))
-                        cum = np.array([0.0, 0.0])
-                        last_capture_time = None
-                        # each pass is a fresh replay: per-player state from the
-                        # last pass would only grow and slow every later frame
-                        tracker, engine, tactic, kbank, ball_kf, shot_detector = fresh_match_state()
+                    again = ok
+                    self.loop_count += int(ok)
+                if again:
+                    # the clip jumped back to its first frame: the camera
+                    # pan estimate and motion compensation start over too
+                    if hasattr(pitch_tracker, "reset"):
+                        pitch_tracker.reset()
+                    if cam is not None:
+                        cam = CameraMotionEstimator((H, W))
+                    cum = np.array([0.0, 0.0])
+                    last_capture_time = None
+                    last_ball_seen, sides_at = -999, fi - 15
+                    # each pass is a fresh replay: per-player state from the
+                    # last pass would only grow and slow every later frame
+                    tracker, engine, tactic, kbank, ball_kf, shot_detector = fresh_match_state()
                 if not ok:
                     if not file_playback and cap.isOpened():
                         continue      # a live source paused (phone link, network): wait for it
                     break
-                frame = undistort_frame(frame, getattr(self, "lens_k1", 0.0))
+                if got is None:
+                    frame = undistort_frame(frame, getattr(self, "lens_k1", 0.0))
                 # wall-clock capture time so vision aligns with the wearable's
                 # epoch-stamped samples (both live); dt uses video frame spacing.
                 vt = (video_start_epoch + fi / fps if video_start_epoch is not None and self.loop_count == 0
-                      else None) if file_playback else cap.last_frame_epoch
+                      else None) if file_playback else got[3][0]
                 self._video_timestamp = vt
-                capture_time = time.monotonic() if file_playback else cap.last_frame_mono
+                capture_time = got[3][1] if got is not None else time.monotonic()
                 if not file_playback and last_capture_time is not None:
                     dt = max(1e-3, capture_time - last_capture_time)
                 last_capture_time = capture_time
+                self.frame_mono = capture_time
 
                 self.profiler.start()
-                det = self.detector.detect(frame)
-                self.profiler.mark("detection")
-                tracked = tracker.update(det, frame)
+                if got is None:
+                    det, gpu = self.detector.detect(frame), self.detector.gpu_frame
+                    self.profiler.mark("detection")
+                else:
+                    det, gpu = got[1], got[2]
+                    if ahead.detect_ms:
+                        self.profiler.samples["detection"].append(ahead.detect_ms[-1])
+                tracked = tracker.update(det, frame, gpu)
                 self.profiler.mark("association")
                 ball_box = pick_ball(det)
                 # ROI zoom search when the full-frame pass misses the small ball
@@ -659,13 +831,18 @@ class RealtimePipeline:
                 # Homography updates every sixth frame. The held mapping still
                 # transforms every frame while the camera movement stays smooth.
                 if self.metric:
-                    pitch_tracker.update(frame, det.of_class(PLAYER, REFEREE).xyxy)
+                    if isinstance(pitch_tracker, PTZTracker):
+                        pitch_tracker.update(frame, det.of_class(PLAYER, REFEREE).xyxy, tracker.background_pairs)
+                    else:
+                        pitch_tracker.update(frame, det.of_class(PLAYER, REFEREE).xyxy)
                     self._calibration_quality = pitch_tracker.quality()
                     def _xform(px):
                         return pitch_tracker.transform([px])[0]
                 else:
-                    dx, dy = cam.update(frame)
-                    cum = cum + np.array([dx, dy])
+                    if tracker.camera_warp is not None:
+                        cum = cum + tracker.camera_warp[:, 2]
+                    else:
+                        cum = cum + np.asarray(cam.update(frame))
                     def _xform(px):
                         return self.view.transform([np.asarray(px, float) - cum])[0]
 
@@ -674,10 +851,11 @@ class RealtimePipeline:
                 players_xy, teams, vision_state = {}, {}, {}
                 radar_by_team = {1: [], 2: []}
 
-                # ---- pass 1: per-track jersey colour (every 8th frame) ----
-                compute_color = (fi % 8 == 0)
+                # ---- pass 1: shirt colour of each player (every 5th processed frame) ----
+                compute_color = processed % 5 == 0
+                processed += 1
                 raw = []
-                self._position_quality = {}
+                self._position_quality, self._speed_error = {}, {}
                 for i in range(len(tracked)):
                     bt = int(tracked.tracker_id[i])
                     xyxy = tracked.xyxy[i]
@@ -694,9 +872,8 @@ class RealtimePipeline:
                     ctr = ((float(xyxy[0]) + float(xyxy[2])) / 2,
                            (float(xyxy[1]) + float(xyxy[3])) / 2)
                     tr = 0
-                    if col is not None and (self.team._kmeans_team is not None or self.team._seeds is not None):
-                        candidate, confident = self.team._predict_conf(col)
-                        tr = candidate if confident else 0
+                    if col is not None and self.sides.ready:
+                        tr = self.sides.of(self.reid.t2s.get(bt, -1))
                     projected = _xform(foot_points(xyxy)[0]) if self.metric else None
                     pitch = tuple(projected) if projected is not None and np.isfinite(projected).all() else None
                     reid_in.append({"bt_id": bt, "center": ctr, "team": tr, "color": col, "pitch": pitch})
@@ -705,7 +882,7 @@ class RealtimePipeline:
                 # jersey-OCR auto-bind wearers to keyed by STABLE id (stays locked
                 # even if the player leaves view and ByteTrack re-numbers them)
                 if self.autobinder is not None:
-                    ppl = [(sid_map.get(bt, bt), xyxy, self.team._final.get(sid_map.get(bt, bt), 0))
+                    ppl = [(sid_map.get(bt, bt), xyxy, self.sides.of(sid_map.get(bt, bt)))
                            for (bt, xyxy, is_ref, col) in raw if not is_ref]
                     self.autobinder.step(fi, frame, ppl, self.fusion.sync)
 
@@ -721,11 +898,16 @@ class RealtimePipeline:
                     if self.traj_model is not None:
                         self._traj_hist[sid].append((foot_img[0] / W, foot_img[1] / H))
                     kf = kbank.update(sid, meas, dt, time_s=fi / fps if file_playback else capture_time)
-                    t = self.team.assign_from_color(sid, col)   # team voting keyed by stable id
+                    self.sides.add(sid, col, fi)
+                    t = self.sides.of(sid)                      # side of the player, not of the frame
+                    if meas is not None and self.metric and not (
+                            -0.7 <= meas[0] <= self.cfg.pitch.length + 0.7 and -0.7 <= meas[1] <= self.cfg.pitch.width + 0.7):
+                        t = 0                                   # coach or assistant beyond the line
                     tag = str(bound.get(sid, sid))              # roster player id if bound
                     an.draw_player(frame, xyxy, t, label=tag, is_ref=False,
                                    wearable=sid in bound)
                     pos = kf.position if kf.measurement_accepted else (np.nan, np.nan)
+                    self._speed_error[sid] = speed_error(kf) if kf.measurement_accepted else None
                     self._position_quality[sid] = (
                         "unprojectable" if not self.metric else "observed" if kf.measurement_accepted
                         else "rejected" if meas is not None else "unprojectable"
@@ -737,6 +919,9 @@ class RealtimePipeline:
                         if t in (1, 2):
                             radar_by_team[t].append(pos)
                 kbank.prune(players_xy)
+                if self.on_frame is not None:
+                    self.on_frame([sid_map.get(bt, bt) if not ref else 100000 + bt for bt, _, ref, _ in raw],
+                                  [b for _, b, _, _ in raw], teams)
 
                 ball_c = None if ball_box is None else centers(ball_box)[0]
                 ball_pitch = None
@@ -754,6 +939,10 @@ class RealtimePipeline:
                     # too long don't attribute phantom possession to a ghost ball
                     stale = (fi - last_ball_seen) > 15
                     ball_used = ball_kf.position if (ball_kf.initialized and not stale) else None
+                    # shown only while the ball is really being seen
+                    fresh = fi - last_ball_seen <= max(2, int(0.2 * fps)) and ball_kf.initialized
+                    v = 3.6 * ball_kf.speed if fresh else None
+                    self._ball_kmh = None if v is None or v > 115 else round(v, 0)
 
                 # possession uses the ACTUALLY-OBSERVED ball (ball_pitch), not the
                 # Kalman-coasted ball_used, coasting to the last-seen position
@@ -775,8 +964,12 @@ class RealtimePipeline:
                 if self.sensor_source is not None:
                     batch = self.sensor_source.drain()
                     for smp in batch:
-                        if smp.accel is not None and smp.player_id not in self._manual_players:
+                        if smp.player_id in self._manual_players:
+                            continue
+                        if smp.accel is not None:
                             self.associator.add_vest(smp.player_id, smp.t, smp.accel)
+                        if smp.gps is not None and getattr(smp, "speed", None) is not None:
+                            self.associator.add_gps_speed(smp.player_id, smp.t, smp.speed)
                     self.fusion.ingest_sensors(batch)
                     if vt is not None:
                         for sid, (vel, _acc) in vision_state.items():
@@ -808,15 +1001,18 @@ class RealtimePipeline:
                         vision_state, ball_pitch, injuries, recs, bound,
                     )
                     self.publisher.publish(live_snapshot)
-                    if fused_fh is not None:
-                        fused_fh.write(json.dumps(live_snapshot, allow_nan=False) + "\n")
+                    if fused_fh is not None and time.time() - self._fused_at >= 1.0 and fused_fh.tell() < FUSED_LOG_LIMIT:
+                        # once a second, without the drawing aids: every frame in full
+                        # came to more than a gigabyte an hour
+                        self._fused_at = time.time()
+                        row = {k: v for k, v in live_snapshot.items() if k not in ("heatmap", "coach_insights", "pass_options")}
+                        fused_fh.write(json.dumps(row, allow_nan=False) + "\n")
                         fused_fh.flush()
                 if fi % 200 == 0:
                     kbank.prune()
-                if fi % 80 == 0 and fi > 0:
-                    self.team.refit()          # batch re-fit team centroids as data grows
-                    # Seed alignment keeps cluster order stable across refits,
-                    # so per-track votes stay valid and tags do not flicker.
+                if fi - sides_at >= 25:
+                    self.sides.refit(fi)       # players split into two sides again, numbers kept
+                    sides_at = fi
 
                 for tid, path in self._pred_paths.items():
                     an.draw_prediction(frame, path)
@@ -855,8 +1051,8 @@ class RealtimePipeline:
                 frame_time = step if frame_time is None else 0.9 * frame_time + 0.1 * step
                 fps_disp = 1.0 / frame_time
                 t_prev = now
-                if vt is not None and not file_playback:
-                    self._timing.append((now - vt, capture_time))
+                if got is not None and not (file_playback and not paced):
+                    self._timing.append((time.monotonic() - got[3][1] if paced else now - vt, capture_time))
                 if fi % 100 == 0:
                     extra = ""
                     if len(self._timing) > 20:
@@ -873,6 +1069,8 @@ class RealtimePipeline:
             if key == ord(" "):
                 paused = not paused
 
+        if ahead is not None:
+            ahead.close()
         cap.release()
         self.publisher.close()
         if frames_dropped:
@@ -926,6 +1124,7 @@ class RealtimePipeline:
                 "x": float(position[0]) if self.metric and np.isfinite(position[0]) else None,
                 "y": float(position[1]) if self.metric and np.isfinite(position[1]) else None,
                 "speed_mps": speed,
+                "speed_error_mps": self._speed_error.get(tid),
                 "top_speed_mps": float(aggregate.get("top_speed", 0.0)) if self.metric else None,
                 "distance_m": float(aggregate.get("distance", 0.0)) if self.metric else None,
                 "wearable": wearable is not None,
@@ -1086,7 +1285,7 @@ class RealtimePipeline:
             "pitch": {"kind": self.cfg.pitch.kind, "length_m": float(self.cfg.pitch.length),
                       "width_m": float(self.cfg.pitch.width)},
             "players": rows,
-            "ball": ({"x": float(ball_pitch[0]), "y": float(ball_pitch[1])}
+            "ball": ({"x": float(ball_pitch[0]), "y": float(ball_pitch[1]), "speed_kmh": self._ball_kmh}
                      if ball_pitch is not None and self.metric else None),
             "possession_pct": {str(key): float(value) for key, value in possession.items()},
             "passes": passes,
@@ -1387,14 +1586,14 @@ def main(argv=None) -> int:
 
     cfg = PipelineConfig(weights=args.weights, conf=args.conf, imgsz=args.imgsz,
                          device=args.device, tracker=args.tracker)
-    lens_k1, camera_mode = 0.0, "auto"
+    lens_k1, camera_mode, position = 0.0, "auto", None
     if args.calibration:
         from .config import PitchConfig
         from .pitch import calibration_meta, load_calibration
         meta = calibration_meta(args.calibration)
         cfg.pitch = PitchConfig.for_kind(meta["pitch_kind"], meta["pitch_length"], meta["pitch_width"])
         view = load_calibration(args.calibration, cfg.pitch)
-        lens_k1, camera_mode = meta["k1"], meta["camera"]
+        lens_k1, camera_mode, position = meta["k1"], meta["camera"], meta["camera_position"]
     else:
         view = ViewTransformer()
 
@@ -1434,9 +1633,9 @@ def main(argv=None) -> int:
                           snapshot_every=max(1, args.snapshot_every),
                           latency_budget_ms=args.latency_budget_ms,
                           product_api=args.product_api, camera_id=args.camera_id)
-    rt.lens_k1, rt.camera_mode = lens_k1, camera_mode
+    rt.lens_k1, rt.camera_mode, rt.camera_position = lens_k1, camera_mode, position
     if cfg.pitch.kind == "futsal":                     # hard court: no grass running cost
-        from .catapult import TERRAIN_KT
+        from .workload import TERRAIN_KT
         rt.fusion.load.kt = TERRAIN_KT["court"]
     rt.run(video, out_path=args.out, max_frames=args.max_frames,
            stats_out=args.stats, fused_out=args.fused_out, loop_file=args.loop,

@@ -13,7 +13,6 @@ type Status = {
   outcome_window_days?: number;
 };
 
-const fmt = (v?: number) => (v == null || !Number.isFinite(v) ? '' : v.toFixed(3));
 
 export const TrainingHubPage = () => {
   const [st, setSt] = useState<Status>({});
@@ -44,27 +43,20 @@ export const TrainingHubPage = () => {
   const labels = st.outcome_labels ?? { collected_samples: 0, collected_player_sessions: 0, labelled_samples: 0, positive_outcomes: 0, ready: false };
   const need = 100;
 
+  const runs = (st.runs ?? []).filter(r => (r.metrics.epoch ?? 0) >= 5 && (r.metrics.map50_95 ?? 0) > 0.2).sort((x, y) => (y.metrics.map50_95 ?? 0) - (x.metrics.map50_95 ?? 0));
   return <div className="page">
-    <header className="page-header"><h1>Models</h1><p>The detector the tracker uses, and the outcome model trained on your own sessions.</p></header>
+    <div className="top"><h1>Models</h1>{info?.gpu.available && <span className="muted">{info.gpu.name}</span>}</div>
     {msg && <div className={`notice ${msg.ok ? '' : 'bad'}`}>{msg.text}</div>}
 
-    <section className="panel sys-strip" aria-label="This computer">
-      <span><Glyph g="runtime" size={16} /><b>{info?.gpu.available ? info.gpu.name : 'No GPU visible'}</b></span>
-      <span><Glyph g="model" size={16} />Detector <b>{inUse ?? 'none'}</b></span>
-      <span><Glyph g="eye" size={16} />Tracker <b>{info?.active_config.tracker ?? 'unknown'}</b></span>
-      <span className={info?.hub_connected ? 'state-ok' : 'muted'}><Glyph g="vest" size={16} />Sensor hub {info?.hub_connected ? 'connected' : 'off'}</span>
-    </section>
-
-    <section className="panel" aria-label="Detector runs">
-      <div className="panel-head"><h2>Detector runs</h2><span className="muted" style={{ fontSize: 12.5 }}>Each run scored on its own validation set. The Evidence page compares them on the same test clips.</span></div>
-      {!st.runs?.length ? <div className="empty">No trained runs yet</div> : <div className="table-scroll"><table className="runs">
-        <thead><tr><th scope="col">Run</th><th scope="col">Epochs</th><th scope="col">mAP50</th><th scope="col">mAP50-95</th><th scope="col"><span className="sr-only">State</span></th></tr></thead>
-        <tbody>{st.runs.map(r => <tr key={r.name} className={r.name === inUse ? 'active' : ''}>
-          <th scope="row">{r.name}</th><td className="num">{r.metrics.epoch ?? ''}</td><td className="num">{fmt(r.metrics.map50)}</td><td className="num">{fmt(r.metrics.map50_95)}</td>
-          <td>{r.name === inUse && <span className="chip-in-use"><Glyph g="check" size={13} />in use</span>}</td></tr>)}</tbody>
-      </table></div>}
+    <section className="tile" aria-label="Player and ball detectors">
+      <h2>Player and ball detectors</h2>
+      {!runs.length ? <div className="empty">No trained detector yet</div> : <ul className="model-bars">{runs.map(r => <li key={r.name} className={r.name === inUse ? 'on' : ''}>
+        <span>{r.name.replaceAll('_', ' ')}{r.name === inUse && <em>in use</em>}</span>
+        <i><b style={{ width: `${(r.metrics.map50 ?? 0) * 100}%` }} /><b className="strict" style={{ width: `${(r.metrics.map50_95 ?? 0) * 100}%` }} /></i>
+        <strong>{Math.round((r.metrics.map50 ?? 0) * 100)}<small>%</small></strong></li>)}</ul>}
+      <p className="model-key"><span><i />found (half overlap)</span><span><i className="strict" />found and tightly boxed</span></p>
       {job && <div className="job"><b>{job.id}</b><div className="rate-bar"><i className="ok" style={{ width: `${job.progress_pct ?? 0}%` }} /></div>
-        <span className="num muted">epoch {job.metrics?.epoch ?? 0} of {job.epochs}{job.metrics?.map50_95 != null ? `, mAP50-95 ${fmt(job.metrics.map50_95)}` : ''}</span>
+        <span className="num muted">epoch {job.metrics?.epoch ?? 0} of {job.epochs}</span>
         {running && <button className="btn ghost small" onClick={() => void act(() => api.stopTraining(), 'Stopping')}>Stop</button>}</div>}
       <details className="more"><summary>Train a new detector</summary>
         <div className="row-fields">
@@ -76,9 +68,9 @@ export const TrainingHubPage = () => {
         </div></details>
     </section>
 
-    <section className="panel" aria-label="Outcome model">
-      <div className="panel-head"><h2>Outcome model</h2>{st.strain_model?.trained && <span className="chip-in-use"><Glyph g="check" size={13} />trained</span>}</div>
-      <p className="muted" style={{ margin: '0 0 10px', fontSize: 13.5 }}>A gradient-boosted classifier on each player's measured load, trained only once enough sessions carry a reviewed outcome. Until then the app gives load cues, not predictions.</p>
+    <section className="tile" aria-label="Own injury records">
+      <div className="panel-head"><h2>Own injury records</h2>{st.strain_model?.trained && <span className="chip-in-use"><Glyph g="check" size={13} />trained</span>}</div>
+      <p className="muted" style={{ margin: '0 0 10px', fontSize: 13.5 }}>The injury indicator starts from published data. With 100 of your own labelled sessions it can be trained on your players.</p>
       <div className="rate" style={{ maxWidth: 560 }}><span>Labelled sessions</span>
         <div className="rate-bar"><i className={labels.ready ? 'ok' : 'warn'} style={{ width: `${Math.min(100, labels.labelled_samples / need * 100)}%` }} /></div>
         <b className="num">{labels.labelled_samples} / {need}</b></div>

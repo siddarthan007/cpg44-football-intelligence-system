@@ -524,7 +524,7 @@ def reconstruct(frames: Sequence[int], uv: np.ndarray, H_img_to_pitch: np.ndarra
 
 def shot_metrics(xyz: np.ndarray, speed: np.ndarray, goal_x: float, pitch_width: float = 68.0,
                  defenders_xy: Optional[np.ndarray] = None) -> dict:
-    """Replayfield-style goal breakdown for a shot starting at xyz[0]."""
+    """Goal breakdown for a shot starting at xyz[0]."""
     p = np.asarray(xyz, float)[0]
     gy = pitch_width / 2.0
     dist = float(np.hypot(goal_x - p[0], gy - p[1]))

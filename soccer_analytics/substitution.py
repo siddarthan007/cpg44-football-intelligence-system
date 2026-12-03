@@ -11,7 +11,7 @@ exactly these cues; this module quantifies them.
 Design
 ------
 :class:`SubstitutionAdvisor` consumes periodic snapshots of each player's
-accumulated :class:`WorkloadFeatures` (already produced by the Catapult load
+accumulated :class:`WorkloadFeatures` (already produced by the load
 engine every analytics tick). From the snapshot series it computes early-window
 vs recent-window RATES (m/min HSR, sprints/min, m/min work rate, W/kg metabolic
 power), turning cumulative counters into fatigue trajectories:

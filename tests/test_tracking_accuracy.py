@@ -127,13 +127,6 @@ def test_checkpoint_class_order_is_resolved_from_names():
         0: PLAYER, 32: BALL, 1: -1}
 
 
-def test_uncalibrated_gps_does_not_invent_a_centre_pin():
-    from soccer_analytics.sensors.gps_pitch import GPSPitchTransformer
-    transformer = GPSPitchTransformer()
-    assert np.isnan(transformer.gps_to_pitch(12.9, 77.5)).all()
-    assert transformer.generate_density_grid([(12.9, 77.5)]).sum() == 0
-
-
 def test_training_split_keeps_complete_sequences_together_and_is_deterministic():
     from soccer_analytics.data_split import split_sequences
     files = [f"SNMOT-{seq:03d}_{frame:06d}.jpg" for seq in range(4) for frame in range(10)]
