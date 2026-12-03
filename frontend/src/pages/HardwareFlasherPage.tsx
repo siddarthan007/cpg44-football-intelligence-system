@@ -19,19 +19,6 @@ const ROW_GLYPH: Record<string, Parameters<typeof Glyph>[0]['g']> = {
   bus: 'chip', imu: 'run', mag: 'target', gps: 'pitch', ecg: 'pulse', battery: 'vest', wifi: 'sources', relay: 'live',
 };
 
-const PARTS: Record<string, [number, number]> = { gps: [120, 52], heart: [92, 128], ecg: [92, 128], imu: [150, 132], mag: [168, 96], battery: [120, 190], wifi: [74, 84], relay: [52, 52], bus: [120, 158] };
-/** The vest itself, each part lit by its own self-test. */
-function VestPicture({ rows }: { rows?: CheckRow[] | null }) {
-  const tone = { ok: '#1fa971', warn: '#f5a742', bad: '#d0342c' } as const;
-  return <svg className="vest-pic" viewBox="0 0 240 236" role="img" aria-label="Vest parts">
-    <path d="M84 12C92 34 148 34 156 12L190 28C198 62 198 92 190 118V214C190 222 184 226 176 226H64C56 226 50 222 50 214V118C42 92 42 62 50 28Z" />
-    <path className="seam" d="M50 118H190M84 12C92 34 148 34 156 12" />
-    <path className="lead" d="M92 128C104 150 112 150 120 158M120 52V158M150 132C140 148 130 152 120 158M120 158V190" />
-    {rows ? rows.filter(r => PARTS[r.key]).map(r => { const [x, y] = PARTS[r.key]; return <g key={r.key} transform={`translate(${x},${y})`}><circle r="13" fill={tone[r.state]} /><g transform="translate(-8,-8)" color="#fff"><Glyph g={ROW_GLYPH[r.key] ?? 'info'} size={16} title={`${r.label}: ${r.value}`} /></g></g>; })
-      : Object.entries({ gps: 'pitch', ecg: 'pulse', imu: 'run', battery: 'vest', wifi: 'sources', bus: 'chip' } as const).map(([k, g]) => { const [x, y] = PARTS[k]; return <g key={k} transform={`translate(${x},${y})`}><circle r="13" className="off" /><g transform="translate(-8,-8)" color="#7d8c85"><Glyph g={g} size={16} /></g></g>; })}
-  </svg>;
-}
-
 /** Live checklist from the vest's own self-test line, read over USB. */
 function BenchCheck({ monitor, port, onStart }: { monitor: Monitor; port: string; onStart: () => void }) {
   const fresh = monitor.check && (monitor.check_age_s ?? 99) < 8;
@@ -44,8 +31,7 @@ function BenchCheck({ monitor, port, onStart }: { monitor: Monitor; port: string
         : <button className="btn ghost small" disabled={!port} onClick={onStart}>Start</button>}
     </div>
     {monitor.crashed && <p className="notice bad">The vest restarted after an error. The serial output below shows where.</p>}
-    <VestPicture rows={monitor.check} />
-    {!monitor.check ? <div className="empty">
+    {!monitor.check ? <div className="empty"><Glyph g="chip" size={28} />
       <span>{port ? (monitor.running ? 'Waiting for the vest to report' : 'Plug in the vest to see each part') : 'Connect the vest by USB'}</span></div>
       : <>
         <p className="bench-summary">{bad ? `${bad} part${bad > 1 ? 's' : ''} need${bad > 1 ? '' : 's'} attention` : 'Every part reports in'}</p>
@@ -159,7 +145,7 @@ export const HardwareFlasherPage = () => {
   const espressif = (current?.hwid ?? '').toUpperCase().includes('303A');
   const wearer = squad?.players.find(p => p.vest === playerId);
   const missing = [
-    'arduino_cli' in toolchain && !toolchain.arduino_cli && 'Arduino CLI is not installed',
+    !toolchain.arduino_cli && 'Arduino CLI is not installed',
     toolchain.relay && !toolchain.relay.token_configured && 'Relay token is not set (CPG44_RELAY_TOKEN)',
     toolchain.relay && !toolchain.relay.ca_configured && 'Relay certificates are missing (run scripts/prepare_relay_ca.sh)',
   ].filter(Boolean) as string[];
@@ -169,7 +155,7 @@ export const HardwareFlasherPage = () => {
   const canFlash = Boolean(port) && !missing.length && Boolean(ssid) && passOk && !running && !busy;
 
   return <div className="page">
-    <div className="top"><h1>Set up a vest</h1>
+    <div className="top"><h1>Flash a vest</h1>
       <span className={`port-chip ${port ? 'on' : ''}`}><Glyph g="chip" size={15} />{port ? 'Vest connected by USB' : 'No vest connected'}</span>
     </div>
     {error && <div className="notice bad">{error}</div>}
@@ -219,7 +205,7 @@ export const HardwareFlasherPage = () => {
               const reached = order.indexOf(job.status) >= order.indexOf(k) || done;
               return <span key={k} className={reached ? 'on' : ''}>{n + 1}. {k === 'completed' ? 'running' : k}</span>; })}</div>
             {running && <progress className="spinner" aria-label="Flashing" />}
-            {done && <p>Flashed. Watch the Bench check on the right, then <Link to="/vest">open the vest</Link>.</p>}
+            {done && <p>Flashed. Watch the Bench check on the right, then <Link to="/vest">open Vest readings</Link>.</p>}
             {failed && <p>{job.error ?? 'The build or upload failed; the log below says where.'}</p>}
           </div> : <p className="muted step-note">Takes about a minute: compile, then upload over USB.</p>}
           {job?.logs?.length ? <details className="more" open={failed}><summary>Build log</summary>

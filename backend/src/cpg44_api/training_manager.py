@@ -193,7 +193,7 @@ class TrainingManager:
         if batch < 1 or batch > 128:
             return {"ok": False, "error": "batch must be between 1 and 128"}
 
-        local_model = self.root / "models" / "pretrained" / model_name
+        local_model = self.root / model_name
         model = str(local_model) if local_model.is_file() else model_name
         job_id = f"dashboard_{int(time.time())}"
         run_dir = self.root / "runs" / "detect" / job_id

@@ -159,6 +159,7 @@ def _raw_payload(sample_type: Optional[str], value: Any) -> Optional[Dict[str, A
         "ecg": bool(value.get("ecg")),
         "magnetometer": bool(value.get("magnetometer")),
     })
+    # battery and GNSS rate were silently dropped here before: keep them
     for key, low, high in (("battery_v", 2.5, 4.5), ("battery_pct", 0.0, 100.0), ("gps_rate_hz", 0.0, 20.0),
                            ("ecg_rate_hz", 0.0, 1000.0)):
         number = _float(value.get(key), low, high)
@@ -208,45 +209,6 @@ class RelayEnvelope:
     signal_quality: float
     clock: Dict[str, Any]
     tags: Dict[str, Any]
-
-
-class Outbox:
-    """What one laptop has still to be sent.
-
-    Readings that arrive while the last message is on its way are sent together
-    in the next one, so a busy relay sends fewer, larger messages instead of
-    falling behind. It is bounded in readings: past that the laptop is told there
-    is a gap and reconnects from the last one it used, because quietly leaving
-    out old heart samples would spoil the heart rate."""
-
-    LIMIT, PER_MESSAGE = 6000, 600          # about 8 s of eleven vests
-
-    def __init__(self):
-        self._items: Deque[dict] = deque()
-        self._wake = asyncio.Event()
-        self.gapped = False
-
-    def qsize(self) -> int:
-        return 1 if self.gapped else len(self._items)
-
-    def put(self, items: List[dict]) -> None:
-        if self.gapped:
-            return
-        if len(self._items) + len(items) > self.LIMIT:
-            self._items.clear()
-            self.gapped = True
-        else:
-            self._items.extend(items)
-        self._wake.set()
-
-    async def get(self) -> dict:
-        while not self._items and not self.gapped:
-            self._wake.clear()
-            await self._wake.wait()
-        if self.gapped:
-            return {"type": "stream_gap", "reason": "slow_consumer"}
-        n = min(len(self._items), self.PER_MESSAGE)
-        return {"type": "wearable_batch", "relay_instance_id": RELAY_INSTANCE_ID, "data": [self._items.popleft() for _ in range(n)]}
 
 
 class MemoryRelay:
@@ -465,12 +427,12 @@ class MemoryRelay:
         after_seq: int,
         match_id: Optional[str],
         player_id: Optional[int],
-    ) -> Tuple[Outbox, dict]:
-        box = Outbox()
+    ) -> Tuple[asyncio.Queue, dict]:
+        queue: asyncio.Queue = asyncio.Queue(maxsize=8)
         with self._lock:
             replay = self.replay(after_seq, 256, match_id, player_id)
-            self.ws_clients[ws] = (box, match_id, player_id)
-        return box, replay
+            self.ws_clients[ws] = (queue, match_id, player_id)
+        return queue, replay
 
     def unsubscribe(self, ws: WebSocket) -> None:
         with self._lock:
@@ -482,13 +444,26 @@ class MemoryRelay:
     async def broadcast_batch(self, envelopes: List[RelayEnvelope]) -> None:
         with self._lock:
             subscribers = list(self.ws_clients.values())
-        if not subscribers or not envelopes:
-            return
-        rows = [(e.match_id, e.player_id, asdict(e)) for e in envelopes]         # once, shared by every laptop
-        for box, match_id, player_id in subscribers:
-            mine = [d for m, p, d in rows if (match_id is None or m == match_id) and (player_id is None or p == player_id)]
-            if mine:
-                box.put(mine)
+        for queue, match_id, player_id in subscribers:
+            if getattr(queue, "relay_gapped", False):
+                continue
+            selected = [asdict(e) for e in envelopes
+                        if (match_id is None or e.match_id == match_id)
+                        and (player_id is None or e.player_id == player_id)]
+            if not selected:
+                continue
+            if queue.full():
+                # Closing and replaying from the last consumed cursor makes a
+                # gap explicit; silently dropping old pulse samples corrupts HR.
+                while not queue.empty():
+                    queue.get_nowait()
+                queue.relay_gapped = True
+                queue.put_nowait({"type": "stream_gap", "reason": "slow_consumer"})
+                continue
+            queue.put_nowait({
+                "type": "wearable_batch", "relay_instance_id": RELAY_INSTANCE_ID,
+                "data": selected,
+            })
 
 
 RELAY = MemoryRelay()

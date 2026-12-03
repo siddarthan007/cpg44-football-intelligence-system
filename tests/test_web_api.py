@@ -111,7 +111,7 @@ def test_health_and_wearable_join_key():
             finally:
                 STORE.hub_url = old_hub
 
-            route_paths = {getattr(route, "path", "") for route in create_app().routes}
+            route_paths = {route.path for route in create_app().routes}
             assert "/api/v1/live/mjpeg" in route_paths
             assert "/api/v1/cameras/{camera_id}/mjpeg" in route_paths
     asyncio.run(check())

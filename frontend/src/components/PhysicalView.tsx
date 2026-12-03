@@ -148,7 +148,7 @@ export function PhysicalView({ analysis, selected, onSelect, children }: {
       <section className="squad" aria-label="Players">
         <div className="squad-head">
           <ul className="zone-legend" aria-label="Speed zones">{ZONES.map(z => <li key={z.key}><i style={{ background: z.colour }} />{z.label}
-            <small>{z.to === Infinity ? `${z.from}+` : `${z.from} to ${z.to}`}</small></li>)}<li className="unit">km/h</li></ul>
+            <small>{z.to === Infinity ? `${z.from}+` : `${z.from === 0 ? 0 : z.from}–${z.to}`}</small></li>)}<li className="unit">km/h</li></ul>
           <div className="seg" role="group" aria-label="Team">{([0, 1, 2] as const).map(k => <button key={k} aria-pressed={team === k} onClick={() => setTeam(k)}>
             {k ? <><i className="dot" style={{ background: TEAM_HEX[k] }} />{name(k)}</> : 'Both'}</button>)}</div>
         </div>

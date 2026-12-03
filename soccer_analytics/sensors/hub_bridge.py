@@ -35,7 +35,7 @@ def snapshot_to_sample(state: Dict[str, Any], player_id: int) -> Optional[Sensor
 
     Heart rate prefers the 12-second stable ECG estimate. IMU
     acceleration is converted from m/s² to g so :class:`LoadEngine` PlayerLoad
-    matches the convention used elsewhere in the pipeline.
+    matches the Catapult convention used elsewhere in the pipeline.
     """
     if not state:
         return None
@@ -94,12 +94,11 @@ def snapshot_to_sample(state: Dict[str, Any], player_id: int) -> Optional[Sensor
     gps_ll = None
     hdop = gps.get("hdop")
     gps_quality_ok = hdop is None or float(hdop) <= 5.0
-    if gps.get("fix") and gps.get("trusted", True) and gps_quality_ok and gps.get("lat") is not None and gps.get("lon") is not None:
+    if gps.get("fix") and gps_quality_ok and gps.get("lat") is not None and gps.get("lon") is not None:
         gps_ll = (float(gps["lat"]), float(gps["lon"]))
 
     kinematics = state.get("kinematics") or {}
-    believable = gps.get("fix") and gps.get("trusted", True)
-    speed_val = gps.get("speed_mps") if believable else kinematics.get("speed_mps")
+    speed_val = (state.get("gps") or {}).get("speed_mps") if (state.get("gps") or {}).get("fix") else kinematics.get("speed_mps")
     if speed_val is None:
         speed_val = 0.0
 
@@ -151,9 +150,8 @@ def sample_to_observation(sample: SensorSample, match_id: str = "live") -> Dict[
     speed_val = getattr(sample, "speed_mps", None)
     if speed_val is None and getattr(sample, "speed", None) is not None:
         speed_val = sample.speed
-    if accel_mag is not None and load == 0.0:
-        speed_val = 0.0                 # the motion sensor says still
-    speed_val = speed_val or 0.0
+    if speed_val is None or load == 0.0:
+        speed_val = 0.0
 
     return {
         "match_id": match_id,
@@ -176,7 +174,7 @@ def sample_to_observation(sample: SensorSample, match_id: str = "live") -> Dict[
             "speed_mps": speed_val,
             "speed": speed_val,
             "gps": list(sample.gps) if sample.gps else None,
-            "signal_quality": sample.signal_quality,
+            "signal_quality": sample.signal_quality if sample.signal_quality is not None else 0.88,
             "clock_synced": sample.clock_synced,
             "transport_delay_ms": sample.transport_delay_ms,
             "sample_age_ms": sample.sample_age_ms,

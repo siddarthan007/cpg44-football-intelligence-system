@@ -350,3 +350,20 @@ def test_unexplainable_ball_positions_are_withheld():
     b = {f: (50.0 + 0.2 * f, 30.0, 0.0) for f in range(30)}
     b[15] = (80.0, 30.0, 0.0)                    # one detection 27 m away
     assert _drop_impossible_ball(b, 25.0) == 1 and 15 not in b
+
+
+def test_homography_snaps_are_smoothed_out():
+    from soccer_analytics.match_analysis import _RawFrame, _smooth_homographies
+    from soccer_analytics.view import apply_homography
+    base = np.array([[0.06, 0.004, -10.0], [0.0005, 0.09, -20.0], [0.0, 0.00012, 1.0]])
+    raw = []
+    for f in range(100):
+        H = base.copy()
+        H[0, 2] += 0.02 * f                       # a slow pan
+        if f % 10 == 5:
+            H[0, 2] += 6.0                        # a line-snap jump of metres
+        raw.append(_RawFrame([], np.zeros((0, 3)), H))
+    info = _smooth_homographies(raw, 1920, 1080, 25.0)
+    p = [apply_homography(r.H, [[960, 800]])[0][0] for r in raw]
+    jumps = np.abs(np.diff(p))
+    assert info["frames"] == 100 and jumps.max() < 0.5

@@ -63,7 +63,7 @@ function PhoneCard({ cam, pairing, ground, busy, onRun, onStop, onNew, onForget,
           {cam.tracking
             ? <button className="btn" disabled={busy} onClick={onStop}><Glyph g="pause" size={14} />Stop tracking</button>
             : <button className="btn" disabled={busy || !live} onClick={onRun}><Glyph g="play" size={14} />Run tracking</button>}
-          {live && <Link className="btn ghost" to={`/setup/pitch?camera=${cam.id}`}><Glyph g="pitch" size={14} />Calibrate from this view</Link>}
+          {live && <Link className="btn ghost" to={`/prepare/pitch?camera=${cam.id}`}><Glyph g="pitch" size={14} />Calibrate from this view</Link>}
         </div>
         <div className="phone-actions quiet">
           <button className="link-btn" disabled={busy} onClick={onNew}>New code</button>
@@ -139,7 +139,7 @@ export const CameraNetworkPage = () => {
         </section>}
 
       <aside className="panel" aria-label="Ground calibration">
-        <div className="panel-head"><h2>Ground</h2><Link className="link-btn" to="/setup/pitch">New</Link></div>
+        <div className="panel-head"><h2>Ground</h2><Link className="link-btn" to="/prepare/pitch">New</Link></div>
         {!calibs.length ? <p className="muted">No ground saved yet. Pitch setup makes one from a single frame.</p>
           : <div className="calib-pick">{calibs.map(c => <button key={c.id} aria-pressed={calib === c.id} onClick={() => setCalib(c.id)}>
             {c.has_thumb ? <img src={apiUrl(`/api/v1/calibrations/${c.id}/thumb`)} alt="" /> : <Glyph g="pitch" size={22} />}<span>{c.name}</span></button>)}</div>}

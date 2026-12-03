@@ -1,112 +1,105 @@
-# Touchline
+# CPG44: Predictive and Tactical Intelligence System for Athlete Performance Using Vision-Based Tracking and Wearable Data Analytics
 
-Capstone project CPG 2026-44, Thapar Institute of Engineering and Technology, Patiala.
+Capstone CPG 44, Thapar Institute of Engineering and Technology (2026).
 
-Touchline shows what a football player does and how hard the body works, on one screen.
-A single camera tracks all players and the ball. A sensor vest (ESP32-S3 with GPS,
-accelerometer, gyroscope and chest ECG) measures one player. The vest is matched to the
-player on the video by movement, so nobody has to be tagged by hand.
+CPG44 follows every player and the ball from one fixed camera, pairs each
+player's ESP32-S3 sensor vest (IMU, chest ECG, GNSS) with the right track,
+and turns both into a short list of findings a coach can act on, each with the
+evidence behind it. Wearable traffic always passes through the authenticated
+memory-only relay at `cpg44.nivaspms.com`; all vision and fusion run locally.
 
-It works in two ways:
+```text
+camera ─▶ detector ─▶ IMM-EIoU tracker + football ReID ─▶ offline linking ─▶ teams ─▶ pitch metres
+   │                                     ball DP path ─▶ physics 3D arcs ──────────────┘    │
+   └▶ camera check                                                                        ▼
+ESP32-S3 vest ─▶ HTTPS relay ─▶ hub: NLMS pulse, PlayerLoad, clock map ─▶ fusion ─▶ coach engine
+                                                                                        │
+                       review workspace: footage, board, 3D, match strip, findings, load, to check
+```
 
-- **Vest only**: live location, speed, heart rate, load and an injury indicator.
-- **Camera and vest**: all players in metres, ball speed, passes, coaching calls,
-  a physical report and a 3D replay.
+## What changed in the November 2026 pass (measured, not assumed)
 
-## What is where
+| Area | Before | After | Where measured |
+|---|---|---|---|
+| Detector choice | `soccernet_v2` default, 0.27 mAP50-95 | `soccernet` 0.42 (ball AP50 0.27 → 0.43); continuation + RT-DETR comparison in `train_detector_compare.py` | 49 held-out test clips |
+| Player tracking | ByteTrack | IMM-EIoU + masked camera compensation + trained football ReID + offline linking | [TRACKING_BENCHMARK.md](docs/TRACKING_BENCHMARK.md) |
+| Re-identification | colour histogram, mAP 0.29 | ResNet-18 BNNeck trained on SoccerNet train, mAP 0.79 | 9 held-out clips |
+| Team separation | frame voting, 77 % | identity-level trimmed 2-means, 97 % | 9 held-out clips |
+| Ball | best box per frame, unbounded interpolation | dynamic-programming path, bounded gap fill, 3D arcs | test clips + synthetic 3D truth |
+| Vest heart rate | optical pulse: no valid heart rate in any recorded session | AD8232 chest ECG, Pan-Tompkins beats and interval cleaning: 0.5 bpm mean error from rest to sprinting, 11.2 bpm for simple peak counting | 18 synthetic recordings, end-to-end check |
+| IMU firmware | ±8 g, DLPF 44 Hz at 50 Hz sampling (aliasing) | ±16 g, ±2000 °/s, DLPF 21 Hz | data sheet |
+| Vest delivery | 35 of 75 samples/s arrived; up to 106k dropped per boot; no valid heart rate in any recorded session | 96 samples per POST (relay limit 100), gap bridging under 0.32 s | 21 recorded sessions, [SENSOR_PIPELINE.md](docs/hardware/SENSOR_PIPELINE.md) |
+| Vest and video clocks | laptop clock 27 to 767 ms behind the relay, uncorrected | NTP-style offset against the relay, plus lag measured by vest/track correlation | recorded sessions, synthetic test |
+| IMU calibration | gyro bias absorbed motion; speed invented from acceleration | still-window gyro bias, accelerometer auto-calibration (Frosio 2009), standard PlayerLoad, no IMU speed | replay of a 37 min session, tests |
+| GNSS | 1 Hz, distance from position differences | 5 Hz RMC+GGA, Kalman filter on Doppler speed, multipath gate | synthetic test |
+| Who wears the vest | set by hand | found by correlating vest motion with every track (0.97 vs 0.29 next best, offset to 0.1 s) and cross-checked with the shirt number | synthetic test |
+| Ball on the board | rolling ball 5.0 m from the nearest player (median) | 1.75 m; player within 2 m 10 % to 55 % of moments | SNMOT-074 |
+| Fatigue | first half against second half | own peak 5 min window, net of the team's change, sprint speed, vest heart-rate factors | synthetic 30 min session |
+| Phone camera | JPEG over plain HTTP (phone browsers refuse the camera) | WebRTC direct with relay signalling, relay fallback | end-to-end test with a simulated camera |
+| Shirt numbers | generic OCR; first trained reader 39.6 % | attention MIL on torso crops, 53.3 % of test tracks (readable numbers 22 % to 48 %) | SoccerNet Jersey-2023 test |
+| Heart rate | optical pulse, unusable while running | AD8232 chest ECG, Pan-Tompkins beats, within 2.5 bpm up to 185 bpm | synthetic ECG with step noise |
+| Two cameras | one camera only | sound-synced fusion of two corner cameras, 35 % lower position error | simulated futsal game |
+| Shots | a goal kick counted as a 573 km/h shot | speed capped at physics, direction over 5 frames, kicker must be attacking | SNMOT-074 |
+| 3D ball | up to 309 m/s between frames, 5 Hz chords, phantom 14 m lobs | smoothed pitch mapping, per-frame cameras, flights rebuilt from take-off to landing; max 32 m/s on SNMOT-074 | full-rate ball on 2 demo clips |
+| Live path | pieces tested alone | vest, relay, hub, API and phone camera checked together (`scripts/e2e_live.py`) | 11 of 11 stages |
 
-    firmware/           vest program (Arduino, ESP32-S3)
-    soccer_analytics/   detection, tracking, pitch, ball, tactics
-      sensors/          reading the vest: ECG, GPS, load, linking to the video
-    backend/            API for the dashboard, and the relay that runs on a small server
-    frontend/           dashboard (React, TypeScript)
-    training/           scripts that train the models
-    evaluation/         scripts that measure accuracy and speed
-    models/             fitted models
-    demo/               three analysed clips
-    data/benchmarks/    measured results
-    scripts/            start, deploy and setup
-    tests/              automated tests
+All numbers live in `data/benchmarks/*.json` and are shown in the app's
+**Evidence ledger**.
 
-## Setup
+## Run the demo
 
-You need Linux or WSL2, an NVIDIA card with 8 GB, conda and Node 20 or newer.
+```bash
+cd /home/siddartha/capstone
+conda activate soccer
+scripts/build_demo_analysis.sh        # once: analyses the calibrated demo clips
+scripts/demo.sh                       # API, relay hub, live vision and the UI
+```
 
-    conda create -n soccer python=3.11
-    conda activate soccer
-    scripts/setup_env.sh
-    pip install -r requirements.txt
-    npm install --prefix frontend
-    cp .env.example .env
+Open `http://localhost:5173`. The left rail follows a matchday: Camera check,
+Pitch setup, Kits, Squad and vests, then Live, Matches and Add footage.
 
-Put the relay address and token in `.env`. The detector weights go in
-`runs/detect/soccernet/weights/best.pt`. Build the fast version once for your card:
+For your own ground (fixed camera, any pitch size, wide lens) follow
+[docs/CAMPUS_GUIDE.md](docs/CAMPUS_GUIDE.md): calibrate in *Pitch setup*,
+then optionally fine-tune the detector in *Adapt to ground*.
 
-    python scripts/build_fast_detector.py runs/detect/soccernet/weights/best.pt
+Each match opens with the footage beside a pitch board (Moment, Options,
+Shape, Heat, Passes, 3D), a match strip, and tabs for Findings, Plan,
+To check, Players, Teams and Shots. Options shows who controls each part of
+the pitch and the pass and shot the decision engine rates
+(`soccer_analytics/decision.py`); Plan shows each side's shape with and
+without the ball and where it concedes space.
 
-## Run
+## Reproduce the measurements
 
-    scripts/start_system.sh            # plays the demo clip
-    scripts/start_system.sh --field    # at the ground: camera is chosen on the Live page
+```bash
+PYTHONPATH=. python scripts/benchmark_tracking.py cache --split test --weights runs/detect/soccernet/weights/best.pt
+PYTHONPATH=. python scripts/benchmark_tracking.py run   --split test --weights runs/detect/soccernet/weights/best.pt
+PYTHONPATH=. python scripts/train_reid.py build && PYTHONPATH=. python scripts/train_reid.py train && PYTHONPATH=. python scripts/train_reid.py eval
+PYTHONPATH=. python scripts/eval_team_separation.py
+PYTHONPATH=. python scripts/evaluate_physics.py
+PYTHONPATH=. python scripts/train_detector_compare.py eval
+PYTHONPATH=. python -m soccer_analytics.sensors.session_report data/live_sessions/<session>
+```
 
-Open http://localhost:5173.
+Tuning always uses the 9 validation clips; test clips are scored once.
 
-The first time:
+## Checks
 
-1. **Setup > Flash a vest**: plug the vest in by USB, choose the Wi-Fi, flash.
-2. **Vest > Vest check**: all three bars green, then lay the vest on each of its six sides.
-3. **Squad**: add the player, the vest number, weight and age.
-4. **Vest > Mark pitch**: stand on the four corners, eight seconds each.
-5. **Setup > Cameras**, then **Setup > Pitch**: connect a phone and tap the pitch marks.
+```bash
+PYTHONPATH=backend/src:. python scripts/e2e_live.py --camera   # vest + relay + hub + API + phone camera
+PYTHONPATH=backend/src:. pytest -q tests
+npm run lint --prefix frontend && npm run build --prefix frontend
+```
 
-After that, press Start on the Vest or the Live match page. A recorded match is added
-under Matches. Tests with a player are marked under Vest > Field test, which works the
-results out from the recorded readings.
+## Documents
 
-## Relay
+- [Tracking, ReID, team and ball benchmark](docs/TRACKING_BENCHMARK.md)
+- [Building the vest](docs/hardware/BUILD_GUIDE.md) and [wiring](HARDWARE.md)
+- [Campus guide: camera, calibration, adaptation](docs/CAMPUS_GUIDE.md)
+- [Interface design rationale](docs/DESIGN_RATIONALE.md)
+- [References for the report](docs/REFERENCES.md)
+- [Project atlas](docs/PROJECT_ATLAS.md), [accuracy protocol](docs/CAPSTONE_ACCURACY_PROTOCOL.md), [operating manual](docs/OPERATING_MANUAL.md)
+- [RT-DETR and Replayfield study](docs/RTDETR_AND_REPLAYFIELD.md), [2026 research notes](docs/RESEARCH_2026.md)
 
-The vest sends to a small relay so it works from any Wi-Fi. The relay keeps data in
-memory only.
-
-    scripts/deploy_hostinger_relay.sh
-
-## Vest wiring
-
-| Part | ESP32-S3 pins |
-|---|---|
-| MPU-6050 (I2C) | SDA 4, SCL 5 |
-| AD8232 ECG | OUT 2, LO+ 11, LO- 12 |
-| NEO-6M GPS | TX to 16, RX to 17 |
-| Battery divider | 1 |
-
-## Tests
-
-    PYTHONPATH=.:backend/src python -m pytest -q tests
-    npm run lint --prefix frontend
-    PYTHONPATH=backend/src:. python scripts/e2e_live.py
-
-## Results
-
-| | |
-|---|---|
-| Tracking on 49 SoccerNet test clips | HOTA 69.7, IDF1 86.4 |
-| Live | 24.9 frames a second, 33 ms delay |
-| Pitch mapping on an unseen match | 885 of 885 frames on the lines |
-| Vest | all samples in 60 s, 0.26 s delay |
-| Injury model, unseen athletes | AUC 0.642 |
-
-Every number comes from a script in `evaluation/` or `training/` and is saved in
-`data/benchmarks/`.
-
-## Data
-
-[SoccerNet-Tracking](https://github.com/SoccerNet/sn-tracking),
-[StatsBomb open data](https://github.com/statsbomb/open-data),
-[SoccerMon](https://zenodo.org/records/10033832) and the runner injury set of
-[Lövdal et al.](https://doi.org/10.34894/UWU9PV). They are not part of this
-repository and keep their own licences.
-
-## Team
-
-Siddartha Nepal, Raghav Agrawal, Bibek Kumar Thagunna, Suyogya Sedhai, Om Narayan Yadav.
-Mentor: Dr. Saif Nalband.
+Workload findings are coaching cues, not medical diagnoses. The AD8232 is a
+monitoring front end, not a medical ECG.

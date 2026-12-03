@@ -9,7 +9,7 @@ back/forward-filling the first and last sightings over the whole clip.
 
 ``select_ball_path`` instead solves a small dynamic programme over every ball
 candidate in every frame (TrackNet-style temporal consistency, cf. Huang et al.
-2019; the share of frames with the ball located):
+2019; the "ball seen" metric of Replayfield):
 
 * a candidate scores ``conf - tau`` so weak boxes only survive when they are
   supported by neighbours;

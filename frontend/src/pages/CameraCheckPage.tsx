@@ -74,7 +74,7 @@ export const CameraCheckPage = () => {
           <span>{i.label}</span><span className="num muted">{String(i.value)}</span>
           {i.advice && <p>{i.advice}</p>}
         </li>)}</ul>}
-        {result && <Link className="btn" style={{ marginTop: 14 }} to="/setup/pitch">Next: pitch setup</Link>}
+        {result && <Link className="btn" style={{ marginTop: 14 }} to="/prepare/pitch">Next: pitch setup</Link>}
         {file && !result && busy && <p className="loading-line">Checking</p>}
       </aside>
     </div>
