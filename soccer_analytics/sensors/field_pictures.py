@@ -63,7 +63,7 @@ def gps_scatter(entries, logs, out) -> Optional[Path]:
     for r, c, l in ((r50, BLUE, f"half of the fixes, {r50:.1f} m"), (r95, RED, f"95 in 100, {r95:.1f} m")):
         ax.add_patch(plt.Circle((0, 0), r, fill=False, color=c, lw=1.8, label=l))
     lim = max(r95 * 1.4, 2.0)
-    ax.set(xlim=(-lim, lim), ylim=(-lim, lim), xlabel="East (m)", ylabel="North (m)", aspect="equal", title=f"Vest lying still, {len(fix)} fixes")
+    ax.set(xlim=(-lim, lim), ylim=(-lim, lim), xlabel="East (m)", ylabel="North (m)", aspect="equal", title=f"{e.get('label') or 'Vest lying still'}, {len(fix)} fixes")
     ax.legend(loc="upper right", fontsize=9)
     return _save(fig, out, "gps_still.png")
 
@@ -238,7 +238,7 @@ def session(root: Path, t0, t1, ground, out) -> Optional[Path]:
     h.plot(m, [np.nan if b.get("hr") is None else b["hr"] for b in tl], color=RED, lw=1.8)
     h.set(ylabel="Heart rate (bpm)", title=f"{(tot.get('duration_s') or 0) / 60:.0f} min, {(tot.get('distance_m') or 0) / 1000:.2f} km")
     v = fig.add_subplot(g[1, 1], sharex=h)
-    v.bar(m, [3.6 * (b.get("top") or 0) for b in tl], width=0.42, color=GREEN)
+    v.bar(m, [b.get("top") or 0 for b in tl], width=0.42, color=GREEN)
     v.set(xlabel="Time (min)", ylabel="Top speed (km/h)")
     return _save(fig, out, "session.png")
 
@@ -312,6 +312,11 @@ def summary(day: dict) -> Dict[str, dict]:
         pairs = [p for x in r for p in x.get("pairs", [])]
         secs = [(e["t1"] - e["t0"], e["result"].get("coverage") or 0) for e in by("HEART") if (e.get("result") or {}).get("ok")]
         out["FT-4"] = {"valid_share": round(sum(a * b for a, b in secs) / max(1e-6, sum(a for a, _ in secs)), 3)}
+        rest = [e["result"]["median_bpm"] for e in by("HEART") if str(e.get("label")).lower() == "rest" and (e.get("result") or {}).get("median_bpm")]
+        if rest:
+            out["FT-4"]["rest_bpm"] = rest[-1]
+        if top := [x["highest_bpm"] for x in r if x.get("highest_bpm")]:
+            out["FT-4"]["highest_bpm"] = max(top)
         if pairs:
             d = np.array([v - s for s, v in pairs])
             out["FT-4"].update({"readings": len(d), "mae_bpm": round(float(np.abs(d).mean()), 1), "bias_bpm": round(float(d.mean()), 1)})
@@ -326,6 +331,8 @@ def summary(day: dict) -> Dict[str, dict]:
                 out["FT-6"]["median_s"] = round(float(np.median([e["ref"].get("seconds") or e["t1"] - e["t0"] for e in right])), 0)
     if r := good("JUMP"):
         out["FT-7"] = {k: r[-1].get(k) for k in ("found", "mae_cm", "bias_cm") if r[-1].get(k) is not None}
+        if r[-1].get("vest_cm"):
+            out["FT-7"].update({"low_cm": min(r[-1]["vest_cm"]), "high_cm": max(r[-1]["vest_cm"])})
     if c := [e for e in by("COACH") if (e.get("ref") or {}).get("done") is not None]:
         out["FT-8"] = {"tasks": len(c), "done": sum(bool(e["ref"]["done"]) for e in c), "median_s": round(float(np.median([e["ref"].get("seconds") or e["t1"] - e["t0"] for e in c])), 0)}
     if r := good("BATTERY"):

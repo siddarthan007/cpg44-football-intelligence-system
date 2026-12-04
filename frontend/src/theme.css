@@ -13,8 +13,8 @@
   --rule-strong: #b9c4bf;
   --rail: #0f5c46;
   --rail-ink: #dfeee8;
-  --team-a: #1f55b5;
-  --team-b: #d0472c;
+  --team-a: #2251a3;
+  --team-b: #d1492e;
   --team-none: #6b706b;
   --ball: #f3b61f;
   --pulse: #b51f4f;
@@ -564,6 +564,7 @@ progress.spinner.light:indeterminate { --spinner-color: #f3efe5; --track-color: 
 .live-start-copy { display: grid; gap: 12px; justify-items: start; }
 .live-start-copy h2 { font: 800 clamp(20px, 2vw, 26px)/1.15 var(--display); }
 .live-start-form { display: flex; gap: 10px; align-items: end; flex-wrap: wrap; margin-top: 6px; }
+.live-start-alt { display: flex; gap: 10px; flex-wrap: wrap; margin-top: 10px; }
 .live-start-form label { display: grid; gap: 5px; font: 600 12px var(--text); color: var(--ink-2); }
 .live-start-form select { min-width: 190px; min-height: 40px; padding: 0 10px; border: 1px solid var(--rule-strong); border-radius: 9px;
   background: var(--sheet); color: var(--ink); font: 500 14px var(--text); }

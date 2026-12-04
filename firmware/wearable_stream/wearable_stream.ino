@@ -828,8 +828,11 @@ void ecgTask(void *) {
   }
 }
 
-uint16_t imuMisses = 0, imuSinceCheck = 0;
+uint16_t imuMisses = 0, imuSinceCheck = 0, imuSame = 0;
 uint32_t imuRecoveries = 0;
+uint8_t imuLast[14] = {0};
+uint8_t imuClock = 0x01;              // PLL on the X gyro; the chip's own 8 MHz clock if the gyro stops
+uint8_t imuStuckResets = 0;
 
 void configureIMU() {
   // Football kicks, tackles and landings exceed 8 g at the upper back, so use
@@ -852,7 +855,11 @@ void recoverIMU() {
   imuMisses = 0;
   bindI2C();
   if (!probeI2C(0x68)) return;
-  writeReg8(0x68, 0x6B, 0x01);                            // wake, clock from the gyro
+  writeReg8(0x68, 0x6B, 0x80);                            // full reset: clears sleep, standby and a stopped clock
+  delay(100);
+  writeReg8(0x68, 0x6B, imuClock);                        // wake
+  writeReg8(0x68, 0x6C, 0x00);                            // every axis on
+  delay(20);
   configureIMU();
   if (magChip != MagChip::None) setupMagnetometer();
   ++imuRecoveries;
@@ -880,29 +887,47 @@ void serviceIMU() {
     if (++imuMisses >= 10) recoverIMU();
     return;
   }
+  // A working sensor never gives the same 14 bytes twice in a row for a second: its noise
+  // moves the last bits. On 4 December 2026 the chip answered but its numbers stood still
+  // (temperature 36.5 C, near-zero acceleration), so they are not sent, and it is reset.
+  // After two resets that do not help, it runs on its own clock instead of the gyro's.
+  imuSame = memcmp(r, imuLast, sizeof(r)) == 0 ? imuSame + 1 : 0;
+  memcpy(imuLast, r, sizeof(r));
+  if (imuSame >= 50) {
+    imuSame = 0;
+    if (++imuStuckResets >= 2 && imuClock != 0x00) {
+      imuClock = 0x00;
+      Serial.println("Motion sensor numbers stand still: using its own clock");
+    }
+    recoverIMU();
+    return;
+  }
+  if (imuSame >= 5) return;                               // standing still: nothing new to send
   // Once a second, check that the chip still has our settings. A short supply dip
   // returns it to sleep at +-2 g, where every number would be wrong by a factor of 8.
   if (++imuSinceCheck >= 50) {
     imuSinceCheck = 0;
     uint8_t pwr = 0xFF, acc = 0xFF, gyr = 0xFF;
     const bool read = readBytes(0x68, 0x6B, &pwr, 1) && readBytes(0x68, 0x1C, &acc, 1) && readBytes(0x68, 0x1B, &gyr, 1);
-    if (!read || (pwr & 0x40) || (acc & 0x18) != 0x18 || (gyr & 0x18) != 0x18) {
+    if (!read || (pwr & 0x48) || (acc & 0x18) != 0x18 || (gyr & 0x18) != 0x18) {   // asleep, temperature off or wrong range
       recoverIMU();
       return;
     }
   }
   imuMisses = 0;
-  const auto word = [&r](uint8_t i) { return static_cast<int16_t>((r[i] << 8) | r[i + 1]); };
+  // Not named word(): the ESP32 core defines word(...) as a macro for makeWord, which returned
+  // the byte position instead of the reading (the vest sent 0, 2, 4... on 4 December 2026).
+  const auto be16 = [&r](uint8_t i) { return static_cast<int16_t>((r[i] << 8) | r[i + 1]); };
 
   SampleRecord sample{};
   sample.type = SampleType::Imu;
   sample.sequence = imuSeq++;
   sample.deviceUS = t0 + (t1 - t0) / 2ULL;
   for (uint8_t i = 0; i < 3; ++i) {
-    sample.accel[i] = word(2 * i) / 2048.0f * 9.80665f;                    // +-16 g: 2048 counts per g
-    sample.gyro[i] = word(8 + 2 * i) / 16.4f * 0.017453293f;               // +-2000 deg/s: 16.4 counts per deg/s
+    sample.accel[i] = be16(2 * i) / 2048.0f * 9.80665f;                    // +-16 g: 2048 counts per g
+    sample.gyro[i] = be16(8 + 2 * i) / 16.4f * 0.017453293f;               // +-2000 deg/s: 16.4 counts per deg/s
   }
-  sample.temperatureC = word(6) / 340.0f + 36.53f;                         // data sheet, register 0x41
+  sample.temperatureC = be16(6) / 340.0f + 36.53f;                         // data sheet, register 0x41
   sample.magValid = magChip != MagChip::None && readMagnetometer(sample.mag);
   lastAccelMps2 = sqrtf(sample.accel[0] * sample.accel[0] + sample.accel[1] * sample.accel[1] + sample.accel[2] * sample.accel[2]);
   lastMagValid = sample.magValid;
@@ -1212,6 +1237,18 @@ void printSelfTest(const SampleRecord &status) {
                 WiFi.status() == WL_CONNECTED ? (String(WIFI_SSID) + " " + String(WiFi.RSSI()) + " dBm").c_str() : "not connected",
                 static_cast<unsigned long>(relayAcceptedTotal), temperatureRead(), txPowerNow / 4.0f,
                 static_cast<unsigned long>(getCpuFrequencyMhz()));
+  // The motion chip's own state, for a sensor that answers but whose numbers stand still.
+  uint8_t who = 0, cfg[8] = {0}, pm[2] = {0}, raw[14] = {0}, ic = 0, uc = 0;
+  const bool okWho = readBytes(0x68, 0x75, &who, 1);
+  const bool okCfg = readBytes(0x68, 0x19, cfg, 4);       // SMPLRT_DIV, CONFIG, GYRO_CONFIG, ACCEL_CONFIG
+  const bool okPm = readBytes(0x68, 0x6B, pm, 2);         // PWR_MGMT_1, PWR_MGMT_2
+  const bool okIc = readBytes(0x68, 0x37, &ic, 1) && readBytes(0x68, 0x6A, &uc, 1);
+  const bool okRaw = readBytes(0x68, 0x3B, raw, 14);
+  Serial.printf("[imu] who %s%02X | smplrt %02X config %02X gyro %02X accel %02X%s | pwr1 %02X pwr2 %02X%s | int_pin %02X user_ctrl %02X%s | same %u, restarts %lu, clock %s | raw%s",
+                okWho ? "" : "?", who, cfg[0], cfg[1], cfg[2], cfg[3], okCfg ? "" : "?", pm[0], pm[1], okPm ? "" : "?", ic, uc, okIc ? "" : "?",
+                imuSame, static_cast<unsigned long>(imuRecoveries), imuClock ? "gyro" : "own", okRaw ? "" : " failed");
+  for (uint8_t i = 0; i < 14; ++i) Serial.printf(" %02X", raw[i]);
+  Serial.println();
 }
 
 void serviceStatus() {
@@ -1244,7 +1281,9 @@ void setup() {
   // USB serial must never block: with the cable plugged in but no program
   // reading the port, each print waited for a reader and the sensor loop
   // stalled (motion fell from 50 to about 20 samples a second).
+#if ARDUINO_USB_CDC_ON_BOOT
   Serial.setTxTimeoutMs(0);
+#endif
   delay(1000);
   bootId = esp_random();
 

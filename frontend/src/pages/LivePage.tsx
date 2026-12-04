@@ -35,9 +35,12 @@ function StartPanel({ vision, onStarted }: { vision: Vision; onStarted: () => vo
   const [cam, setCam] = useState('');
   const [calib, setCalib] = useState('');
   const [busy, setBusy] = useState(false);
+  const [uploading, setUploading] = useState<string>();
   const [error, setError] = useState<string>();
+  const fileInput = useRef<HTMLInputElement>(null);
+  const loadCams = useCallback(() => api.cameras().then(rows => { const c = rows as unknown as Camera[]; setCams(c); if (c[0]) setCam(v => v || c[0].id); }).catch(() => setCams([])), []);
   useEffect(() => {
-    api.cameras().then(rows => { const c = rows as unknown as Camera[]; setCams(c); if (c[0]) setCam(v => v || c[0].id); }).catch(() => setCams([]));
+    void loadCams();
     fetch(apiUrl('/api/v1/calibrations')).then(r => r.json()).then((rows: Calib[]) => { setCalibs(rows); if (rows[0]) setCalib(v => v || rows[0].id); }).catch(() => setCalibs([]));
     api.wearableStatus().then(v => setVest(v as Vest)).catch(() => setVest({ connected: false }));
   }, []);
@@ -47,6 +50,22 @@ function StartPanel({ vision, onStarted }: { vision: Vision; onStarted: () => vo
     catch (e) { setError(e instanceof Error ? e.message : String(e)); }
     finally { setBusy(false); }
   };
+  // a recorded match goes through the same live pipeline as a camera, and loops at the end
+  const addVideo = async (file: File) => {
+    setUploading(file.name); setError(undefined);
+    try {
+      const form = new FormData(); form.append('file', file);
+      const added = await api.uploadCameraVideo(form);
+      await loadCams(); setCam(added.id);
+    } catch (e) { setError(e instanceof Error ? e.message : String(e)); }
+    finally { setUploading(undefined); if (fileInput.current) fileInput.current.value = ''; }
+  };
+  const videoButton = <>
+    <input ref={fileInput} type="file" accept="video/mp4,video/quicktime,video/x-matroska,video/webm,.mp4,.mov,.mkv,.avi,.webm" hidden
+      onChange={e => { const f = e.target.files?.[0]; if (f) void addVideo(f); }} />
+    <button className="btn ghost" disabled={!!uploading} onClick={() => fileInput.current?.click()}>
+      <Glyph g="upload" size={15} />{uploading ? `Adding ${uploading}` : 'Use a recorded video'}</button>
+  </>;
   const starting = vision.running && vision.status !== 'running';
   const rows: { g: GlyphName; title: string; state: 'done' | 'todo' | 'warn'; text: string; to: string; action: string }[] = [
     { g: 'camera', title: 'Camera', to: '/setup/cameras', action: cams?.length ? 'Manage' : 'Connect',
@@ -59,14 +78,17 @@ function StartPanel({ vision, onStarted }: { vision: Vision; onStarted: () => vo
   return <section className="panel live-start" aria-label="Start live tracking">
     <div className="live-start-copy">
       <h2>{starting ? 'Starting the camera' : 'Not tracking'}</h2>
-      <p className="muted">{starting ? 'The first processed frame appears in a few seconds.' : 'Pick a camera and the ground it films.'}</p>
+      <p className="muted">{starting ? 'The first processed frame appears in a few seconds.' : 'Pick a camera, or a recorded video, and the ground it films.'}</p>
       {cams && cams.length > 0 && !starting && <div className="live-start-form">
         <label><span>Camera</span><select value={cam} onChange={e => setCam(e.target.value)}>{cams.map(c => <option key={c.id} value={c.id}>{c.name}</option>)}</select></label>
         <label><span>Ground</span><select value={calib} onChange={e => setCalib(e.target.value)}>
           <option value="">Not calibrated</option>{calibs?.map(c => <option key={c.id} value={c.id}>{c.name}</option>)}</select></label>
-        <button className="btn" disabled={busy || !cam} onClick={() => void start()}><Glyph g="play" size={15} />Start</button>
+        <button className="btn" disabled={busy || !cam || !!uploading} onClick={() => void start()}><Glyph g="play" size={15} />Start</button>
       </div>}
-      {cams && !cams.length && <Link className="btn" to="/setup/cameras"><Glyph g="sources" size={15} />Connect a camera</Link>}
+      {!starting && <div className="live-start-alt">
+        {cams && !cams.length && <Link className="btn" to="/setup/cameras"><Glyph g="sources" size={15} />Connect a camera</Link>}
+        {videoButton}
+      </div>}
       {starting && <progress className="spinner" aria-label="Starting the camera" />}
       {(error || vision.error) && <p className="notice bad">{error || vision.error}</p>}
     </div>

@@ -250,3 +250,22 @@ def test_pitch_tracker_reset_returns_to_calibration():
     t.H = np.diag([2.0, 2.0, 1.0]); t.prev_gray = np.zeros((4, 4), np.uint8)
     t.reset()
     assert np.allclose(t.H, H0) and t.prev_gray is None
+
+
+def test_recorded_video_becomes_a_live_source(tmp_path, monkeypatch):
+    import cpg44_api.main as main
+    monkeypatch.setattr(main, "UPLOAD_DIR", tmp_path)
+
+    async def check():
+        transport = httpx.ASGITransport(app=create_app())
+        async with httpx.AsyncClient(transport=transport, base_url="http://test") as client:
+            bad = await client.post("/api/v1/cameras/upload", files={"file": ("notes.txt", b"hello", "text/plain")})
+            assert bad.status_code == 415
+            ok = await client.post("/api/v1/cameras/upload", files={"file": ("our match.mp4", b"\x00" * 64, "video/mp4")})
+            assert ok.status_code == 200
+            cam = ok.json()
+            assert cam["type"] == "file" and cam["name"] == "Video: our_match"
+            assert Path(cam["source"]).parent == tmp_path / "live" and Path(cam["source"]).is_file()
+            assert any(r["id"] == cam["id"] for r in (await client.get("/api/v1/cameras")).json())
+            assert (await client.delete(f"/api/v1/cameras/{cam['id']}")).status_code == 200
+    asyncio.run(check())

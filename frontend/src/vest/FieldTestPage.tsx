@@ -88,6 +88,9 @@ export const FieldTestPage = () => {
   const [, tick] = useState(0);
   const load = useCallback(() => getJson<Day>('/api/v1/field').then(setDay).catch((e: Error) => setNote(e.message)), []);
   useEffect(() => { void load(); }, [load]);
+  // opened again in the middle of the day, the page shows the test that is running, or the last one
+  const opened = !!day;
+  useEffect(() => { const e = day?.entries.find(x => !x.t1) ?? day?.entries.at(-1); if (e) setPick(e.test); }, [opened]);       // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => { const t = window.setInterval(() => tick(n => n + 1), 500); return () => window.clearInterval(t); }, []);
   const act = async (method: string, path: string, body: unknown = {}) => {
     setNote('');

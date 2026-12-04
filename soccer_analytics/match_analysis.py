@@ -51,7 +51,7 @@ from .view import ViewTransformer, apply_homography
 
 SCHEMA = "cpg44.match_analysis/1"
 REFEREE_TEAM = 3          # timeline code for match officials (drawn, never counted)
-TEAM_COLOURS = {1: "#1f5f99", 2: "#c2552c", 0: "#5b6460"}
+TEAM_COLOURS = {1: "#2251a3", 2: "#d1492e", 0: "#5b6460"}
 
 
 @dataclass
@@ -515,7 +515,7 @@ def build_analysis(video: str, cfg: PipelineConfig, view: ViewTransformer, out_d
         "team_stats": _team_stats(eng, samples, players_out, team_of, fps),
         "insights": insights,
     }
-    (out / "analysis.json").write_text(json.dumps(analysis, allow_nan=False, default=_json_default))
+    (out / "analysis.json").write_text(json.dumps(_finite(analysis), allow_nan=False, default=_json_default))
     if render:
         _render(video, out / "annotated.mp4", boxes_out, team_of, role_of, ball_px, fps, n, lens_k1)
     print(f"[analyze] wrote {out / 'analysis.json'} in {time.time() - t_start:.0f}s", flush=True)
@@ -733,6 +733,17 @@ def _smooth_kinematics(pos, fps, vmax, window_s: float = 0.6):
                 if np.isfinite(sp):
                     velocity[f][i] = (float(vel[k, 0]), float(vel[k, 1]))
     return out, velocity
+
+
+def _finite(o):
+    """NaN and infinity become null; plain floats never reach the json default hook."""
+    if isinstance(o, float):
+        return o if np.isfinite(o) else None
+    if isinstance(o, dict):
+        return {k: _finite(v) for k, v in o.items()}
+    if isinstance(o, (list, tuple)):
+        return [_finite(v) for v in o]
+    return o
 
 
 def _json_default(o):

@@ -1117,7 +1117,9 @@ async def relay_reader(engine, relay_url, token, player_id, match_id):
                 # One queued frame bounds memory while allowing hub-first rollout.
                 max_size=8 * 1024 * 1024,
                 max_queue=1,
-                compression=None,
+                # The data is JSON text; deflate cuts it about 6 times, which keeps a
+                # slow phone hotspot (about 50 KB/s) ahead of the vest (about 40 KB/s).
+                compression="deflate",
             ) as websocket:
                 async with engine.lock:
                     engine.state["relay"] = {

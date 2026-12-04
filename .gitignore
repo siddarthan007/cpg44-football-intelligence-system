@@ -57,3 +57,6 @@ firmware/*/generated_config.h
 submission/
 
 *Zone.Identifier
+
+# Personal photos and raw footage
+extra/

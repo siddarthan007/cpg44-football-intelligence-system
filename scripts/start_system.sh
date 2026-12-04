@@ -59,6 +59,7 @@ Usage: scripts/start_system.sh [options]
   --jerseys MAP       Jersey:player pairs, comma-separated
   --demo               Play the demo clip; no vest and no relay needed
   --field              Field session: no demo video; the camera is chosen on the Live page
+  --no-record          With --field: do not record the dashboard pages
   --headless           Disable the OpenCV desktop window
   --loop               Repeat a recorded source until stopped
   -h, --help           Show this help
@@ -71,6 +72,8 @@ EOF
 }
 
 HEADLESS="${CPG44_HEADLESS:-0}"
+RECORD_SCREENS=0
+REC_PID=""
 while [[ $# -gt 0 ]]; do
   case "$1" in
     --video) VIDEO_SOURCE="$2"; shift 2 ;;
@@ -83,7 +86,8 @@ while [[ $# -gt 0 ]]; do
     --roster) ROSTER="$2"; shift 2 ;;
     --jerseys) ROSTER_NUMBERS="$2"; shift 2 ;;
     --demo) VIDEO_SOURCE="demo/clips/futsal_wide.mp4"; CALIBRATION="demo/calib/futsal.yaml"; HEADLESS=1; LOOP_FILE=1; shift ;;
-    --field) VIDEO_SOURCE=""; CALIBRATION=""; HEADLESS=1; shift ;;
+    --field) VIDEO_SOURCE=""; CALIBRATION=""; HEADLESS=1; RECORD_SCREENS=1; shift ;;
+    --no-record) NO_RECORD=1; shift ;;
     --headless) HEADLESS=1; shift ;;
     --loop) LOOP_FILE=1; shift ;;
     -h|--help) usage; exit 0 ;;
@@ -93,8 +97,20 @@ done
 
 cleanup() {
   trap - EXIT INT TERM
+  if [[ -n "$REC_PID" ]] && kill -TERM "$REC_PID" 2>/dev/null; then
+    echo "Finishing the screen videos."
+    wait "$REC_PID" 2>/dev/null || true
+  fi
   if [[ ${#PIDS[@]} -gt 0 ]]; then
     kill "${PIDS[@]}" 2>/dev/null || true
+    # a server holding an open page can ignore the first signal; give it 5 s
+    for _ in 1 2 3 4 5 6 7 8 9 10; do
+      alive=0
+      for pid in "${PIDS[@]}"; do kill -0 "$pid" 2>/dev/null && alive=1; done
+      [[ $alive == 0 ]] && break
+      sleep 0.5
+    done
+    kill -KILL "${PIDS[@]}" 2>/dev/null || true
     wait "${PIDS[@]}" 2>/dev/null || true
   fi
 }
@@ -184,6 +200,13 @@ fi
   npm run dev -- --host 0.0.0.0 --port "$FRONTEND_PORT"
 ) &
 PIDS+=("$!")
+
+if [[ "$RECORD_SCREENS" == "1" && "${NO_RECORD:-0}" != "1" ]]; then
+  # it leaves this terminal group, so Ctrl+C reaches it only through cleanup and the videos are closed properly
+  python "$ROOT_DIR/scripts/record_screens.py" --url "http://localhost:$FRONTEND_PORT" >"$SESSION_DIR/screens.log" 2>&1 &
+  REC_PID="$!"
+  echo "Screen videos: data/field_tests/$(date +%F)/screens"
+fi
 
 echo "Dashboard: http://localhost:$FRONTEND_PORT"
 echo "Recordings: $SESSION_DIR"

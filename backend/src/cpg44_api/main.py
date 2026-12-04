@@ -886,6 +886,21 @@ def create_app() -> FastAPI:
                        "name": str(camera.get("name") or "").strip()[:40] or camera_id})
         return STORE.register_camera(camera)
 
+    @app.post("/api/v1/cameras/upload")
+    async def upload_camera_video(file: UploadFile = File(...)):
+        """A recorded match played as if it came from a camera: same live pipeline, looped."""
+        safe_name = re.sub(r"[^A-Za-z0-9._-]", "_", Path(file.filename or "match.mp4").name)[-80:]
+        if Path(safe_name).suffix.lower() not in {".mp4", ".mov", ".mkv", ".avi", ".webm"}:
+            raise HTTPException(status_code=415, detail="choose an mp4, mov, mkv, avi or webm video")
+        folder = UPLOAD_DIR / "live"
+        folder.mkdir(parents=True, exist_ok=True)
+        path = folder / f"{int(time.time())}_{safe_name}"
+        with open(path, "wb") as buffer:
+            await run_in_threadpool(shutil.copyfileobj, file.file, buffer)
+        camera_id = f"video_{int(time.time() * 1000) % 10**8:08d}"
+        return STORE.register_camera({"id": camera_id, "type": "file", "source": str(path),
+                                      "name": f"Video: {Path(safe_name).stem[:30]}"})
+
     def _relay_client():
         import httpx
         relay, token = STORE.hostinger_url, STORE.relay_token

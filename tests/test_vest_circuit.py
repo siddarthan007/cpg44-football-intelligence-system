@@ -19,7 +19,7 @@ def test_no_electrical_or_pin_failures():
 
 def test_readme_pin_table_matches_the_wiring():
     readme = (Path(__file__).resolve().parents[1] / "README.md").read_text()
-    circuit = readme.split("## Vest circuit")[1].split("## Run it")[0]
+    circuit = readme.split("## Vest circuit")[1].split("\n## ")[0]
     pins = {int(n) for n in re.findall(r"GPIO (\d+)", circuit)}
     for _, gpio, _, _, _ in check.WIRES:
         assert gpio in pins, gpio

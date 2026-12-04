@@ -53,6 +53,7 @@ export const api = {
   uploadMatch: (form: FormData) => request<{ ok: boolean; match_id: string; status: string }>('/api/v1/matches/upload', { method: 'POST', body: form }),
   cameras: () => request<Array<Record<string, unknown>>>('/api/v1/cameras'),
   registerCamera: (body: Record<string, unknown>) => request('/api/v1/cameras/register', json('POST', body)),
+  uploadCameraVideo: (form: FormData) => request<{ id: string; name: string }>('/api/v1/cameras/upload', { method: 'POST', body: form }),
   visionStatus: () => request<Record<string, unknown>>('/api/v1/vision/status'),
   startCamera: (cameraId: string, body?: Record<string, unknown>) => request<Record<string, unknown>>(`/api/v1/cameras/${cameraId}/start`, json('POST', body)),
   stopVision: () => request<Record<string, unknown>>('/api/v1/vision/stop', json('POST')),
